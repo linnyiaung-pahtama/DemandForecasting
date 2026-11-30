@@ -1,17 +1,32 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import {
   cityLabel,
+  DAYS_PER_MONTH,
   fmtCycle,
   fmtDate,
+  fmtDayMonth,
   fmtExact,
   fmtHolding,
   fmtQty,
   monthLabel,
   orderExplanation,
-  runOutMessage,
 } from '../lib/format'
-import { MODE_LABEL, orderCell, skuArrivals, skuView, type PlanMode } from '../lib/mode'
+import { commitCartons, LEVEL_LABEL, MODE_LABEL, orderCell, rowKey, skuView, type PlanMode } from '../lib/mode'
+import {
+  capitalise,
+  flowEvents,
+  landsOn,
+  nextOrder,
+  runOutArrivalCartons,
+  visibleEvents,
+  type FlowEvent,
+} from '../lib/drawer'
+import { fmtCompact, landingTotals, stockByWeek, type ArrivalKind, type StockProjection } from '../lib/stockByWeek'
 import type { ParseWarning, SkuResult } from '../types'
+import Icon from './Icon'
 import StatusChip from './StatusChip'
+import '../styles/drawer.css'
 
 interface Props {
   sku: SkuResult
@@ -21,170 +36,635 @@ interface Props {
   onClose: () => void
 }
 
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'arithmetic', label: 'Arithmetic' },
+  { id: 'months', label: '12 months' },
+  { id: 'warnings', label: 'Warnings' },
+] as const
+
+type TabId = (typeof TABS)[number]['id']
+
+const FIRST_ORDERS = 3 // orders listed under "Coming in and going out" before "Show all"
+
+/** The SKU detail drawer: slides over the plan table from the right; Esc or the close button closes it. */
 export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Props) {
+  const id = useId()
+  const headingId = `${id}-title`
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const [tab, setTab] = useState<TabId>('overview')
+  const key = rowKey(sku)
+
+  // Focus moves into the drawer when it opens and when another row is picked; the plan page returns it to the row.
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [key])
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault()
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
   const view = skuView(sku, mode)
-  const cycle = sku.order_cycle_weeks
   // An older run has no order plan: say so rather than show blanks next to the forecast's status.
   const noPlan = mode === 'plan' && sku.order_plan === null
-  // Every planned order with its date (0 included); none when holding is not set.
-  const orderLines = (view.months ?? []).flatMap((m) => m.orders)
-  const arrivals = skuArrivals(sku, planDate)
-  const runOut = runOutMessage(sku)
+  const sub = [
+    sku.supplier,
+    sku.city !== null ? cityLabel(sku.city) : null,
+    sku.packing_size !== null ? `${fmtQty(sku.packing_size)} pcs per carton` : null,
+  ].filter(Boolean)
+
   return (
-    <aside className="detail" aria-label={`Details for ${sku.sap_code}`}>
-      <div className="detail-head">
-        <div>
-          <h2>
-            {sku.sap_code} · {sku.description}
-          </h2>
-          {sku.city !== null && <div className="muted">{cityLabel(sku.city)}</div>}
-          <div className="muted">{sku.supplier}</div>
-          {!noPlan && (
-            <div>
-              <StatusChip status={view.status} zeroForecast={sku.zero_forecast} />
-            </div>
-          )}
+    <div className="dr" role="dialog" aria-modal="false" aria-labelledby={headingId}>
+      <header className="dr-head">
+        <div className="dr-head-row">
+          <div className="dr-title">
+            <span className="mono dr-code">{sku.sap_code}</span>
+            <h2 id={headingId} ref={headingRef} tabIndex={-1}>
+              {sku.description}
+            </h2>
+            <span className="dr-sub">{sub.join(' · ')}</span>
+          </div>
+          <button type="button" className="icon-button dr-close" onClick={onClose} aria-label="Close details">
+            <Icon name="close" />
+          </button>
         </div>
-        <button onClick={onClose} aria-label="Close details">
-          Close
-        </button>
-      </div>
-
-      {noPlan && <div className="alert warn">Recalculate to see the order plan.</div>}
-      {runOut && (
-        <div className="alert error" role="status">
-          {runOut}. Chase the delivery: a new order won&apos;t arrive before it.
-        </div>
-      )}
-
-      <dl className="facts">
         {!noPlan && (
-          <div>
-            <dt>Order qty</dt>
-            <dd>{view.orderQty === null ? '—' : `${fmtQty(view.orderQty)} cartons`}</dd>
+          <div className="dr-chips">
+            <StatusChip status={view.status} zeroForecast={sku.zero_forecast} />
+            {sku.runs_out_on && <span className="chip chip-red-solid">Runs out before SIT</span>}
+            {commitCartons(sku) > 0 && (
+              <span
+                className="chip chip-blue"
+                title="Has a commit: stock agreed with the principal, not from the Stock in Transit file"
+              >
+                Commit
+              </span>
+            )}
           </div>
         )}
+      </header>
+
+      <div className="dr-body">
+        {noPlan && <div className="alert warn">Recalculate to see the order plan.</div>}
+        <RunOutAlert sku={sku} planDate={planDate} />
+        {sku.zero_forecast && (
+          <div className="alert warn">
+            Zero forecast: all 3 forecast months are zero or missing. The order is calculated from actual sales only,
+            so review it before ordering.
+          </div>
+        )}
+
+        <KeyFigures sku={sku} planDate={planDate} mode={mode} />
+
+        <Tabs id={id} tab={tab} onChange={setTab} warningCount={warnings.length}>
+          {(t) =>
+            t === 'overview' ? (
+              <Overview key={key} sku={sku} planDate={planDate} mode={mode} />
+            ) : t === 'arithmetic' ? (
+              <Arithmetic sku={sku} planDate={planDate} mode={mode} />
+            ) : t === 'months' ? (
+              <Months sku={sku} mode={mode} noPlan={noPlan} />
+            ) : (
+              <Warnings warnings={warnings} />
+            )
+          }
+        </Tabs>
+      </div>
+    </div>
+  )
+}
+
+/* ---- Run-out alert ------------------------------------------------------------------------- */
+
+function RunOutAlert({ sku, planDate }: { sku: SkuResult; planDate: string }) {
+  if (!sku.runs_out_on || !sku.runs_out_arrival) return null
+  const cartons = runOutArrivalCartons(sku, planDate)
+  const lands = landsOn(planDate, sku.lead_time_days)
+  let order: string
+  if (lands === null) order = 'Lead time is not set, so chase the delivery: a new order may not arrive before it.'
+  else if (lands > sku.runs_out_arrival)
+    order = `An order placed today lands about ${fmtDayMonth(lands)}, so chase the delivery.`
+  else order = `An order placed today lands about ${fmtDayMonth(lands)}.`
+  return (
+    <div className="dr-runout" role="status">
+      <Icon name="clock" size={20} color="var(--danger)" />
+      <div>
+        <strong>Runs out about {fmtDayMonth(sku.runs_out_on)}</strong>
+        <span>
+          {cartons > 0 ? `${fmtQty(cartons)} cartons of stock in transit arrive` : 'Its stock in transit arrives'} the
+          week of {fmtDayMonth(sku.runs_out_arrival)}. {order}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/* ---- Key figures --------------------------------------------------------------------------- */
+
+function Figure({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'order' }) {
+  return (
+    <div className={`dr-fig${tone ? ` dr-fig-${tone}` : ''}`}>
+      <dt>{label}</dt>
+      <dd>
+        <span className="dr-fig-value">{value}</span>
+        {note && <span className="dr-fig-note">{note}</span>}
+      </dd>
+    </div>
+  )
+}
+
+function KeyFigures({ sku, planDate, mode }: { sku: SkuResult; planDate: string; mode: PlanMode }) {
+  const view = skuView(sku, mode)
+  const next = nextOrder(sku, planDate, mode)
+  const lead = sku.lead_time_days
+  const leadText = lead === null ? 'lead time not set' : `lead time ${fmtQty(lead)} d`
+
+  let nextFigure: ReactNode
+  if (next.state === 'order') {
+    const lands = landsOn(next.date, lead)
+    nextFigure = (
+      <Figure
+        tone="order"
+        label={`Next order · ${fmtDayMonth(next.date)}`}
+        value={
+          <>
+            {fmtQty(next.qty)} <small>ctns</small>
+          </>
+        }
+        note={
+          next.moqApplied && sku.moq > 0
+            ? `Rounded up to MOQ ${fmtQty(sku.moq)}`
+            : lands !== null
+              ? `Lands about ${fmtDayMonth(lands)}`
+              : 'Lead time not set'
+        }
+      />
+    )
+  } else if (next.state === 'none') {
+    nextFigure = (
+      <Figure
+        label="Next order"
+        value="None"
+        note={next.nextCheck ? `Next check ${fmtDayMonth(next.nextCheck)}` : 'No order on the plan date'}
+      />
+    )
+  } else if (next.state === 'not-calculated') {
+    nextFigure = <Figure label="Next order" value="—" note="Not calculated: holding not set" />
+  } else {
+    nextFigure = <Figure label="Next order" value="—" note="Recalculate to see the order plan" />
+  }
+
+  const breakdown =
+    sku.pg_sellable !== null && sku.pdg_sellable !== null
+      ? `PG ${fmtQty(sku.pg_sellable)} + PDG ${fmtQty(sku.pdg_sellable)} + SIT ${fmtQty(sku.sit)}`
+      : `Sellable ${fmtQty(sku.sellable)} + SIT ${fmtQty(sku.sit)}`
+  const nonSellable =
+    sku.pg_non_sellable !== null && sku.pdg_non_sellable !== null
+      ? `Not sellable: PG ${fmtQty(sku.pg_non_sellable)} · PDG ${fmtQty(sku.pdg_non_sellable)}`
+      : null
+
+  const bufferNote =
+    sku.holding_days === null
+      ? 'Holding not set'
+      : sku.avg_sales === null
+        ? 'No demand data'
+        : `avg ${fmtQty(sku.avg_sales)} ÷ ${DAYS_PER_MONTH} × ${fmtHolding(sku.holding_days)}`
+
+  const levelNote =
+    mode === 'plan' ? `${capitalise(fmtCycle(sku.order_cycle_weeks))} · ${leadText}` : `Every month · ${leadText}`
+
+  return (
+    <dl className="dr-figs">
+      {nextFigure}
+      <Figure
+        label="Available"
+        value={fmtQty(sku.available)}
+        note={
+          <>
+            {breakdown}
+            {nonSellable && (
+              <>
+                <br />
+                {nonSellable}
+              </>
+            )}
+          </>
+        }
+      />
+      <Figure label="Buffer" value={sku.buffer === null ? '—' : fmtQty(sku.buffer)} note={bufferNote} />
+      <Figure
+        label={LEVEL_LABEL[mode]}
+        value={view.level === null ? '—' : fmtQty(view.level)}
+        note={levelNote}
+      />
+    </dl>
+  )
+}
+
+/* ---- Tabs ---------------------------------------------------------------------------------- */
+
+function Tabs({
+  id,
+  tab,
+  onChange,
+  warningCount,
+  children,
+}: {
+  id: string
+  tab: TabId
+  onChange: (t: TabId) => void
+  warningCount: number
+  children: (t: TabId) => ReactNode
+}) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([])
+
+  function onKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
+    const i = TABS.findIndex((t) => t.id === tab)
+    let next = -1
+    if (e.key === 'ArrowRight') next = (i + 1) % TABS.length
+    else if (e.key === 'ArrowLeft') next = (i - 1 + TABS.length) % TABS.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = TABS.length - 1
+    if (next < 0) return
+    e.preventDefault()
+    onChange(TABS[next].id)
+    refs.current[next]?.focus()
+  }
+
+  return (
+    <div className="dr-tabs-wrap">
+      <div className="dr-tabs" role="tablist" aria-label="Detail sections" onKeyDown={onKeyDown}>
+        {TABS.map((t, i) => (
+          <button
+            key={t.id}
+            ref={(el) => {
+              refs.current[i] = el
+            }}
+            type="button"
+            role="tab"
+            id={`${id}-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`${id}-panel-${t.id}`}
+            tabIndex={tab === t.id ? 0 : -1}
+            onClick={() => onChange(t.id)}
+          >
+            {t.label}
+            {t.id === 'warnings' && warningCount > 0 && (
+              <span className="count-badge warn" aria-label={`${warningCount} warnings`}>
+                {warningCount}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      {TABS.map((t) => (
+        <div
+          key={t.id}
+          role="tabpanel"
+          id={`${id}-panel-${t.id}`}
+          aria-labelledby={`${id}-tab-${t.id}`}
+          hidden={tab !== t.id}
+          tabIndex={0}
+          className="dr-panel"
+        >
+          {tab === t.id && children(t.id)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* ---- Overview ------------------------------------------------------------------------------ */
+
+function Overview({ sku, planDate, mode }: { sku: SkuResult; planDate: string; mode: PlanMode }) {
+  return (
+    <>
+      <StockChart projection={stockByWeek(sku, planDate, mode)} mode={mode} />
+      <DemandInputs sku={sku} />
+      <ComingAndGoing sku={sku} planDate={planDate} mode={mode} />
+      <SettingsUsed sku={sku} />
+    </>
+  )
+}
+
+const TAG_TEXT: Record<ArrivalKind, string> = { sit: 'SIT', commit: 'commit', order: 'order' }
+const TAG_LANE = 19 // px per row of tags above the bars
+const PLOT_HEIGHT = 140 // px for the tallest bar
+
+function StockChart({ projection, mode }: { projection: StockProjection; mode: PlanMode }) {
+  const headingId = `${useId()}-stock`
+  let body: ReactNode
+  if (projection.kind === 'none') {
+    body = (
+      <p className="dr-note">
+        {projection.reason === 'blocked'
+          ? 'No projection: holding is not set for this principal, so no orders are calculated.'
+          : 'No projection: this SKU has no sales above zero to project from.'}
+      </p>
+    )
+  } else {
+    const { weeks, buffer } = projection
+    const max = Math.max(buffer ?? 0, ...weeks.map((w) => w.stock), 1)
+    const scale = PLOT_HEIGHT / max
+    // Each week's tags; a week right after one with tags starts its tags one row higher so they don't overlap.
+    const tags = weeks.map((w) => [
+      ...(w.runsOut ? [{ key: 'out', text: 'Runs out', tone: 'out' }] : []),
+      ...landingTotals(w).map((t) => ({ key: t.kind, text: `+${fmtCompact(t.cartons)} ${TAG_TEXT[t.kind]}`, tone: t.kind })),
+    ])
+    const lanes: number[] = []
+    for (let i = 0; i < tags.length; i++) {
+      lanes.push(i > 0 && tags[i - 1].length > 0 && lanes[i - 1] === 0 ? tags[i - 1].length : 0)
+    }
+    const laneRows = Math.max(1, ...tags.map((t, i) => (t.length ? lanes[i] + t.length : 0)))
+    const ordersNote = projection.ordersIncluded
+      ? projection.leadTimeDays === null
+        ? 'Lead time is not set, so orders are shown landing on their order date.'
+        : `Planned orders land ${fmtQty(projection.leadTimeDays)} days after they are placed.`
+      : mode === 'forecast'
+        ? 'The order demand forecast has no order dates, so new orders are left out.'
+        : 'New orders are left out: recalculate to see the order plan.'
+    body = (
+      <>
+        <div className="dr-chart" aria-hidden="true">
+          <div
+            className="dr-plot"
+            style={{ paddingTop: laneRows * TAG_LANE + 4, height: laneRows * TAG_LANE + 4 + PLOT_HEIGHT + 18 }}
+          >
+            {buffer !== null && (
+              <div className="dr-buffer" style={{ bottom: buffer * scale }}>
+                <span>Buffer {fmtQty(buffer)}</span>
+              </div>
+            )}
+            {weeks.map((w, i) => (
+              <div key={w.start} className="dr-week">
+                {tags[i].map((t, j) => (
+                  <span
+                    key={t.key}
+                    className={`dr-tag dr-tag-${t.tone}`}
+                    style={{ top: -(lanes[i] + j + 1) * TAG_LANE - 2 }}
+                  >
+                    {t.text}
+                  </span>
+                ))}
+                <span className="dr-bar-label">{fmtCompact(w.stock)}</span>
+                <span className={`dr-bar${w.low ? ' low' : ''}`} style={{ height: Math.max(3, w.stock * scale) }} />
+              </div>
+            ))}
+          </div>
+          <div className="dr-axis">
+            {weeks.map((w) => (
+              <span key={w.start}>{fmtDayMonth(w.start)}</span>
+            ))}
+          </div>
+        </div>
+        <table className="visually-hidden">
+          <caption>Projected stock at the start of each week, in cartons</caption>
+          <thead>
+            <tr>
+              <th scope="col">Week starting</th>
+              <th scope="col">Stock</th>
+              <th scope="col">Landed that week</th>
+              <th scope="col">Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((w) => (
+              <tr key={w.start}>
+                <td>{fmtDate(w.start)}</td>
+                <td>{fmtQty(w.stock)}</td>
+                <td>
+                  {landingTotals(w)
+                    .map((t) => `${fmtQty(t.cartons)} ${TAG_TEXT[t.kind]}`)
+                    .join(', ') || 'Nothing'}
+                </td>
+                <td>
+                  {[w.low ? "Below one week's demand" : '', w.runsOut ? 'Runs out this week' : '']
+                    .filter(Boolean)
+                    .join('; ')}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="dr-legend" aria-hidden="true">
+          <span>
+            <i className="dr-key-bar" /> Stock
+          </span>
+          <span>
+            <i className="dr-key-bar low" /> Below one week&apos;s demand
+          </span>
+          {buffer !== null && (
+            <span>
+              <i className="dr-key-line" /> Buffer
+            </span>
+          )}
+        </div>
+        <p className="dr-note">
+          A projection from sellable stock, avg sales and the stock in transit landing on its day. {ordersNote}
+        </p>
+      </>
+    )
+  }
+  return (
+    <section className="dr-section" aria-labelledby={headingId}>
+      <div className="dr-section-head">
+        <h3 id={headingId}>Stock by week</h3>
+        {projection.kind === 'chart' && <span>projected cartons at the start of each week</span>}
+      </div>
+      {body}
+    </section>
+  )
+}
+
+function DemandInputs({ sku }: { sku: SkuResult }) {
+  const headingId = `${useId()}-demand`
+  return (
+    <section className="dr-section" aria-labelledby={headingId}>
+      <div className="dr-section-head">
+        <h3 id={headingId}>Demand inputs</h3>
+        <span>
+          {sku.avg_sales === null ? 'no values above zero' : `avg of values above zero = ${fmtQty(sku.avg_sales)}`}
+        </span>
+      </div>
+      <ul className="dr-demand">
+        {sku.demand_values.map((d) => (
+          <li
+            key={`${d.source}-${d.month}`}
+            className={`dr-demand-tile ${d.source}${d.valid ? '' : ' skipped'}`}
+            title={`${monthLabel(d.month)}, ${d.source === 'actual' ? 'actual sales' : 'sales forecast'}: ${
+              d.value === null ? 'no value' : fmtExact(d.value)
+            }${d.valid ? '' : ' (not counted)'}`}
+          >
+            <span className="dr-demand-month">{monthLabel(d.month).slice(0, 3)}</span>
+            <span className="dr-demand-value">{d.value === null ? '—' : fmtQty(d.value)}</span>
+            <span className="dr-demand-source">{d.source === 'actual' ? 'Actual' : 'Fcst'}</span>
+            {!d.valid && <span className="visually-hidden">, not counted</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="dr-note">Only values above zero are counted; struck-out values are skipped.</p>
+    </section>
+  )
+}
+
+const EVENT_TAG: Record<FlowEvent['kind'], { label: string; className: string }> = {
+  sit: { label: 'SIT', className: 'chip chip-blue' },
+  commit: { label: 'Commit', className: 'chip chip-blue' },
+  order: { label: 'Order', className: 'chip chip-order' },
+}
+
+function eventText(e: FlowEvent): string {
+  if (e.kind === 'sit') return 'From the Stock in Transit file'
+  if (e.kind === 'commit') return 'Agreed with the principal'
+  if (e.month) return 'This month in the forecast'
+  const place = e.today ? 'Place today' : 'Place'
+  return e.landsOn ? `${place} · lands about ${fmtDayMonth(e.landsOn)}` : `${place} · lead time not set`
+}
+
+function ComingAndGoing({ sku, planDate, mode }: { sku: SkuResult; planDate: string; mode: PlanMode }) {
+  const headingId = `${useId()}-flow`
+  const [showAll, setShowAll] = useState(false)
+  const events = flowEvents(sku, planDate, mode)
+  const orderCount = events.filter((e) => e.kind === 'order').length
+  const shown = visibleEvents(events, showAll, FIRST_ORDERS)
+  return (
+    <section className="dr-section" aria-labelledby={headingId}>
+      <h3 id={headingId}>Coming in and going out</h3>
+      {events.length === 0 ? (
+        <p className="dr-note">No stock in transit, commits or orders.</p>
+      ) : (
+        <ul className="dr-flow">
+          {shown.map((e) => (
+            <li key={`${e.kind}|${e.date}`}>
+              <span className="dr-flow-date">{e.month ? monthLabel(e.month) : fmtDayMonth(e.date)}</span>
+              <span className="dr-flow-what">
+                <span className={EVENT_TAG[e.kind].className}>{EVENT_TAG[e.kind].label}</span>
+                <span className="dr-flow-text">{eventText(e)}</span>
+              </span>
+              <span className={`dr-flow-qty ${e.kind === 'order' ? 'order' : 'in'}`}>
+                {e.kind === 'order' ? fmtQty(e.cartons) : `+${fmtQty(e.cartons)}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {orderCount > FIRST_ORDERS && (
+        <button
+          type="button"
+          className="link-button dr-show-all"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((v) => !v)}
+        >
+          {showAll ? `Show the first ${FIRST_ORDERS} orders` : `Show all ${orderCount} orders`}
+        </button>
+      )}
+      {(sku.sit !== 0 || commitCartons(sku) > 0) && (
+        <p className="dr-note">
+          {sku.sit_arrivals === null
+            ? 'Saved before the Stock in Transit file, so all SIT counts from the plan date.'
+            : 'Each delivery lands on the Monday of its arrival week (the plan date if that is earlier).'}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function SettingsUsed({ sku }: { sku: SkuResult }) {
+  const headingId = `${useId()}-settings`
+  return (
+    <section className="dr-section" aria-labelledby={headingId}>
+      <div className="dr-section-head">
+        <h3 id={headingId}>Principal settings used</h3>
+        <Link to="/settings" className="dr-edit" aria-label={`Edit settings for ${sku.supplier}`}>
+          <Icon name="edit" size={14} />
+          Edit
+        </Link>
+      </div>
+      <dl className="dr-settings">
         <div>
           <dt>Holding</dt>
-          <dd>{fmtHolding(sku.holding_days, 'Not set')}</dd>
-        </div>
-        <div>
-          <dt>Order cycle</dt>
-          <dd>{fmtCycle(cycle)}</dd>
-        </div>
-        <div>
-          <dt>Lead time</dt>
-          <dd>{sku.lead_time_days === null ? 'not set' : `${sku.lead_time_days} days`}</dd>
+          <dd className={sku.holding_days === null ? 'dr-missing' : undefined}>{fmtHolding(sku.holding_days, 'Not set')}</dd>
         </div>
         <div>
           <dt>MOQ</dt>
-          <dd>{sku.moq > 0 ? `${fmtQty(sku.moq)} (principal)` : 'none'}</dd>
+          <dd>{sku.moq > 0 ? `${fmtQty(sku.moq)} ctns` : 'None'}</dd>
         </div>
         <div>
-          <dt>Packing size</dt>
-          <dd>{sku.packing_size === null ? '—' : fmtQty(sku.packing_size)}</dd>
+          <dt>Lead time</dt>
+          <dd>{sku.lead_time_days === null ? 'Not set' : `${fmtQty(sku.lead_time_days)} days`}</dd>
         </div>
-        {sku.pg_non_sellable !== null && sku.pdg_non_sellable !== null && (
-          <div>
-            <dt>Non-sellable</dt>
-            <dd>
-              PG {fmtExact(sku.pg_non_sellable)} · PDG {fmtExact(sku.pdg_non_sellable)}
-            </dd>
-          </div>
-        )}
+        <div>
+          <dt>Order cycle</dt>
+          <dd>{capitalise(fmtCycle(sku.order_cycle_weeks))}</dd>
+        </div>
       </dl>
+    </section>
+  )
+}
 
-      {sku.zero_forecast && (
-        <div className="alert warn">
-          Zero forecast: all 3 forecast months are zero or missing. The order is calculated from actual
-          sales only, so review it before ordering.
-        </div>
-      )}
+/* ---- Arithmetic, 12 months, warnings ------------------------------------------------------- */
 
-      <h3>Demand values (cartons)</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Month</th>
-            <th>Source</th>
-            <th className="num">Value</th>
-            <th>Valid</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sku.demand_values.map((d) => (
-            <tr key={`${d.source}-${d.month}`} className={d.valid ? undefined : 'muted'}>
-              <td>{monthLabel(d.month)}</td>
-              <td>{d.source === 'actual' ? 'Actual' : 'Sales forecast'}</td>
-              <td className="num">{d.value === null ? '—' : fmtExact(d.value)}</td>
-              <td aria-label={d.valid ? 'Valid' : 'Skipped'}>{d.valid ? '✓' : '✗'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="muted">Only values above zero are counted; the rest are skipped.</p>
-
-      <h3>Stock in transit</h3>
-      {arrivals.length === 0 ? (
-        <p className="muted">No stock in transit.</p>
-      ) : (
-        <>
-          <table>
-            <thead>
-              <tr>
-                <th>Arrives</th>
-                <th className="num">Cartons</th>
-              </tr>
-            </thead>
-            <tbody>
-              {arrivals.map((a) => (
-                <tr key={`${a.date}|${a.source ?? 'sit'}`}>
-                  <td>
-                    {fmtDate(a.date)}
-                    {a.source === 'commit' && (
-                      <span className="chip chip-grey tag commit-tag" title="A commit: stock agreed with the principal, not from the Stock in Transit file">
-                        Commit
-                      </span>
-                    )}
-                  </td>
-                  <td className="num">{fmtExact(a.cartons)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="muted">
-            {sku.sit_arrivals === null
-              ? 'Saved before the Stock in Transit file, so all SIT counts from the plan date.'
-              : 'Each delivery lands on the Monday of its arrival week (the plan date if that is earlier).'}
-          </p>
-        </>
-      )}
-
-      <h3>How this is worked out</h3>
-      <ol className="steps">
+function Arithmetic({ sku, planDate, mode }: { sku: SkuResult; planDate: string; mode: PlanMode }) {
+  return (
+    <section className="dr-section" aria-label="How this is worked out">
+      <ol className="dr-steps">
         {orderExplanation(sku, planDate, mode).map((line, i) => (
           <li key={i}>{line}</li>
         ))}
       </ol>
+    </section>
+  )
+}
 
-      {view.months !== null && (
-        <>
-          <h3>{MODE_LABEL[mode]}</h3>
-          <p className="muted">
-            Demand each month = avg sales (the average of the valid values above).
-            {mode === 'plan' &&
-              cycle !== null &&
-              ` Orders are placed ${fmtCycle(cycle)} from the plan date; each month is the total of its orders, and · marks months without one.`}
-          </p>
-          <table>
+function Months({ sku, mode, noPlan }: { sku: SkuResult; mode: PlanMode; noPlan: boolean }) {
+  const id = useId()
+  const view = skuView(sku, mode)
+  const cycle = sku.order_cycle_weeks
+  if (view.months === null) {
+    return (
+      <p className="dr-note">{noPlan ? 'Recalculate to see the order plan.' : 'Recalculate to see the 12-month plan.'}</p>
+    )
+  }
+  const orderLines = view.months.flatMap((m) => m.orders)
+  const ordersHeadingId = `${id}-orders`
+  return (
+    <>
+      <section className="dr-section" aria-label={MODE_LABEL[mode]}>
+        <p className="dr-note">
+          Demand each month = avg sales (the average of the values above zero).
+          {mode === 'plan' &&
+            cycle !== null &&
+            ` Orders are placed ${fmtCycle(cycle)} from the plan date; each month is the total of its orders, and · marks months without one.`}
+        </p>
+        <div className="dr-table-wrap">
+          <table className="dr-table">
             <thead>
               <tr>
-                <th>Month</th>
-                <th className="num">Opening</th>
-                {mode === 'plan' && <th className="num">Arrivals</th>}
-                <th className="num">Demand</th>
-                <th className="num">Order</th>
-                <th className="num">Closing</th>
+                <th scope="col">Month</th>
+                <th scope="col" className="num">
+                  Opening
+                </th>
+                {mode === 'plan' && (
+                  <th scope="col" className="num">
+                    Arrivals
+                  </th>
+                )}
+                <th scope="col" className="num">
+                  Demand
+                </th>
+                <th scope="col" className="num">
+                  Order
+                </th>
+                <th scope="col" className="num">
+                  Closing
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -194,12 +674,18 @@ export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Pr
                   <tr key={m.month} className={kind === 'not-order-month' ? 'muted' : undefined}>
                     <td>{monthLabel(m.month)}</td>
                     <td className="num">{fmtExact(m.opening)}</td>
-                    {mode === 'plan' && (
-                      <td className="num">{m.arrivals == null ? '—' : fmtExact(m.arrivals)}</td>
-                    )}
+                    {mode === 'plan' && <td className="num">{m.arrivals == null ? '—' : fmtExact(m.arrivals)}</td>}
                     <td className="num">{fmtExact(m.demand)}</td>
                     <td className="num" title={kind === 'not-order-month' ? 'Not an order month' : undefined}>
-                      {kind === 'blocked' ? '—' : kind === 'not-order-month' ? '·' : fmtQty(m.order ?? 0)}
+                      {kind === 'blocked' ? (
+                        '—'
+                      ) : kind === 'not-order-month' ? (
+                        '·'
+                      ) : (m.order ?? 0) > 0 ? (
+                        <span className="order-pill">{fmtQty(m.order ?? 0)}</span>
+                      ) : (
+                        '0'
+                      )}
                       {m.moq_applied && <span className="chip chip-grey tag">MOQ</span>}
                     </td>
                     <td className="num">{fmtExact(m.closing)}</td>
@@ -208,47 +694,54 @@ export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Pr
               })}
             </tbody>
           </table>
-        </>
-      )}
+        </div>
+      </section>
 
       {mode === 'plan' && orderLines.length > 0 && (
-        <>
-          <h3>Orders</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th className="num">Quantity</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orderLines.map((o) => (
-                <tr key={o.date} className={o.qty === 0 ? 'muted' : undefined}>
-                  <td>{fmtDate(o.date)}</td>
-                  <td className="num">
-                    {fmtQty(o.qty)}
-                    {o.moq_applied && <span className="chip chip-grey tag">MOQ</span>}
-                  </td>
+        <section className="dr-section" aria-labelledby={ordersHeadingId}>
+          <h3 id={ordersHeadingId}>Orders</h3>
+          <div className="dr-table-wrap">
+            <table className="dr-table">
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col" className="num">
+                    Quantity
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
+              </thead>
+              <tbody>
+                {orderLines.map((o) => (
+                  <tr key={o.date} className={o.qty === 0 ? 'muted' : undefined}>
+                    <td>{fmtDate(o.date)}</td>
+                    <td className="num">
+                      {o.qty > 0 ? <span className="order-pill">{fmtQty(o.qty)}</span> : '0'}
+                      {o.moq_applied && <span className="chip chip-grey tag">MOQ</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
+    </>
+  )
+}
 
-      {warnings.length > 0 && (
-        <>
-          <h3>Warnings</h3>
-          <ul className="flag-messages">
-            {warnings.map((w, i) => (
-              <li key={i}>
-                {w.column ? `${w.column}: ` : ''}
-                {w.message}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </aside>
+function Warnings({ warnings }: { warnings: ParseWarning[] }) {
+  if (warnings.length === 0) return <p className="dr-note">No warnings for this SKU.</p>
+  return (
+    <ul className="dr-warnings">
+      {warnings.map((w, i) => (
+        <li key={i}>
+          <Icon name="alert" size={16} color="var(--warn)" />
+          <span>
+            {w.column && <strong>{w.column}: </strong>}
+            {w.message}
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

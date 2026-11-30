@@ -1,38 +1,73 @@
-import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { BrandMark } from './components/Icon'
+import CommitsPage from './pages/CommitsPage'
 import HistoryPage from './pages/HistoryPage'
+import InputsPage from './pages/InputsPage'
 import PlanPage from './pages/PlanPage'
+import RunLayout from './pages/RunLayout'
 import SettingsPage from './pages/SettingsPage'
 import SupplierPage from './pages/SupplierPage'
 import UploadPage from './pages/UploadPage'
 
-export default function App() {
+/** The dark top bar. "Runs" is also the active item on a run's pages. */
+function TopBar() {
+  const { pathname } = useLocation()
+  const onRun = pathname.startsWith('/runs/')
   return (
-    <BrowserRouter>
-      <nav className="topnav">
-        <span className="brand">
-          {/* a taped carton */}
-          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-            <rect x="2" y="5" width="18" height="14" rx="2" fill="#c8901a" />
-            <path d="M2 9h18" stroke="#172a31" strokeWidth="1.2" />
-            <rect x="9" y="5" width="4" height="6" fill="#f6e3b6" />
-          </svg>
-          Order Plan
-        </span>
+    <header className="topbar">
+      <span className="brand">
+        <BrandMark />
+        Order Plan
+      </span>
+      <nav aria-label="Main">
         <NavLink to="/" end>
           New plan
         </NavLink>
-        <NavLink to="/history">History</NavLink>
+        <NavLink to="/history" className={({ isActive }) => (isActive || onRun ? 'active' : undefined)}>
+          Runs
+        </NavLink>
         <NavLink to="/settings">Principal settings</NavLink>
       </nav>
-      <main className="page">
-        <Routes>
-          <Route path="/" element={<UploadPage />} />
-          <Route path="/runs/:id" element={<PlanPage />} />
-          <Route path="/runs/:id/suppliers" element={<SupplierPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/history" element={<HistoryPage />} />
-        </Routes>
-      </main>
+    </header>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <TopBar />
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <main className="page page-form">
+              <UploadPage />
+            </main>
+          }
+        />
+        <Route path="/runs/:id" element={<RunLayout />}>
+          <Route index element={<PlanPage />} />
+          <Route path="suppliers" element={<SupplierPage />} />
+          <Route path="commits" element={<CommitsPage />} />
+          <Route path="inputs" element={<InputsPage />} />
+        </Route>
+        <Route
+          path="/settings"
+          element={
+            <main className="page">
+              <SettingsPage />
+            </main>
+          }
+        />
+        <Route
+          path="/history"
+          element={
+            <main className="page">
+              <HistoryPage />
+            </main>
+          }
+        />
+      </Routes>
     </BrowserRouter>
   )
 }

@@ -53,13 +53,17 @@ export default function CommitsPanel({ run, selected, onSelect, onSaved }: Props
   }
 
   return (
-    <details className="warnings commits-panel" open={commits.length > 0 || lines !== null}>
-      <summary>
-        Commits <span className="badge">{commits.length}</span>
-      </summary>
+    <section className="panel commits-panel" aria-labelledby="commits-title">
+      <div className="panel-head">
+        <h2 id="commits-title">
+          Commits <span className="count-badge">{commits.length}</span>
+        </h2>
+      </div>
+      <div className="panel-body">
       <p className="muted">
         Stock agreed with a principal that isn&apos;t in the Stock in Transit file yet. Each counts as stock in
-        transit arriving on the Monday of its week, in its region, so it isn&apos;t ordered again.
+        transit arriving on the Monday of its week, in its region, so it isn&apos;t ordered again. Click a commit to
+        open its SKU in the order plan.
       </p>
 
       {lines === null ? (
@@ -131,6 +135,7 @@ export default function CommitsPanel({ run, selected, onSelect, onSaved }: Props
           )}
         </>
       )}
-    </details>
+      </div>
+    </section>
   )
 }

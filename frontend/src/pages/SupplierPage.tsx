@@ -1,35 +1,50 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { errorText, getRun, getSupplierSummary } from '../api'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { errorText, getSupplierSummary } from '../api'
+import Icon from '../components/Icon'
 import ModeSwitch from '../components/ModeSwitch'
-import { cityLabel, fmtDate, fmtQty, monthLabel } from '../lib/format'
-import { hasOrderPlan, MODE_LABEL, modeQuery, poLines, rowKey, skuView, summaryView } from '../lib/mode'
+import { cityLabel, fmtDate, fmtDayMonth, fmtQty } from '../lib/format'
+import { hasOrderPlan, poLines, rowKey, skuView, summaryView, type PlanMode } from '../lib/mode'
+import {
+  isBlocked,
+  monthBars,
+  monthRangeLabel,
+  nameList,
+  PERIOD_LABEL,
+  PO_HEADER,
+  poLinesTsv,
+  poQty,
+  principalFlags,
+  runOutCounts,
+  settingsLabel,
+  settingsTitle,
+  splitPrincipals,
+  summaryTotals,
+} from '../lib/principalSummary'
+import { useRun } from '../lib/runContext'
 import { usePlanMode } from '../lib/usePlanMode'
-import type { RunRecord, SupplierSummary } from '../types'
+import type { SkuResult, SupplierSummary } from '../types'
+import '../styles/summary.css'
 
-const COLUMNS = 11
+const COLUMNS = 7
+// PO lines shown before "Show N more lines".
+const FIRST_LINES = 10
 
-// Keyed by run id so switching runs remounts the view: no stale run or expanded rows carry over.
+// The run layout loads the run and is keyed by run id, so switching runs starts this page afresh.
 export default function SupplierPage() {
-  const { id } = useParams()
-  return <SupplierView key={id} runId={Number(id)} />
-}
-
-function SupplierView({ runId }: { runId: number }) {
-  const [run, setRun] = useState<RunRecord | null>(null)
+  const { runId, run, version } = useRun()
   const [summary, setSummary] = useState<SupplierSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [showIdle, setShowIdle] = useState(false)
   const [mode, setMode] = usePlanMode()
 
-  // One load for both, so the page shows a single "Loading…" state.
+  // Fetched again whenever the run is replaced (recalculated, commits saved).
   useEffect(() => {
     let cancelled = false
-    Promise.all([getRun(runId), getSupplierSummary(runId)])
-      .then(([r, rows]) => {
-        if (cancelled) return
-        setRun(r)
-        setSummary(rows)
+    getSupplierSummary(runId)
+      .then((rows) => {
+        if (!cancelled) setSummary(rows)
       })
       .catch((err) => {
         if (!cancelled) setError(errorText(err))
@@ -37,26 +52,20 @@ function SupplierView({ runId }: { runId: number }) {
     return () => {
       cancelled = true
     }
-  }, [runId])
+  }, [runId, version])
 
   // An older run has no order plan: in plan mode its order figures are blank and the page asks for a recalculation.
-  const noPlan = run !== null && mode === 'plan' && !hasOrderPlan(run.result)
+  const noPlan = mode === 'plan' && !hasOrderPlan(run.result)
+  const skus = run.result.skus
+  const months = run.result.plan_months
 
-  // SKUs to order this month in the chosen mode, grouped by principal: the lines for one purchase order.
-  const linesBySupplier = useMemo(() => poLines(run?.result.skus ?? [], mode), [run, mode])
+  // SKUs to order on this cycle in the chosen mode, grouped by principal: the lines for one purchase order.
+  const linesBySupplier = useMemo(() => poLines(skus, mode), [skus, mode])
   // A run split by city lists each line's city; older runs have one combined line per SKU.
-  const byCity = useMemo(() => (run?.result.skus ?? []).some((s) => s.city !== null), [run])
-
-  // Largest purchase order first in the chosen mode, then by name.
-  const rows = useMemo(
-    () =>
-      [...(summary ?? [])].sort(
-        (a, b) =>
-          (summaryView(b, mode).totalOrderQty ?? 0) - (summaryView(a, mode).totalOrderQty ?? 0) ||
-          a.supplier.localeCompare(b.supplier),
-      ),
-    [summary, mode],
-  )
+  const byCity = useMemo(() => skus.some((s) => s.city !== null), [skus])
+  const runOuts = useMemo(() => runOutCounts(skus), [skus])
+  const split = useMemo(() => splitPrincipals(summary ?? [], mode, noPlan), [summary, mode, noPlan])
+  const totals = useMemo(() => summaryTotals(summary ?? [], linesBySupplier, mode), [summary, linesBySupplier, mode])
 
   function toggle(supplier: string) {
     setExpanded((prev) => {
@@ -67,28 +76,14 @@ function SupplierView({ runId }: { runId: number }) {
     })
   }
 
-  return (
-    <div>
-      <div className="plan-head">
-        <div>
-          <h2>Principal summary</h2>
-          {run && (
-            <>
-              <div className="muted">Plan date {fmtDate(run.result.plan_date)}</div>
-              <div className="muted">
-                From {run.file_name} + {run.sales_file_name}
-              </div>
-            </>
-          )}
-        </div>
-        <div className="plan-actions">
-          <Link className="btn" to={`/runs/${runId}${modeQuery(mode)}`}>
-            Back to order plan
-          </Link>
-        </div>
-      </div>
+  const period = PERIOD_LABEL[mode]
 
-      <ModeSwitch mode={mode} onChange={setMode} />
+  return (
+    <>
+      <div className="ps-toolbar">
+        <ModeSwitch mode={mode} onChange={setMode} />
+        <span className="muted">Largest purchase order first</span>
+      </div>
 
       {error && (
         <div className="alert error" role="alert">
@@ -96,170 +91,356 @@ function SupplierView({ runId }: { runId: number }) {
         </div>
       )}
 
-      {!summary || !run ? (
-        !error && <p className="muted">Loading…</p>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Principal</th>
-                <th className="num">Holding (days)</th>
-                <th className="num">MOQ</th>
-                <th className="num">Lead time (days)</th>
-                <th className="num">Order cycle (weeks)</th>
-                <th className="num">SKUs</th>
-                <th className="num">SKUs to order</th>
-                <th className="num">Total order qty</th>
-                <th className="num">Blocked</th>
-                <th className="num">No demand</th>
-                <th className="num">Zero forecast</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((s) => {
-                const open = expanded.has(s.supplier)
-                const lines = linesBySupplier.get(s.supplier) ?? []
-                const view = summaryView(s, mode)
-                return (
-                  <Fragment key={s.supplier}>
-                    <tr className="clickable" onClick={() => toggle(s.supplier)}>
-                      <td>
-                        <button
-                          type="button"
-                          className="link-button"
-                          aria-expanded={open}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            toggle(s.supplier)
-                          }}
-                        >
-                          {open ? '▾' : '▸'} {s.supplier}
-                        </button>
-                      </td>
-                      <td className="num">
-                        {s.holding_days === null ? (
-                          <span className="chip chip-red">not set</span>
-                        ) : (
-                          fmtQty(s.holding_days)
-                        )}
-                      </td>
-                      <td className="num">{s.moq === null ? '—' : fmtQty(s.moq)}</td>
-                      <td className="num">{s.lead_time_days ?? '—'}</td>
-                      <td className="num">{s.order_cycle_weeks ?? '—'}</td>
-                      <td className="num">{s.sku_count}</td>
-                      <td className="num">{view.skusToOrder ?? '—'}</td>
-                      <td className="num">{view.totalOrderQty === null ? '—' : fmtQty(view.totalOrderQty)}</td>
-                      <td className="num">{s.blocked_skus}</td>
-                      <td className="num">{s.no_demand_skus}</td>
-                      <td className="num">{s.zero_forecast_skus}</td>
-                    </tr>
-                    {open && (
-                      <tr className="expanded-row">
-                        <td colSpan={COLUMNS}>
-                          {noPlan ? (
-                            <span className="muted">Recalculate to see the order plan.</span>
-                          ) : lines.length === 0 ? (
-                            <span className="muted">
-                              {s.holding_days === null
-                                ? 'Holding not set, so no orders are calculated for this principal.'
-                                : 'No SKUs to order.'}
-                            </span>
-                          ) : (
-                            <table className="inner">
-                              <thead>
-                                <tr>
-                                  <th>SAP Code</th>
-                                  <th>Description</th>
-                                  {byCity && <th>Region</th>}
-                                  <th className="num">Order qty</th>
-                                  <th>Next calc date</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {lines.map((sku) => {
-                                  const line = skuView(sku, mode)
-                                  return (
-                                    <tr key={rowKey(sku)}>
-                                      <td>{sku.sap_code}</td>
-                                      <td>{sku.description}</td>
-                                      {byCity && <td>{cityLabel(sku.city)}</td>}
-                                      <td className="num">
-                                        {fmtQty(line.orderQty ?? 0)}
-                                        {line.moqApplied && <span className="chip chip-grey tag">MOQ</span>}
-                                      </td>
-                                      <td>{sku.next_calc_date === null ? '—' : fmtDate(sku.next_calc_date)}</td>
-                                    </tr>
-                                  )
-                                })}
-                              </tbody>
-                            </table>
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                )
-              })}
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={COLUMNS} className="muted">
-                    This run has no principals.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-          <p className="muted">Expand a principal to see the SKUs on this month&apos;s purchase order.</p>
-
-          <h2 className="section-head">12-month {MODE_LABEL[mode].toLowerCase()}</h2>
-          {run.result.plan_months.length === 0 || noPlan ? (
-            <p className="muted">
-              {run.result.plan_months.length === 0
-                ? 'Recalculate to see the 12-month plan.'
-                : 'Recalculate to see the order plan.'}
-            </p>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Principal</th>
-                  {run.result.plan_months.map((m) => (
-                    <th key={m} className="num">
-                      {monthLabel(m)}
-                    </th>
-                  ))}
-                  <th className="num">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((s) => {
-                  const view = summaryView(s, mode)
-                  return (
-                    <tr key={s.supplier}>
-                      <td>{s.supplier}</td>
-                      {/* "—" when the principal's holding is not set (nothing calculated); "·" between order months */}
-                      {run.result.plan_months.map((m, i) => {
-                        const qty = view.monthly === null ? undefined : view.monthly[i]
-                        return (
-                          <td
-                            key={m}
-                            className={`num${qty === null ? ' not-order' : ''}`}
-                            title={qty === null ? 'Not an order month' : undefined}
-                          >
-                            {qty === undefined ? '—' : qty === null ? '·' : fmtQty(qty)}
-                          </td>
-                        )
-                      })}
-                      <td className="num">{view.twelveMonthTotal === null ? '—' : fmtQty(view.twelveMonthTotal)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          )}
+      {noPlan && (
+        <div className="alert warn" role="status">
+          Recalculate to see the order plan.
         </div>
       )}
+
+      {!summary ? (
+        !error && <p className="muted">Loading…</p>
+      ) : (
+        <>
+          <div className="ps-totals">
+            <div className="ps-total">
+              <span className="ps-total-label">Cartons to order {period}</span>
+              <span className="ps-total-value ps-total-order">{noPlan ? '—' : fmtQty(totals.cartons)}</span>
+              <span className="ps-total-note">
+                {noPlan
+                  ? 'Recalculate to see the order plan'
+                  : `on ${totals.principalsWithPo} principal${totals.principalsWithPo === 1 ? "'s purchase order" : "s' purchase orders"}`}
+              </span>
+            </div>
+            <div className="ps-total">
+              <span className="ps-total-label">Lines to order</span>
+              <span className="ps-total-value">{noPlan ? '—' : fmtQty(totals.lines)}</span>
+              <span className="ps-total-note">{byCity ? 'SKU and region pairs' : 'SKUs'}</span>
+            </div>
+            <div className="ps-total">
+              <span className="ps-total-label">Not calculated</span>
+              <span className={`ps-total-value${totals.blocked.length > 0 ? ' ps-total-danger' : ''}`}>
+                {totals.blocked.length} principal{totals.blocked.length === 1 ? '' : 's'}
+              </span>
+              <span className="ps-total-note">
+                {totals.blocked.length === 0 ? (
+                  'Every principal has a holding set'
+                ) : (
+                  <>
+                    {nameList(totals.blocked)} {totals.blocked.length === 1 ? 'has' : 'have'} no holding ·{' '}
+                    <Link to="/settings" className="ps-strong-link">
+                      Set holding
+                    </Link>
+                  </>
+                )}
+              </span>
+            </div>
+          </div>
+
+          <section className="panel ps-panel" aria-label="Principals">
+            <div className="ps-scroll">
+              <table className="ps-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Principal</th>
+                    <th scope="col">Holding · MOQ · Lead · Cycle</th>
+                    <th scope="col" className="num">
+                      SKUs
+                    </th>
+                    <th scope="col" className="num">
+                      To order
+                    </th>
+                    <th scope="col" className="num ps-po-head">
+                      {PO_HEADER[mode]}
+                    </th>
+                    <th scope="col">{monthRangeLabel(months)}</th>
+                    <th scope="col">Flags</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...split.shown, ...(showIdle ? split.idle : [])].map((s) => (
+                    <PrincipalRow
+                      key={s.supplier}
+                      s={s}
+                      mode={mode}
+                      noPlan={noPlan}
+                      months={months}
+                      runOuts={runOuts.get(s.supplier) ?? 0}
+                      open={expanded.has(s.supplier)}
+                      onToggle={() => toggle(s.supplier)}
+                      lines={linesBySupplier.get(s.supplier) ?? []}
+                      byCity={byCity}
+                      planDate={run.result.plan_date}
+                    />
+                  ))}
+                  {split.shown.length === 0 && split.idle.length === 0 && (
+                    <tr>
+                      <td colSpan={COLUMNS} className="muted">
+                        This run has no principals.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {split.idle.length > 0 && (
+              <div className="ps-foot">
+                <button
+                  type="button"
+                  className="link-button ps-foot-button"
+                  aria-expanded={showIdle}
+                  onClick={() => setShowIdle((v) => !v)}
+                >
+                  {showIdle
+                    ? `Hide principals with nothing to order ${period}`
+                    : `Show ${split.idle.length} principal${split.idle.length === 1 ? '' : 's'} with nothing to order ${period}`}
+                </button>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </>
+  )
+}
+
+interface RowProps {
+  s: SupplierSummary
+  mode: PlanMode
+  noPlan: boolean
+  months: string[]
+  runOuts: number
+  open: boolean
+  onToggle: () => void
+  lines: SkuResult[]
+  byCity: boolean
+  planDate: string
+}
+
+function PrincipalRow({ s, mode, noPlan, months, runOuts, open, onToggle, lines, byCity, planDate }: RowProps) {
+  const blocked = isBlocked(s)
+  const view = summaryView(s, mode)
+  const po = poQty(s, mode)
+  const settings = settingsLabel(s)
+  const bars = monthBars(blocked || noPlan ? null : view.monthly, months)
+  const chartTitle = noPlan
+    ? 'Recalculate to see the order plan'
+    : blocked
+      ? 'Not calculated: holding not set'
+      : bars.map((b) => b.title).join('\n')
+  const flags = principalFlags(s, runOuts)
+  const detailId = `ps-lines-${s.supplier.replace(/[^A-Za-z0-9]+/g, '-')}`
+
+  return (
+    <Fragment>
+      <tr className={`ps-row${open ? ' ps-row-open' : ''}`}>
+        <td>
+          <div className="ps-name">
+            <button
+              type="button"
+              className="ps-expand"
+              aria-expanded={open}
+              aria-controls={open ? detailId : undefined}
+              aria-label={`PO lines for ${s.supplier}`}
+              onClick={onToggle}
+            >
+              <Icon name="chevronRight" size={14} className="ps-chevron" />
+            </button>
+            <strong>{s.supplier}</strong>
+          </div>
+        </td>
+        <td title={settingsTitle(s)}>
+          {settings === null ? <span className="ps-not-set">Holding not set</span> : <span className="ps-settings">{settings}</span>}
+        </td>
+        <td className="num">{fmtQty(s.sku_count)}</td>
+        <td className="num">{blocked || noPlan || view.skusToOrder === null ? '—' : fmtQty(view.skusToOrder)}</td>
+        <td className="num">
+          {blocked ? (
+            <span className="muted">Not calculated</span>
+          ) : noPlan || po === null ? (
+            <span className="muted">—</span>
+          ) : po > 0 ? (
+            <span className="order-pill ps-po">{fmtQty(po)}</span>
+          ) : (
+            <span className="muted">0</span>
+          )}
+        </td>
+        <td>
+          {months.length === 0 ? (
+            <span className="muted ps-small">Recalculate to see the 12-month plan</span>
+          ) : (
+            <div className="ps-chart" role="img" aria-label={chartTitle.replace(/\n/g, '; ')} title={chartTitle}>
+              {bars.map((b) => (
+                <span
+                  key={b.month}
+                  className={`ps-bar${b.first ? ' ps-bar-first' : b.kind === 'order' ? '' : ' ps-bar-flat'}`}
+                  style={{ height: b.height }}
+                  title={b.title}
+                />
+              ))}
+            </div>
+          )}
+        </td>
+        <td>
+          {flags.length > 0 && (
+            <div className="chips">
+              {flags.map((f) => (
+                <span key={f.label} className={`chip chip-${f.tone}`}>
+                  {f.label}
+                </span>
+              ))}
+            </div>
+          )}
+        </td>
+      </tr>
+      {open && (
+        <tr className="ps-detail-row" id={detailId}>
+          <td colSpan={COLUMNS}>
+            <PoLines s={s} mode={mode} noPlan={noPlan} lines={lines} byCity={byCity} planDate={planDate} />
+          </td>
+        </tr>
+      )}
+    </Fragment>
+  )
+}
+
+type CopyState = { kind: 'idle' } | { kind: 'copied'; count: number } | { kind: 'error' }
+
+function PoLines({
+  s,
+  mode,
+  noPlan,
+  lines,
+  byCity,
+  planDate,
+}: {
+  s: SupplierSummary
+  mode: PlanMode
+  noPlan: boolean
+  lines: SkuResult[]
+  byCity: boolean
+  planDate: string
+}) {
+  const [showAll, setShowAll] = useState(false)
+  const [copy, setCopy] = useState<CopyState>({ kind: 'idle' })
+  const timer = useRef<number | undefined>(undefined)
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  if (noPlan) return <p className="muted ps-detail-note">Recalculate to see the order plan.</p>
+  if (lines.length === 0) {
+    return (
+      <p className="muted ps-detail-note">
+        {isBlocked(s) ? 'Holding not set, so no orders are calculated for this principal.' : 'No SKUs to order.'}
+      </p>
+    )
+  }
+
+  const cartons = lines.reduce((sum, l) => sum + (skuView(l, mode).orderQty ?? 0), 0)
+  const visible = showAll ? lines : lines.slice(0, FIRST_LINES)
+  const hidden = lines.length - FIRST_LINES
+
+  async function onCopy() {
+    window.clearTimeout(timer.current)
+    const ok = await copyText(poLinesTsv(lines, mode, byCity, planDate))
+    setCopy(ok ? { kind: 'copied', count: lines.length } : { kind: 'error' })
+    if (ok) timer.current = window.setTimeout(() => setCopy({ kind: 'idle' }), 2500)
+  }
+
+  return (
+    <div className="ps-detail">
+      <div className="ps-detail-head">
+        <strong>
+          PO lines for {fmtDayMonth(planDate)} · {lines.length} line{lines.length === 1 ? '' : 's'} · {fmtQty(cartons)}{' '}
+          carton{cartons === 1 ? '' : 's'}
+        </strong>
+        <div className="ps-detail-actions">
+          <span className={`ps-copy-status${copy.kind === 'error' ? ' ps-copy-error' : ''}`} aria-live="polite">
+            {copy.kind === 'copied' && (
+              <>
+                <Icon name="check" size={14} /> Copied {copy.count} line{copy.count === 1 ? '' : 's'}
+              </>
+            )}
+            {copy.kind === 'error' && "Couldn't reach the clipboard. Select the lines and copy them by hand."}
+          </span>
+          <button type="button" onClick={onCopy} aria-label={`Copy lines for ${s.supplier}`}>
+            <Icon name="copy" size={15} />
+            Copy lines
+          </button>
+        </div>
+      </div>
+      <div className="ps-lines-wrap">
+        <table className="ps-lines">
+          <thead>
+            <tr>
+              <th scope="col">SAP code</th>
+              <th scope="col">Description</th>
+              {byCity && <th scope="col">Region</th>}
+              <th scope="col" className="num">
+                Order qty
+              </th>
+              <th scope="col">Next calc date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((sku) => {
+              const line = skuView(sku, mode)
+              return (
+                <tr key={rowKey(sku)}>
+                  <td className="mono ps-code">{sku.sap_code}</td>
+                  <td className="ps-desc" title={sku.description}>
+                    {sku.description}
+                  </td>
+                  {byCity && <td>{cityLabel(sku.city)}</td>}
+                  <td className="num">
+                    <span className="order-pill">{fmtQty(line.orderQty ?? 0)}</span>
+                    {line.moqApplied && (
+                      <span className="chip chip-grey tag" title="Rounded up to the MOQ">
+                        MOQ
+                      </span>
+                    )}
+                  </td>
+                  <td>{sku.next_calc_date === null ? '—' : fmtDate(sku.next_calc_date)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        {hidden > 0 && (
+          <button type="button" className="ps-more" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+            {showAll ? 'Show fewer lines' : `Show ${hidden} more line${hidden === 1 ? '' : 's'}`}
+          </button>
+        )}
+      </div>
     </div>
   )
+}
+
+/** Puts text on the clipboard; false when the browser refuses (no clipboard API outside HTTPS, or permission denied). */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // Fall through to the older way below.
+  }
+  // Pages served over plain HTTP have no clipboard API: copy through a hidden text area instead.
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  document.body.appendChild(area)
+  const active = document.activeElement as HTMLElement | null
+  area.select()
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  document.body.removeChild(area)
+  active?.focus()
+  return ok
 }

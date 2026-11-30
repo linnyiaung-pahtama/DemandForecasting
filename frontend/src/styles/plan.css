@@ -1,0 +1,709 @@
+/*
+ * Order plan page (docs/redesign/README.md section 3, mockups/Main.dc.html). Every class is prefixed op- so the old
+ * plan rules still in index.css never apply here.
+ */
+
+/* ---- Needs attention ---------------------------------------------------------------------- */
+
+.op-attention {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.op-att-cell {
+  display: flex;
+  gap: 12px;
+  padding: 14px 18px;
+  /* A line between cells whichever way the grid wraps; the card clips the outer ones. */
+  box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line);
+}
+
+.op-att-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+}
+
+.op-att-icon.danger {
+  color: var(--danger);
+  background: var(--danger-tint);
+}
+
+.op-att-icon.warn {
+  color: var(--warn);
+  background: var(--warn-tint);
+}
+
+.op-att-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.op-att-text strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.op-att-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 36px hit targets that still sit on the text's line spacing. */
+.op-att-text a,
+.op-att-text button.link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin: -6px 0 -8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.op-att-text a:hover {
+  text-decoration: underline;
+}
+
+/* ---- Table card and toolbars -------------------------------------------------------------- */
+
+/* Not .panel: that clips its content, and the toolbar popovers must be able to overflow the card. */
+.op-card {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.op-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.op-toolbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.op-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+button.op-tab {
+  height: 36px;
+  padding: 0 12px;
+  color: var(--text-2);
+}
+
+.op-tab-count {
+  padding: 0 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--surface-sunk);
+  border-radius: 999px;
+}
+
+button.op-tab[aria-pressed='true'],
+button.op-tab[aria-pressed='true']:hover:not(:disabled) {
+  font-weight: 600;
+  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+button.op-tab[aria-pressed='true'] .op-tab-count {
+  color: var(--ink);
+  background: #fff;
+}
+
+.op-filters {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #fcfcfd;
+}
+
+.op-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.op-select select {
+  max-width: 16rem;
+}
+
+button.op-filter-chip {
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  font-weight: 600;
+  color: var(--action-dark);
+  background: var(--action-tint);
+  border-color: var(--action-line);
+  border-radius: 999px;
+}
+
+button.op-filter-chip:hover:not(:disabled) {
+  color: var(--action-dark);
+  background: var(--action-tint);
+  border-color: var(--action);
+}
+
+.op-rowcount {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+button.op-clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 13px;
+}
+
+/* ---- Popovers (explanation, Columns menu) ------------------------------------------------- */
+
+.op-pop-wrap {
+  position: relative;
+}
+
+.op-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-pop);
+}
+
+.op-pop[hidden] {
+  display: none;
+}
+
+.op-pop-end {
+  right: 0;
+  left: auto;
+}
+
+.op-info {
+  width: min(460px, calc(100vw - 32px));
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.op-info h3 {
+  margin: 0 0 6px;
+}
+
+.op-info p {
+  margin: 0 0 8px;
+}
+
+.op-info p:last-child {
+  margin-bottom: 0;
+}
+
+.op-columns {
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  max-width: calc(100vw - 32px);
+}
+
+.op-columns legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.op-columns label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* Principal picker: a checklist of principals in a popover. */
+button.op-picker-on {
+  color: var(--action-dark);
+  background: var(--action-tint);
+  border-color: var(--action-line);
+}
+
+.op-principals {
+  width: min(340px, calc(100vw - 32px));
+}
+
+.op-principals-search {
+  max-width: none;
+}
+
+.op-principals-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 4px;
+  font-size: 13px;
+}
+
+.op-principals-actions button.link-button {
+  min-height: 32px;
+}
+
+.op-principals-list {
+  max-height: 300px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-y: auto;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.op-principals-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.op-principals-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.op-principals-count {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.op-principals-none {
+  margin: 10px 0;
+  font-size: 13px;
+}
+
+.op-principals-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.op-columns-note {
+  margin: 6px 0 0;
+  max-width: 240px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- Table -------------------------------------------------------------------------------- */
+
+.op-scroll {
+  overflow: auto;
+  max-height: 75vh;
+}
+
+.op-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.op-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.op-table th {
+  position: static;
+  vertical-align: bottom;
+}
+
+.op-table th.op-colgroup {
+  color: var(--text-2);
+}
+
+.op-table th.op-week-month {
+  text-align: left;
+}
+
+.op-table th.op-next-head {
+  color: var(--order);
+}
+
+.op-table td {
+  vertical-align: top;
+  background: inherit;
+}
+
+.op-table .op-gs {
+  box-shadow: inset 1px 0 0 var(--line);
+}
+
+/* Several tbody elements (one per principal): keep the line under each group's last row. */
+.op-table tbody tr:last-child td {
+  border-bottom: 1px solid var(--line);
+}
+
+/* Sticky SKU column. */
+.op-table .op-sku {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 300px;
+  min-width: 300px;
+  max-width: 300px;
+  background: var(--surface);
+  box-shadow: inset -1px 0 0 var(--line-strong);
+}
+
+.op-table th.op-sku {
+  z-index: 2;
+  background: var(--surface-alt);
+}
+
+.op-table td.op-sku {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.op-table button.op-sku-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  width: 100%;
+  min-height: 38px;
+  height: auto;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+}
+
+.op-table button.op-sku-button:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.op-code {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.op-desc {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.op-row {
+  cursor: pointer;
+  background: var(--surface);
+}
+
+.op-table tbody tr.op-row:hover {
+  background: var(--surface-alt);
+}
+
+.op-table tr.op-row:hover > td.op-sku {
+  background: var(--surface-alt);
+}
+
+.op-table tr.op-row.is-selected,
+.op-table tr.op-row.is-selected:hover,
+.op-table tr.op-row.is-selected > td.op-sku {
+  background: var(--action-tint);
+}
+
+.op-table tr.op-row.is-selected > td.op-sku {
+  box-shadow: inset 3px 0 0 var(--action), inset -1px 0 0 var(--line-strong);
+}
+
+.op-region {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* Principal header row: grey band, its content pinned to the left while the table scrolls. */
+.op-table tr.op-group > td {
+  padding: 0;
+  background: var(--ground);
+}
+
+.op-table tbody tr.op-group:hover {
+  background: transparent;
+}
+
+.op-group-inner {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  width: max-content;
+  max-width: min(1340px, calc(100vw - 72px));
+  padding: 10px 16px;
+}
+
+.op-group-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.op-settings-pill {
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.op-settings-pill.blocked {
+  font-weight: 600;
+  color: var(--danger);
+  background: var(--danger-tint);
+  border-color: var(--danger-line);
+}
+
+.op-group-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.op-group-inner a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin: -8px 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.op-group-inner a:hover {
+  text-decoration: underline;
+}
+
+/* Cells */
+
+.op-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.op-muted {
+  color: var(--muted);
+}
+
+.op-table td.op-skipped {
+  color: var(--muted);
+}
+
+.op-month-pill {
+  min-width: 44px;
+  text-align: right;
+}
+
+.op-moq {
+  margin-left: 4px;
+  padding: 0 6px;
+  font-size: 11px;
+  vertical-align: 1px;
+}
+
+.op-week-line + .op-week-line {
+  margin-top: 4px;
+}
+
+.op-arrival {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.op-total {
+  font-weight: 600;
+}
+
+.op-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 172px;
+}
+
+/* Demand mini chart */
+
+.op-demand {
+  min-width: 96px;
+}
+
+.op-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 24px;
+}
+
+.op-bar {
+  display: block;
+  width: 8px;
+  border-radius: 2px;
+}
+
+.op-bar-actual {
+  background: var(--bar-actual);
+}
+
+.op-bar-forecast {
+  background: var(--action);
+}
+
+.op-bar-skipped {
+  background: var(--bar-skipped);
+}
+
+.op-empty {
+  padding: 20px 16px;
+  color: var(--muted);
+}
+
+.op-message {
+  margin: 0;
+  padding: 20px 16px;
+  color: var(--muted);
+}
+
+/* ---- Legend ------------------------------------------------------------------------------- */
+
+.op-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 16px;
+  font-size: 12px;
+  color: var(--muted);
+  background: #fcfcfd;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.op-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.op-legend-pill {
+  padding: 0 6px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+.op-swatch {
+  display: inline-block;
+  width: 6px;
+  height: 14px;
+  border-radius: 2px;
+}
+
+.op-swatch.op-bar-actual {
+  background: var(--bar-actual);
+}
+
+.op-swatch.op-bar-forecast {
+  background: var(--action);
+}
+
+.op-swatch-flat {
+  height: 3px;
+  background: var(--bar-skipped);
+}
+
+.op-legend .op-legend-end {
+  margin-left: auto;
+}
+
+/* ---- Small screens ------------------------------------------------------------------------ */
+
+@media (max-width: 720px) {
+  .op-rowcount {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .op-table .op-sku {
+    width: 200px;
+    min-width: 200px;
+    max-width: 200px;
+  }
+
+  .op-legend .op-legend-end {
+    margin-left: 0;
+  }
+}

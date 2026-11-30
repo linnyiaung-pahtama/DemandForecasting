@@ -1,33 +1,274 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { createRun, errorText, inspectFiles } from '../api'
+import { useEffect, useId, useMemo, useState, type DragEvent, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { createRun, errorText, getSettings, inspectFiles, type UploadFiles } from '../api'
 import CommitEditor from '../components/CommitEditor'
+import Icon from '../components/Icon'
 import { commitProblem, toCommits, type CommitLine } from '../lib/commits'
-import { fmtDate, fmtDayMonth, fmtQty, monthLabel } from '../lib/format'
+import { fmtDate, fmtDayMonth, fmtQty } from '../lib/format'
 import { commitWeeks } from '../lib/mode'
-import { stockFileWarnings } from '../lib/warnings'
-import type { InspectResponse } from '../types'
+import {
+  blockedPrincipals,
+  errorSlot,
+  errorWithoutPrefix,
+  monthRange,
+  planDateNote,
+  plural,
+  SLOTS,
+  slotFact,
+  slotState,
+  slotWarnings,
+  splitInspectWarnings,
+  type Slot,
+  type SlotKey,
+  type SlotState,
+} from '../lib/newPlan'
+import { groupWarnings, type SourcedWarning, type WarningSource } from '../lib/warnings'
+import type { InspectResponse, ParseWarning, SupplierSettingView } from '../types'
+import '../styles/newplan.css'
 
-function monthRange(months: string[]): string {
-  if (months.length === 0) return 'none'
-  if (months.length === 1) return monthLabel(months[0])
-  return `${monthLabel(months[0])} – ${monthLabel(months[months.length - 1])}`
+type Files = Record<SlotKey, File | null>
+
+const NO_FILES: Files = { data: null, sales: null, pg: null, pdg: null, sit: null }
+
+/** All five files when every slot has one, for the API. */
+function uploadFiles(files: Files): UploadFiles | null {
+  const { data, sales, pg, pdg, sit } = files
+  return data && sales && pg && pdg && sit ? { data, sales, pg, pdg, sit } : null
+}
+
+/** A numbered step: a white panel with the number in a circle before its heading. */
+function Step({
+  n,
+  title,
+  optional = false,
+  aside,
+  children,
+}: {
+  n: number
+  title: string
+  optional?: boolean
+  aside?: ReactNode
+  children: ReactNode
+}) {
+  const id = `np-step-${n}`
+  return (
+    <section className="panel np-step" aria-labelledby={id}>
+      <div className="panel-head np-step-head">
+        <h2 id={id}>
+          <span className={`np-step-n${optional ? ' optional' : ''}`} aria-hidden="true">
+            {n}
+          </span>
+          {title}
+          {optional && <span className="np-optional">optional</span>}
+        </h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+const STATE_ICON: Record<SlotState, ReactNode> = {
+  empty: <Icon name="file" />,
+  waiting: <Icon name="file" />,
+  reading: <Icon name="clock" />,
+  read: <Icon name="check" size={16} />,
+  warning: <Icon name="alert" />,
+  error: <Icon name="close" />,
+}
+
+const STATE_WORD: Record<SlotState, string> = {
+  empty: 'Not chosen',
+  waiting: 'Chosen, not read yet',
+  reading: 'Reading',
+  read: 'Read',
+  warning: 'Read with warnings',
+  error: 'Could not be read',
+}
+
+/** One file slot: its state, the file name, what was read from it, and a Choose / Replace button (a file input). */
+function FileSlot({
+  slot,
+  file,
+  state,
+  detail,
+  warnings,
+  error,
+  disabled,
+  onFile,
+}: {
+  slot: Slot
+  file: File | null
+  state: SlotState
+  detail: string
+  warnings: ParseWarning[]
+  error: string | null
+  disabled: boolean
+  onFile: (file: File) => void
+}) {
+  const inputId = useId()
+  const [dragging, setDragging] = useState(false)
+
+  function onDragOver(e: DragEvent) {
+    if (disabled || !e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+    setDragging(true)
+  }
+
+  function onDrop(e: DragEvent) {
+    setDragging(false)
+    if (disabled) return
+    const dropped = e.dataTransfer.files?.[0]
+    if (!dropped) return
+    e.preventDefault()
+    onFile(dropped)
+  }
+
+  return (
+    <div
+      className={`np-slot ${state}${dragging ? ' dragging' : ''}`}
+      onDragOver={onDragOver}
+      onDragLeave={(e) => {
+        // Moving onto a child of the row also fires dragleave on the row: only clear when leaving the row.
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+      }}
+      onDrop={onDrop}
+    >
+      <span className="np-slot-icon" aria-hidden="true">
+        {STATE_ICON[state]}
+      </span>
+      <div className="np-slot-text">
+        <div className="np-slot-name">
+          <strong>{slot.label}</strong>
+          {file ? (
+            <span className="mono np-file-name">{file.name}</span>
+          ) : (
+            <span className="np-no-file">No file chosen</span>
+          )}
+          <span className="visually-hidden">: {STATE_WORD[state]}</span>
+        </div>
+        {state === 'error' ? (
+          <span className="np-slot-error" role="alert">
+            {error}
+          </span>
+        ) : (
+          <span className="np-slot-detail">{detail}</span>
+        )}
+        {state === 'warning' && warnings.length > 0 && (
+          <span className="np-slot-warn">
+            {warnings[0].message}
+            {warnings.length > 1 && ` (and ${plural(warnings.length - 1, 'more warning')} under Warnings)`}
+          </span>
+        )}
+      </div>
+      <label className={`np-choose${disabled ? ' disabled' : ''}`} htmlFor={inputId}>
+        <Icon name="upload" />
+        {file ? 'Replace' : 'Choose file'}
+        <span className="visually-hidden"> for {slot.label} (.xlsx)</span>
+      </label>
+      <input
+        id={inputId}
+        className="visually-hidden np-file-input"
+        type="file"
+        accept=".xlsx"
+        onChange={(e) => {
+          // Cancelling the file dialog keeps the file already chosen.
+          const picked = e.target.files?.[0]
+          if (picked) onFile(picked)
+          e.target.value = ''
+        }}
+        disabled={disabled}
+      />
+    </div>
+  )
+}
+
+type Check = 'ok' | 'warn' | 'todo' | 'error'
+
+const CHECK_WORD: Record<Check, string> = { ok: 'Done', warn: 'Check', todo: 'To do', error: 'Fix' }
+
+function CheckItem({ state, children }: { state: Check; children: ReactNode }) {
+  return (
+    <li className={`np-check ${state}`}>
+      <span className="np-check-icon" aria-hidden="true">
+        {state === 'ok' && <Icon name="check" size={14} />}
+        {state === 'warn' && <span className="np-bang">!</span>}
+        {state === 'error' && <Icon name="close" size={14} />}
+      </span>
+      <span>
+        <span className="visually-hidden">{CHECK_WORD[state]}: </span>
+        {children}
+      </span>
+    </li>
+  )
+}
+
+/** Per-SKU warnings grouped by the file they came from, in the order the files are listed. */
+function bySource(warnings: SourcedWarning[]): [WarningSource, SourcedWarning[]][] {
+  const groups = new Map<WarningSource, SourcedWarning[]>()
+  for (const w of warnings) groups.set(w.source, [...(groups.get(w.source) ?? []), w])
+  return [...groups.entries()]
+}
+
+function Facts({ info }: { info: InspectResponse }) {
+  const sit = info.stock.sit ?? null
+  const facts: { label: string; value: string; sub: string }[] = [
+    { label: 'SKUs', value: fmtQty(info.sku_count), sub: plural(info.supplier_count, 'principal') },
+    {
+      label: 'Actual months',
+      value: monthRange(info.actual_months),
+      sub: `${info.skus_with_sales} of ${info.sku_count} SKUs have actual sales`,
+    },
+    { label: 'Forecast months', value: monthRange(info.forecast_window), sub: 'Yangon + Mandalay' },
+    {
+      label: 'SKUs with stock',
+      value: `${fmtQty(info.stock.skus_with_stock)} of ${fmtQty(info.sku_count)}`,
+      sub: 'In the PG or PDG report',
+    },
+    {
+      label: 'Sellable stock',
+      value: `${fmtQty(info.stock.pg.sellable_cartons + info.stock.pdg.sellable_cartons)} cartons`,
+      sub: `PG ${fmtQty(info.stock.pg.sellable_cartons)} · PDG ${fmtQty(info.stock.pdg.sellable_cartons)}`,
+    },
+    sit === null || sit.skus_with_sit === 0
+      ? { label: 'Stock in transit', value: 'None', sub: 'No stock in transit' }
+      : {
+          label: 'Stock in transit',
+          value: `${fmtQty(sit.cartons)} cartons`,
+          sub:
+            plural(sit.skus_with_sit, 'SKU') +
+            (sit.first_arrival && sit.last_arrival
+              ? ` · ${fmtDayMonth(sit.first_arrival)} – ${fmtDayMonth(sit.last_arrival)}`
+              : ''),
+        },
+  ]
+  return (
+    <dl className="np-facts">
+      {facts.map((f) => (
+        <div key={f.label}>
+          <dt>{f.label}</dt>
+          <dd className="np-fact-value">{f.value}</dd>
+          <dd className="np-fact-sub">{f.sub}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }
 
 export default function UploadPage() {
   const navigate = useNavigate()
-  const [dataFile, setDataFile] = useState<File | null>(null)
-  const [salesFile, setSalesFile] = useState<File | null>(null)
-  const [pgFile, setPgFile] = useState<File | null>(null)
-  const [pdgFile, setPdgFile] = useState<File | null>(null)
-  const [sitFile, setSitFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<Files>(NO_FILES)
   const [info, setInfo] = useState<InspectResponse | null>(null)
   const [planDate, setPlanDate] = useState('')
   const [inspecting, setInspecting] = useState(false)
   const [calculating, setCalculating] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // What went wrong, and whether reading the files or calculating: a file the backend names shows it on its row.
+  const [error, setError] = useState<{ text: string; from: 'inspect' | 'calculate' } | null>(null)
   // Commits: stock agreed with a principal that isn't in the Stock in Transit file yet (entered fresh each plan).
   const [commits, setCommits] = useState<CommitLine[]>([])
+  // The principal settings, to tell which principals have no holding; null until loaded (or when they can't be).
+  const [settings, setSettings] = useState<SupplierSettingView[] | null>(null)
 
   const weeks = useMemo(
     () => (info && planDate ? commitWeeks(planDate, info.forecast_months) : []),
@@ -42,13 +283,14 @@ export default function UploadPage() {
   useEffect(() => {
     setInfo(null)
     setError(null)
-    if (!dataFile || !salesFile || !pgFile || !pdgFile || !sitFile) {
+    const all = uploadFiles(files)
+    if (!all) {
       setInspecting(false)
       return
     }
     let current = true
     setInspecting(true)
-    inspectFiles({ data: dataFile, sales: salesFile, pg: pgFile, pdg: pdgFile, sit: sitFile })
+    inspectFiles(all)
       .then((result) => {
         if (!current) return
         setInfo(result)
@@ -57,229 +299,320 @@ export default function UploadPage() {
       })
       .catch((err) => {
         if (!current) return
-        setError(errorText(err))
+        setError({ text: errorText(err), from: 'inspect' })
         setInspecting(false)
       })
     return () => {
       current = false
     }
-  }, [dataFile, salesFile, pgFile, pdgFile, sitFile])
+  }, [files])
+
+  // Load the principal settings now and again when the window regains focus (Set holding opens in a new tab).
+  useEffect(() => {
+    let current = true
+    const load = () =>
+      getSettings()
+        .then((s) => {
+          if (current) setSettings(s)
+        })
+        .catch(() => {
+          // Without settings the checklist leaves out the holding line; the plan itself is unaffected.
+        })
+    load()
+    window.addEventListener('focus', load)
+    return () => {
+      current = false
+      window.removeEventListener('focus', load)
+    }
+  }, [])
 
   async function onCalculate() {
-    if (!dataFile || !salesFile || !pgFile || !pdgFile || !sitFile || !info || commitIssue) return
+    const all = uploadFiles(files)
+    if (!all || !info || commitIssue) return
     setCalculating(true)
     setError(null)
     try {
-      const run = await createRun(
-        { data: dataFile, sales: salesFile, pg: pgFile, pdg: pdgFile, sit: sitFile },
-        planDate || undefined,
-        toCommits(commits),
-      )
+      const run = await createRun(all, planDate || undefined, toCommits(commits))
       navigate(`/runs/${run.id}`)
     } catch (err) {
-      setError(errorText(err))
+      setError({ text: errorText(err), from: 'calculate' })
       setCalculating(false)
     }
   }
 
-  // The stock reports' file-level warnings, then the Stock in Transit file's.
-  const stockAlerts = info
-    ? [...stockFileWarnings(info.warnings), ...(info.stock.sit_warnings ?? []).filter((w) => w.sap_code === null)]
-    : []
-  const sit = info?.stock.sit ?? null
+  const split = useMemo(() => (info ? splitInspectWarnings(info) : null), [info])
+  const perSlot = split ? slotWarnings(split) : null
+  const grouped = split ? groupWarnings(split.data, split.sales, split.stock, split.sit) : null
+  const inspectError = error?.from === 'inspect' ? error.text : null
+  const failedSlot = inspectError ? errorSlot(inspectError) : null
+  const blocked = info && settings ? blockedPrincipals(info.skus, settings) : null
+  const chosen = SLOTS.filter((s) => files[s.key] !== null).length
+  const allChosen = chosen === SLOTS.length
+  const canCalculate = info !== null && !calculating && planDate !== '' && commitIssue === null
+
+  function slotDetail(slot: Slot, state: SlotState): string {
+    if (info && (state === 'read' || state === 'warning')) return slotFact(slot.key, info)
+    if (state === 'reading') return 'Reading…'
+    if (state === 'waiting') {
+      return allChosen
+        ? 'Chosen. It is read again once the file with a problem is replaced.'
+        : 'Chosen. Files are read once all five are chosen.'
+    }
+    return slot.key === 'data' ? 'Only its Data sheet is read.' : 'Choose or drop an .xlsx file.'
+  }
+
+  const fileStatus = info ? (
+    <span className="np-head-note ok">5 of 5 read</span>
+  ) : inspecting ? (
+    <span className="np-head-note">Reading files…</span>
+  ) : (
+    <span className="np-head-note">
+      {chosen} of {SLOTS.length} chosen
+    </span>
+  )
+
+  const fileLevel = grouped?.fileLevel ?? []
+  const perSku = grouped?.perSku ?? []
+  const notYet = <p className="np-not-yet">Shown once the five files are read.</p>
 
   return (
-    <div className="stack">
-      <div className="card">
-        <h2>New plan</h2>
-        <p className="muted">
-          Choose the Sales Forecast file (only its Data sheet is read), the Actual Sales file, the two stock
-          reports and the stock in transit file.
+    <>
+      <div className="page-title">
+        <h1>New plan</h1>
+        <p>
+          Add this cycle&apos;s five files, check what was read, then calculate. Nothing is saved until you click
+          Calculate plan.
         </p>
-        <div className="field">
-          <label htmlFor="data-file">Sales Forecast file (.xlsx)</label>
-          <input
-            id="data-file"
-            type="file"
-            accept=".xlsx"
-            onChange={(e) => setDataFile(e.target.files?.[0] ?? null)}
-            disabled={calculating}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="sales-file">Actual Sales file (.xlsx)</label>
-          <input
-            id="sales-file"
-            type="file"
-            accept=".xlsx"
-            onChange={(e) => setSalesFile(e.target.files?.[0] ?? null)}
-            disabled={calculating}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="pg-file">PG Expiry Check (.xlsx)</label>
-          <input
-            id="pg-file"
-            type="file"
-            accept=".xlsx"
-            onChange={(e) => setPgFile(e.target.files?.[0] ?? null)}
-            disabled={calculating}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="pdg-file">PDG Stock List (.xlsx)</label>
-          <input
-            id="pdg-file"
-            type="file"
-            accept=".xlsx"
-            onChange={(e) => setPdgFile(e.target.files?.[0] ?? null)}
-            disabled={calculating}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="sit-file">Stock in Transit (.xlsx)</label>
-          <input
-            id="sit-file"
-            type="file"
-            accept=".xlsx"
-            onChange={(e) => setSitFile(e.target.files?.[0] ?? null)}
-            disabled={calculating}
-          />
-        </div>
-        {inspecting && <p className="muted">Reading files…</p>}
       </div>
 
-      {error && (
-        <div className="alert error" role="alert">
-          {error}
-        </div>
-      )}
+      <div className="np-layout">
+        <div className="np-steps">
+          <Step n={1} title="Input files" aside={<span aria-live="polite">{fileStatus}</span>}>
+            <div className="np-step-body np-slots">
+              {SLOTS.map((slot) => {
+                const state = slotState({
+                  hasFile: files[slot.key] !== null,
+                  inspecting,
+                  read: info !== null,
+                  failed: failedSlot === slot.key,
+                  warnings: perSlot?.[slot.key].length ?? 0,
+                })
+                return (
+                  <FileSlot
+                    key={slot.key}
+                    slot={slot}
+                    file={files[slot.key]}
+                    state={state}
+                    detail={slotDetail(slot, state)}
+                    warnings={perSlot?.[slot.key] ?? []}
+                    error={inspectError && failedSlot === slot.key ? errorWithoutPrefix(inspectError, slot.key) : null}
+                    disabled={calculating}
+                    onFile={(file) => setFiles((prev) => ({ ...prev, [slot.key]: file }))}
+                  />
+                )
+              })}
+              {inspectError && failedSlot === null && (
+                <div className="alert error" role="alert">
+                  {inspectError}
+                </div>
+              )}
+            </div>
+          </Step>
 
-      {info && (
-        <div className="card">
-          <h2>
-            {[info.file_name, info.sales_file_name, info.pg_file_name, info.pdg_file_name, info.sit_file_name].join(
-              ' + ',
+          <Step n={2} title="Plan date and what was read">
+            {info ? (
+              <div className="np-step-body np-date-body">
+                <div className="np-date-row">
+                  <label className="np-date">
+                    Plan date
+                    <input
+                      type="date"
+                      value={planDate}
+                      min={info.min_plan_date}
+                      max={info.max_plan_date}
+                      onChange={(e) => setPlanDate(e.target.value)}
+                      disabled={calculating}
+                    />
+                  </label>
+                  <p className="np-date-note">{planDateNote(info)}</p>
+                </div>
+                <Facts info={info} />
+              </div>
+            ) : (
+              notYet
             )}
-          </h2>
-          <dl className="facts">
-            <div>
-              <dt>SKUs</dt>
-              <dd>{info.sku_count}</dd>
-            </div>
-            <div>
-              <dt>Principals</dt>
-              <dd>{info.supplier_count}</dd>
-            </div>
-            <div>
-              <dt>Actual months</dt>
-              <dd>{monthRange(info.actual_months)}</dd>
-            </div>
-            <div>
-              <dt>Forecast months</dt>
-              <dd>{monthRange(info.forecast_window)}</dd>
-            </div>
-            <div>
-              <dt>SKUs with stock</dt>
-              <dd>
-                {info.stock.skus_with_stock} of {info.sku_count}
-              </dd>
-            </div>
-            <div>
-              <dt>PG sellable</dt>
-              <dd>
-                {fmtQty(info.stock.pg.sellable_cartons)} cartons
-                {info.stock.pg.as_of ? ` · as of ${fmtDate(info.stock.pg.as_of)}` : ' · date not found'}
-              </dd>
-            </div>
-            <div>
-              <dt>PDG sellable</dt>
-              <dd>
-                {fmtQty(info.stock.pdg.sellable_cartons)} cartons
-                {info.stock.pdg.as_of ? ` · printed ${fmtDate(info.stock.pdg.as_of)}` : ' · date not found'}
-              </dd>
-            </div>
-            <div>
-              <dt>Stock in transit</dt>
-              <dd>
-                {sit === null || sit.skus_with_sit === 0
-                  ? 'No stock in transit'
-                  : `${sit.skus_with_sit} of ${info.sku_count} SKUs, ${fmtQty(sit.cartons)} cartons` +
-                    (sit.first_arrival && sit.last_arrival
-                      ? ` arriving ${fmtDayMonth(sit.first_arrival)} – ${fmtDayMonth(sit.last_arrival)}`
-                      : '')}
-              </dd>
-            </div>
-          </dl>
-          <p>
-            {info.skus_with_sales} of {info.sku_count} SKUs have actual sales
-          </p>
+          </Step>
 
-          <div className="field">
-            <label htmlFor="plan-date">Plan date</label>
-            <input
-              id="plan-date"
-              type="date"
-              value={planDate}
-              min={info.min_plan_date}
-              max={info.max_plan_date}
-              onChange={(e) => setPlanDate(e.target.value)}
-            />
-            <span className="muted">
-              Detected {fmtDate(info.default_plan_date)}. Allowed {fmtDate(info.min_plan_date)} to{' '}
-              {fmtDate(info.max_plan_date)}.
-            </span>
-            <span className="muted">
-              Sales month-to-date ends on {fmtDate(info.mtd_end)}; the plan date can be up to the end of that
-              month.
-            </span>
-          </div>
+          <Step
+            n={3}
+            title="Warnings"
+            aside={info && fileLevel.length + perSku.length > 0 ? <span className="np-head-note">None of these stop the plan</span> : undefined}
+          >
+            {!info ? (
+              notYet
+            ) : fileLevel.length + perSku.length === 0 ? (
+              <p className="np-not-yet">No warnings: every file was read cleanly.</p>
+            ) : (
+              <div className="np-step-body np-warnings">
+                {fileLevel.length > 0 && (
+                  <ul className="np-warning-rows">
+                    {fileLevel.map(({ source, warning }, i) => (
+                      <li key={i}>
+                        <strong>{source}</strong>
+                        <span>
+                          {warning.column ? `${warning.column}: ` : ''}
+                          {warning.message}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {perSku.length > 0 && (
+                  <details className="np-sku-warnings">
+                    <summary>
+                      Show {perSku.length} SKU {perSku.length === 1 ? 'warning' : 'warnings'}, grouped by file
+                    </summary>
+                    {bySource(perSku).map(([source, rows]) => (
+                      <div key={source} className="np-sku-group">
+                        <h3>
+                          {source} <span className="count-badge">{rows.length}</span>
+                        </h3>
+                        <div className="np-table-scroll">
+                          <table>
+                            <thead>
+                              <tr>
+                                <th scope="col">SAP code</th>
+                                <th scope="col">Column</th>
+                                <th scope="col">Warning</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {rows.map(({ warning }, i) => (
+                                <tr key={i}>
+                                  <td className="mono">{warning.sap_code}</td>
+                                  <td>{warning.column ?? '—'}</td>
+                                  <td>{warning.message}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ))}
+                  </details>
+                )}
+              </div>
+            )}
+          </Step>
 
-          {stockAlerts.length > 0 && (
-            <div className="alert warn" role="status">
-              <ul className="flag-messages">
-                {stockAlerts.map((w, i) => (
-                  <li key={i}>{w.message}</li>
-                ))}
-              </ul>
+          <Step n={4} title="Commits" optional>
+            <div className="np-step-body np-commits">
+              <p className="np-intro">
+                Stock already agreed with a principal that isn&apos;t in the Stock in Transit file yet. Each commit
+                counts like stock in transit arriving on the Monday of its week, in its region, so it isn&apos;t
+                ordered again.
+              </p>
+              {info ? (
+                <CommitEditor
+                  lines={commits}
+                  onChange={setCommits}
+                  skus={info.skus}
+                  weeks={weeks}
+                  disabled={calculating}
+                  issue={commitIssue}
+                />
+              ) : (
+                <p className="np-not-yet inline">Commits can be added once the five files are read.</p>
+              )}
+            </div>
+          </Step>
+        </div>
+
+        <aside className="np-ready" aria-labelledby="np-ready-title">
+          <h2 id="np-ready-title">Ready to calculate</h2>
+          <ul className="np-checklist">
+            {info ? (
+              <CheckItem state="ok">All 5 files read</CheckItem>
+            ) : inspecting ? (
+              <CheckItem state="todo">Reading files…</CheckItem>
+            ) : inspectError ? (
+              <CheckItem state="error">
+                {failedSlot
+                  ? `The ${SLOTS.find((s) => s.key === failedSlot)?.label} file could not be read`
+                  : 'The files could not be read'}
+              </CheckItem>
+            ) : (
+              <CheckItem state="todo">
+                {chosen} of {SLOTS.length} files chosen
+              </CheckItem>
+            )}
+
+            {!info ? (
+              <CheckItem state="todo">Plan date, once the files are read</CheckItem>
+            ) : planDate ? (
+              <CheckItem state="ok">Plan date {fmtDate(planDate)}</CheckItem>
+            ) : (
+              <CheckItem state="error">Choose a plan date</CheckItem>
+            )}
+
+            {info &&
+              (fileLevel.length + perSku.length === 0 ? (
+                <CheckItem state="ok">No warnings</CheckItem>
+              ) : (
+                <CheckItem state="warn">
+                  {[
+                    fileLevel.length > 0 ? plural(fileLevel.length, 'file warning') : null,
+                    perSku.length > 0 ? plural(perSku.length, 'SKU warning') : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' and ')}{' '}
+                  to glance at
+                </CheckItem>
+              ))}
+
+            {blocked !== null &&
+              (blocked.length === 0 ? (
+                <CheckItem state="ok">Every principal has a holding</CheckItem>
+              ) : (
+                <CheckItem state="warn">
+                  <span title={blocked.map((b) => b.supplier).join(', ')}>
+                    {plural(blocked.length, 'principal has', 'principals have')} no holding
+                  </span>
+                  : their {plural(blocked.reduce((n, b) => n + b.skus, 0), 'SKU')} won&apos;t be calculated.{' '}
+                  <Link to="/settings" target="_blank" rel="noopener" className="np-link">
+                    Set holding
+                    <span className="visually-hidden"> (opens in a new tab)</span>
+                  </Link>
+                </CheckItem>
+              ))}
+
+            {!info ? (
+              <CheckItem state="todo">Commits (optional), once the files are read</CheckItem>
+            ) : commitIssue ? (
+              <CheckItem state="error">{commitIssue}</CheckItem>
+            ) : (
+              <CheckItem state="ok">{commits.length === 0 ? 'No commits (optional)' : plural(commits.length, 'commit')}</CheckItem>
+            )}
+          </ul>
+
+          {error?.from === 'calculate' && (
+            <div className="alert error" role="alert">
+              {error.text}
             </div>
           )}
 
-          <details className="warnings">
-            <summary>
-              Warnings <span className="badge">{info.warnings.length}</span>
-            </summary>
-            {info.warnings.length === 0 ? (
-              <p className="muted">No warnings.</p>
-            ) : (
-              <ul>
-                {info.warnings.map((w, i) => (
-                  <li key={i}>
-                    {(w.sap_code || w.column) && (
-                      <strong>{[w.sap_code, w.column].filter(Boolean).join(' / ')}: </strong>
-                    )}
-                    {w.message}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </details>
-
-          <section className="commits" aria-labelledby="commits-head">
-            <h3 id="commits-head">Commit</h3>
-            <p className="muted">
-              Stock already agreed with a principal that isn&apos;t in the Stock in Transit file yet. Each commit
-              counts like stock in transit arriving on the Monday of its week, in its region, so it isn&apos;t
-              ordered again.
-            </p>
-            <CommitEditor lines={commits} onChange={setCommits} skus={info.skus} weeks={weeks} disabled={calculating} issue={commitIssue} />
-          </section>
-
-          <button className="primary" onClick={onCalculate} disabled={calculating || !planDate || commitIssue !== null}>
-            {calculating ? 'Calculating…' : 'Calculate'}
+          <button
+            type="button"
+            className="primary np-calculate"
+            onClick={onCalculate}
+            disabled={!canCalculate}
+            aria-busy={calculating}
+          >
+            {calculating ? 'Calculating…' : 'Calculate plan'}
           </button>
-        </div>
-      )}
-    </div>
+          <p className="np-ready-note">Saved as a new run you can reopen from Runs.</p>
+        </aside>
+      </div>
+    </>
   )
 }

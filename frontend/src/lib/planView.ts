@@ -1,0 +1,183 @@
+import { demandColumns, fmtDayMonth, fmtQty, monthLabel } from './format'
+import { placedOrders, skuView, type PlanMode } from './mode'
+import type { DemandValue, MonthPlan, SkuResult } from '../types'
+
+/** The plan rows of one principal, as the order plan table groups them under a principal header row. */
+export interface PrincipalGroup {
+  supplier: string
+  rows: SkuResult[]
+  blocked: boolean // holding not set: none of its rows is calculated
+  poCartons: number // cartons on this cycle's purchase order (this month's in the forecast) over these rows
+}
+
+/** Cartons on the purchase order placed now: the sum of the rows' next-order quantities in the chosen mode. */
+export function poCartons(rows: SkuResult[], mode: PlanMode): number {
+  return rows.reduce((sum, s) => sum + Math.max(0, skuView(s, mode).orderQty ?? 0), 0)
+}
+
+/**
+ * Rows grouped by principal, keeping the rows' order inside each group. Groups with the largest purchase order come
+ * first; groups ordering nothing keep the order their first row has in `rows` (the filter's status order).
+ */
+export function groupByPrincipal(rows: SkuResult[], mode: PlanMode, blockedSuppliers: string[] = []): PrincipalGroup[] {
+  const blocked = new Set(blockedSuppliers)
+  const bySupplier = new Map<string, SkuResult[]>()
+  for (const s of rows) {
+    const list = bySupplier.get(s.supplier)
+    if (list) list.push(s)
+    else bySupplier.set(s.supplier, [s])
+  }
+  const groups = [...bySupplier.entries()].map(([supplier, list]) => ({
+    supplier,
+    rows: list,
+    blocked: blocked.has(supplier) || list.every((s) => s.holding_days === null),
+    poCartons: poCartons(list, mode),
+  }))
+  // Array.prototype.sort is stable, so equal purchase orders keep their first-appearance order.
+  return groups.sort((a, b) => b.poCartons - a.poCartons)
+}
+
+/** A principal's settings in one line, e.g. "Holding 30 d · MOQ 50 · Lead time 45 d · Every 4 weeks"; null when its
+ * holding is not set. Taken from one of its rows (every row of a principal carries the same settings). */
+export function principalSettingsLine(s: SkuResult): string | null {
+  if (s.holding_days === null) return null
+  const parts = [`Holding ${fmtQty(s.holding_days)} d`, `MOQ ${fmtQty(s.moq)}`]
+  parts.push(s.lead_time_days === null ? 'Lead time not set' : `Lead time ${fmtQty(s.lead_time_days)} d`)
+  if (s.order_cycle_weeks !== null) {
+    parts.push(s.order_cycle_weeks === 1 ? 'Every week' : `Every ${s.order_cycle_weeks} weeks`)
+  }
+  return parts.join(' · ')
+}
+
+/** The row's next order: a quantity and the day it is placed, no order (with the next time it is checked), or not
+ * calculated (holding not set). */
+export type NextOrder =
+  | { kind: 'order'; qty: number; date: string; moqApplied: boolean }
+  | { kind: 'none'; nextCheck: string | null }
+  | { kind: 'blocked' }
+
+/**
+ * The first order of the row's plan. In the order plan that is the order on the first order date (the plan date) and
+ * the next check is the following order date; in the order demand forecast it is the first month's order, placed on
+ * the plan date, and the next check is the next calculation date (plan date + lead time).
+ */
+export function nextOrder(s: SkuResult, mode: PlanMode, planDate: string): NextOrder {
+  const view = skuView(s, mode)
+  if (view.orderQty === null || (view.months ?? []).some((m) => m.order === null)) return { kind: 'blocked' }
+  if (mode === 'forecast') {
+    if (view.orderQty > 0) return { kind: 'order', qty: view.orderQty, date: planDate, moqApplied: view.moqApplied }
+    return { kind: 'none', nextCheck: s.next_calc_date }
+  }
+  const lines = (view.months ?? []).flatMap((m) => m.orders)
+  const date = lines[0]?.date ?? planDate
+  if (view.orderQty > 0) return { kind: 'order', qty: view.orderQty, date, moqApplied: view.moqApplied }
+  return { kind: 'none', nextCheck: lines.find((o) => o.date > date)?.date ?? null }
+}
+
+/** One bar of the demand mini chart. */
+export interface DemandBar {
+  month: string // "YYYY-MM"
+  source: DemandValue['source']
+  value: number | null
+  counted: boolean // counted in the average sales (above zero)
+  height: number // px; a value not counted is a flat bar
+}
+
+export const BAR_MAX = 22
+export const BAR_MIN = 4
+export const BAR_FLAT = 3
+
+/** The demand mini chart: a bar per actual month, then per forecast month, scaled to the largest counted value. */
+export function demandBars(s: SkuResult, actualMonths: string[], forecastMonths: string[]): DemandBar[] {
+  const months = [...actualMonths, ...forecastMonths]
+  const values = demandColumns(s, actualMonths, forecastMonths)
+  const bars = values.map((d, i) => {
+    const value = d?.value ?? null
+    const counted = !!d?.valid && value !== null && value > 0
+    return {
+      month: months[i],
+      source: (i < actualMonths.length ? 'actual' : 'forecast') as DemandValue['source'],
+      value,
+      counted,
+    }
+  })
+  const max = Math.max(0, ...bars.filter((b) => b.counted).map((b) => b.value as number))
+  return bars.map((b) => ({
+    ...b,
+    height: b.counted && max > 0 ? Math.max(BAR_MIN, Math.round(((b.value as number) / max) * BAR_MAX)) : BAR_FLAT,
+  }))
+}
+
+/** The mini chart's hover text: each month's value, actual sales then forecast, marking values not counted. */
+export function demandTitle(bars: DemandBar[]): string {
+  const part = (b: DemandBar) =>
+    `${monthLabel(b.month)} ${b.value === null ? '—' : fmtQty(b.value)}${b.counted ? '' : ' (not counted)'}`
+  const actual = bars.filter((b) => b.source === 'actual').map(part)
+  const forecast = bars.filter((b) => b.source === 'forecast').map(part)
+  return [actual.length ? `Actual sales: ${actual.join(', ')}` : '', forecast.length ? `Forecast: ${forecast.join(', ')}` : '']
+    .filter(Boolean)
+    .join('. ')
+}
+
+/**
+ * A month cell's order dates on one line, e.g. "12 · 26 Oct": the days of the orders above 0 placed in the month (of
+ * every order when all are 0). Empty when the month has no dated orders (the order demand forecast).
+ */
+export function monthDatesLine(m: MonthPlan): string {
+  const placed = placedOrders(m)
+  const orders = placed.length > 0 ? placed : m.orders
+  const parts: string[] = []
+  let days: number[] = []
+  let current = ''
+  const flush = () => {
+    if (days.length > 0) parts.push(`${days.join(' · ')} ${fmtDayMonth(`${current}-01`).split(' ')[1]}`)
+  }
+  for (const o of orders) {
+    const month = o.date.slice(0, 7)
+    if (month !== current) {
+      flush()
+      current = month
+      days = []
+    }
+    days.push(Number(o.date.slice(8, 10)))
+  }
+  flush()
+  return parts.join(', ')
+}
+
+/** Names in a sentence: "OMI", "OMI and CFC", "OMI, CFC and Honesty", "OMI, CFC, Honesty and 2 more". */
+export function listNames(names: string[], max = 3): string {
+  if (names.length <= 1) return names[0] ?? ''
+  if (names.length <= max) return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `${names.slice(0, max).join(', ')} and ${names.length - max} more`
+}
+
+/** Column groups the plan table's Columns menu shows or hides. */
+export type ColumnGroup = 'actual' | 'forecast' | 'stock' | 'settings'
+
+/** Shown until the planner changes them: the sales months as numbers, and stock. */
+export const DEFAULT_COLUMNS: Record<ColumnGroup, boolean> = { actual: true, forecast: true, stock: true, settings: false }
+
+/** The saved Columns choice (JSON from browser storage); the default for anything missing or unreadable. */
+export function readColumns(raw: string | null): Record<ColumnGroup, boolean> {
+  let saved: unknown = null
+  try {
+    saved = raw === null ? null : JSON.parse(raw)
+  } catch {
+    saved = null
+  }
+  const result = { ...DEFAULT_COLUMNS }
+  if (saved === null || typeof saved !== 'object' || Array.isArray(saved)) return result
+  for (const key of Object.keys(result) as ColumnGroup[]) {
+    const value = (saved as Record<string, unknown>)[key]
+    if (typeof value === 'boolean') result[key] = value
+  }
+  return result
+}
+
+/** The Principal filter button's text: "All principals", the one name, or "N principals". */
+export function principalsLabel(picked: string[]): string {
+  if (picked.length === 0) return 'All principals'
+  if (picked.length === 1) return picked[0]
+  return `${picked.length} principals`
+}

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6F8}
+a{color:#2347C8}a:hover{color:#1A379E}
+.hrow{display:grid;grid-template-columns:90px 150px 150px minmax(220px,1fr) 80px 110px 130px 210px;align-items:center;min-width:1160px;border-bottom:1px solid #E4E7EC}
+.hrow > *{padding:12px 14px;font-size:13px}
+.hh > *{padding:9px 14px;font-size:12px;font-weight:600;color:#5D6B7E;background:#F9FAFB}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F5F6F8; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1D2939; font-feature-settings: 'tnum' 1">
+
+<header style="background: #0E1726; color: #FFFFFF">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 0 32px; min-height: 56px">
+<div style="display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 16px; letter-spacing: -0.01em">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="14" rx="2" fill="none" stroke="#FF8A3D" stroke-width="1.8"></rect><path d="M2.5 10.5h19M10 6v4.5h4V6" fill="none" stroke="#FF8A3D" stroke-width="1.8"></path></svg>
+Order Plan
+</div>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px">
+<a href="NewPlan.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #C2CBD8; text-decoration: none; font-size: 14px; font-weight: 500">New plan</a>
+<a href="History.dc.html" aria-current="page" style="padding: 8px 12px; border-radius: 6px; color: #FFFFFF; background: #1F2A3C; text-decoration: none; font-size: 14px; font-weight: 500">Runs</a>
+<a href="Settings.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #C2CBD8; text-decoration: none; font-size: 14px; font-weight: 500">Principal settings</a>
+</nav>
+</div>
+</header>
+
+<main style="max-width: 1376px; margin: 0 auto; padding: 32px 32px 64px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; color: #0E1726">Runs</h1>
+<p style="margin: 0; font-size: 15px; color: #5D6B7E">Every plan you've calculated, exactly as it was. Open one to see its plan, summary and files.</p>
+</div>
+<a href="NewPlan.dc.html" style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; color: #FFFFFF; text-decoration: none; background: #2347C8; border-radius: 8px"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg> New plan</a>
+</div>
+
+<section aria-label="Runs" style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #E4E7EC">
+<label style="position: relative; display: flex; align-items: center; flex: 1 1 260px; max-width: 360px">
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search runs</span>
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 12px"><circle cx="11" cy="11" r="6.5" fill="none" stroke="#5D6B7E" stroke-width="1.8"></circle><path d="M16 16l4 4" stroke="#5D6B7E" stroke-width="1.8" stroke-linecap="round"></path></svg>
+<input type="text" placeholder="Search by file name or run number" style="width: 100%; height: 38px; padding: 0 12px 0 36px; font: inherit; font-size: 13px; border: 1px solid #CDD3DC; border-radius: 8px">
+</label>
+<span style="margin-left: auto; font-size: 13px; color: #5D6B7E">48 runs</span>
+</div>
+<div style="overflow-x: auto">
+<div class="hrow hh">
+<span>Run</span><span>Plan date</span><span>Calculated</span><span>Input files</span><span class="n">SKUs</span><span class="n">Lines to order</span><span class="n">Cartons</span><span></span>
+</div>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="2">
+<div style="min-width: 1160px; padding: 8px 14px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #5D6B7E; background: #F5F6F8; border-bottom: 1px solid #E4E7EC">{{ g.label }}</div>
+<sc-for list="{{ g.runs }}" as="r" hint-placeholder-count="3">
+<div class="hrow" style="background: #FFFFFF">
+<span style="display: flex; align-items: center; gap: 8px"><a href="Main.dc.html" style="font-weight: 700; text-decoration: none">#{{ r.id }}</a></span>
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px"><strong style="font-weight: 600; color: #0E1726">{{ r.plan }}</strong><span style="{{ r.badgeStyle }}">Latest</span></span>
+<span style="color: #344054">{{ r.created }}</span>
+<span style="display: flex; align-items: center; gap: 10px" title="{{ r.filesTitle }}">
+<span style="display: flex; gap: 3px">
+<sc-for list="{{ r.dots }}" as="d" hint-placeholder-count="5"><span style="{{ d }}"></span></sc-for>
+</span>
+<span style="{{ r.filesStyle }}">{{ r.filesText }}</span>
+</span>
+<span class="n">{{ r.skus }}</span>
+<span class="n">{{ r.lines }}</span>
+<span class="n" style="font-weight: 600; color: #B4460A">{{ r.cartons }}</span>
+<span style="display: flex; justify-content: flex-end; gap: 6px">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; height: 34px; padding: 0 12px; font-size: 13px; font-weight: 600; color: #1D2939; text-decoration: none; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px">Open plan</a>
+<a href="PrincipalSummary.dc.html" style="display: inline-flex; align-items: center; height: 34px; padding: 0 12px; font-size: 13px; font-weight: 500; color: #344054; text-decoration: none; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px">Summary</a>
+</span>
+</div>
+</sc-for>
+</sc-for>
+</div>
+<div style="padding: 12px 16px; font-size: 13px; color: #5D6B7E; background: #FCFCFD">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #2347C8"></span> File included</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; margin-left: 16px"><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #FFFFFF; border: 1.5px dashed #98A2B3; box-sizing: border-box"></span> Saved before this file was used</span>
+</div>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const names = ['Sales Forecast', 'Actual Sales', 'PG Expiry Check', 'PDG Stock List', 'Stock in Transit'];
+    const on = 'display:block;width:10px;height:22px;border-radius:3px;background:#2347C8';
+    const off = 'display:block;width:10px;height:22px;border-radius:3px;box-sizing:border-box;border:1.5px dashed #98A2B3;background:#FFFFFF';
+    const run = (id, plan, created, have, skus, lines, cartons, latest) => ({
+      id: id,
+      plan: plan,
+      created: created,
+      dots: have.map((h) => (h ? on : off)),
+      filesTitle: names.map((n, i) => n + (have[i] ? '' : ' (not used yet)')).join(', '),
+      filesText: have.every(Boolean) ? 'All 5' : have.filter(Boolean).length + ' of 5 · ' + names.filter((n, i) => !have[i]).join(', ') + ' not used yet',
+      filesStyle: have.every(Boolean) ? 'font-size:13px;color:#344054' : 'font-size:12px;color:#5D6B7E',
+      skus: skus,
+      lines: lines,
+      cartons: cartons,
+      badgeStyle: latest ? 'padding:1px 8px;font-size:11px;font-weight:600;color:#067647;background:#ECFDF3;border-radius:999px' : 'display:none',
+    });
+    const all = [true, true, true, true, true];
+    const groups = [
+      {
+        label: 'October 2026',
+        runs: [
+          run(48, '12 Oct 2026', '12 Oct, 09:14', all, 212, 168, '14,204', true),
+          run(47, '12 Oct 2026', '12 Oct, 08:51', all, 212, 171, '14,560', false),
+        ],
+      },
+      {
+        label: 'September 2026',
+        runs: [
+          run(46, '28 Sep 2026', '28 Sep, 10:02', all, 209, 162, '13,870', false),
+          run(45, '14 Sep 2026', '14 Sep, 09:40', [true, true, true, true, false], 209, 175, '15,110', false),
+        ],
+      },
+      {
+        label: 'August 2026',
+        runs: [
+          run(44, '31 Aug 2026', '31 Aug, 16:12', [true, true, true, true, false], 205, 158, '13,020', false),
+          run(43, '17 Aug 2026', '17 Aug, 11:25', [true, true, false, false, false], 205, 149, '12,480', false),
+        ],
+      },
+    ];
+    return { groups: groups };
+  }
+}
+</script>
+</body>
+</html>

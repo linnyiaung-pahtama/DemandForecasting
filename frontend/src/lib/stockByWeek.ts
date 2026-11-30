@@ -1,0 +1,145 @@
+import { fmtQty } from './format'
+import { skuArrivals, type PlanMode } from './mode'
+import type { SkuResult } from '../types'
+
+/**
+ * The SKU drawer's "Stock by week" chart: a projection of stock on hand at the start of each week from the plan
+ * date, worked out on the frontend from figures already on the SKU. It follows the order plan's day-by-day rules
+ * (start at sellable stock; each day its SIT lands, then the day's demand is used) with two differences, both so the
+ * chart shows what the planner would see on the shelf:
+ * - a planned order lands on its order date plus the lead time (the order plan counts it on the order date), and
+ * - stock never goes below 0 (sales missed while out of stock are not made up later).
+ */
+
+export const PROJECTION_WEEKS = 10
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const EPS = 1e-9
+
+// ISO dates are handled as UTC midnights so time zones and daylight saving never shift a day.
+function toUtc(date: string): number {
+  return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)))
+}
+
+/** The ISO date `n` days after `date`. */
+export function addDays(date: string, n: number): string {
+  return new Date(toUtc(date) + n * DAY_MS).toISOString().slice(0, 10)
+}
+
+function daysInMonth(month: string): number {
+  return new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()
+}
+
+export type ArrivalKind = 'sit' | 'commit' | 'order'
+
+/** Stock landing on a day: SIT from the file, a commit, or a planned order (on its order date + lead time). */
+export interface Landing {
+  kind: ArrivalKind
+  date: string // the day it lands
+  cartons: number
+  orderedOn?: string // orders only: the day the order is placed
+}
+
+export interface StockWeek {
+  start: string // ISO date the week starts (the plan date, then every 7 days)
+  stock: number // cartons on hand at the start of the week, after anything landing that day
+  weekDemand: number // the demand over the 7 days from `start`
+  low: boolean // stock is below one week's demand
+  runsOut: boolean // stock on hand falls to 0 during this week
+  landings: Landing[] // what landed since the previous week's start (for the first week: on the plan date)
+}
+
+export type StockProjection =
+  | {
+      kind: 'chart'
+      weeks: StockWeek[]
+      buffer: number | null
+      ordersIncluded: boolean // false in the forecast mode and for an older run without an order plan
+      leadTimeDays: number | null
+    }
+  | { kind: 'none'; reason: 'blocked' | 'no-demand' }
+
+/** A day's demand: its month's demand (the 12-month plan's, else avg sales) ÷ the month's days. */
+function dailyDemand(sku: SkuResult): (day: string) => number {
+  const byMonth = new Map((sku.monthly ?? []).map((m) => [m.month, m.demand]))
+  return (day) => {
+    const month = day.slice(0, 7)
+    return (byMonth.get(month) ?? sku.avg_sales ?? 0) / daysInMonth(month)
+  }
+}
+
+/** Planned orders above 0 as landings: the order plan's (plan mode only), each on its order date + lead time. */
+function orderLandings(sku: SkuResult, mode: PlanMode): Landing[] {
+  if (mode !== 'plan' || sku.order_plan === null) return []
+  const lead = sku.lead_time_days ?? 0
+  return sku.order_plan
+    .flatMap((m) => m.orders)
+    .filter((o) => o.qty > 0)
+    .map((o) => ({ kind: 'order' as const, date: addDays(o.date, lead), cartons: o.qty, orderedOn: o.date }))
+}
+
+/** Projected stock for the next `weeks` weeks from the plan date; 'none' when holding is not set or there is no demand. */
+export function stockByWeek(
+  sku: SkuResult,
+  planDate: string,
+  mode: PlanMode,
+  weeks = PROJECTION_WEEKS,
+): StockProjection {
+  if (sku.holding_days === null) return { kind: 'none', reason: 'blocked' }
+  if (sku.avg_sales === null || sku.avg_sales <= 0) return { kind: 'none', reason: 'no-demand' }
+
+  const daily = dailyDemand(sku)
+  const landings: Landing[] = [
+    ...skuArrivals(sku, planDate).map((a) => ({
+      kind: a.source === 'commit' ? ('commit' as const) : ('sit' as const),
+      date: a.date,
+      cartons: a.cartons,
+    })),
+    ...orderLandings(sku, mode),
+  ]
+  const byDay = new Map<string, Landing[]>()
+  for (const l of landings) byDay.set(l.date, [...(byDay.get(l.date) ?? []), l])
+
+  const out: StockWeek[] = []
+  let stock = Math.max(0, sku.sellable)
+  let pending: Landing[] = [] // landed since the last week start
+  for (let i = 0; i < weeks * 7; i++) {
+    const day = addDays(planDate, i)
+    for (const l of byDay.get(day) ?? []) {
+      stock += l.cartons
+      pending.push(l)
+    }
+    if (i % 7 === 0) {
+      let weekDemand = 0
+      for (let d = 0; d < 7; d++) weekDemand += daily(addDays(day, d))
+      out.push({ start: day, stock, weekDemand, low: stock < weekDemand - EPS, runsOut: false, landings: pending })
+      pending = []
+    }
+    const before = stock
+    stock = Math.max(0, stock - daily(day))
+    if (before > EPS && stock <= EPS) out[out.length - 1].runsOut = true
+  }
+  return {
+    kind: 'chart',
+    weeks: out,
+    buffer: sku.buffer,
+    ordersIncluded: mode === 'plan' && sku.order_plan !== null,
+    leadTimeDays: sku.lead_time_days,
+  }
+}
+
+/** A short figure for a narrow chart column: "1,600", then "12.3k" and "123k" from 10,000. */
+export function fmtCompact(n: number): string {
+  const abs = Math.abs(n)
+  if (abs < 10_000) return fmtQty(Math.round(n))
+  const k = n / 1000
+  return `${abs < 100_000 ? Math.round(k * 10) / 10 : Math.round(k)}k`
+}
+
+/** Each week's landings added up by kind (SIT, commit, order), in that order, for the chart's tags. */
+export function landingTotals(week: StockWeek): { kind: ArrivalKind; cartons: number }[] {
+  const kinds: ArrivalKind[] = ['sit', 'commit', 'order']
+  return kinds
+    .map((kind) => ({ kind, cartons: week.landings.filter((l) => l.kind === kind).reduce((s, l) => s + l.cartons, 0) }))
+    .filter((t) => t.cartons > 0)
+}

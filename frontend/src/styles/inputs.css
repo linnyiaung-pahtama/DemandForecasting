@@ -1,0 +1,86 @@
+/* Run tabs: Inputs and warnings, and Commits. */
+
+.inputs-files th {
+  position: static;
+  width: 12rem;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  background: none;
+}
+
+.warnings-list > table th {
+  position: static;
+}
+
+.warnings-list .warning-source {
+  width: 12rem;
+  font-weight: 600;
+  color: var(--warn);
+  white-space: nowrap;
+}
+
+.sku-warnings {
+  border-top: 1px solid var(--line);
+}
+
+.sku-warnings > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  font-weight: 600;
+  color: var(--action);
+  cursor: pointer;
+}
+
+.sku-warnings > summary:hover {
+  color: var(--action-dark);
+  text-decoration: underline;
+}
+
+.sku-warning-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 20px 8px;
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.sku-warning-group th {
+  position: static;
+}
+
+.sku-warning-group td.mono {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* The commit list scrolls sideways inside the card on narrow screens. */
+.commits-panel .panel-body > table.inner {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.commits-panel .panel-body > p.muted {
+  margin-top: 0;
+}
+
+.commits-panel .panel-body > button {
+  margin-top: 12px;
+}
+
+.commit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.commit-actions .muted {
+  font-size: 13px;
+}

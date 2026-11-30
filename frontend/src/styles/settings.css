@@ -1,0 +1,460 @@
+/* Principal settings (docs/redesign/README.md section 7, mockups/Settings.dc.html). */
+
+.st-how > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--action);
+  cursor: pointer;
+}
+
+.st-how > summary:hover {
+  color: var(--action-dark);
+  text-decoration: underline;
+}
+
+.page-title .st-how p {
+  margin: 2px 0 4px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* Settings table on the left, change log on the right; the log drops below when there is no room. */
+.st-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.st-panel {
+  flex: 999 1 760px;
+  min-width: 0;
+  /* clip, not hidden: hidden would make the panel a scroll container and stop the save bar sticking. */
+  overflow: clip;
+}
+
+.st-empty {
+  margin: 0;
+  padding: 16px 18px;
+}
+
+/* ---- Toolbar ------------------------------------------------------------------------------- */
+
+.st-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.st-search {
+  flex: 1 1 220px;
+  max-width: 300px;
+}
+
+.st-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.st-filter {
+  height: 36px;
+  padding: 0 12px;
+}
+
+.st-filter-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.st-filter-missing {
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+.st-filter-edited {
+  color: var(--action-dark);
+  border-color: var(--action-line);
+}
+
+.st-filter[aria-pressed='true'],
+.st-filter[aria-pressed='true']:hover:not(:disabled) {
+  font-weight: 600;
+  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+/* ---- Table --------------------------------------------------------------------------------- */
+
+.st-table-wrap {
+  overflow-x: auto;
+}
+
+.st-table {
+  min-width: 820px;
+}
+
+.st-table th,
+.st-table td {
+  padding: 10px 12px;
+  vertical-align: top;
+}
+
+.st-table thead th {
+  position: static;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+
+.st-table thead th:nth-child(2) {
+  width: 64px;
+}
+
+.st-table thead th:nth-child(n + 3) {
+  width: 132px;
+}
+
+.st-table thead th:last-child {
+  width: 168px;
+}
+
+.st-table tr > :first-child {
+  padding-left: 18px;
+}
+
+.st-table tr > :last-child {
+  padding-right: 18px;
+}
+
+/* The principal's name is the row header. */
+.st-table th.st-name {
+  position: static;
+  display: table-cell;
+  min-width: 200px;
+  padding-top: 19px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text);
+  white-space: normal;
+  background: transparent;
+}
+
+.st-name strong {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.st-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.st-note-danger {
+  color: var(--danger);
+}
+
+.st-table td.st-skus {
+  padding-top: 19px;
+  color: var(--text-2);
+}
+
+.st-table tbody tr.st-row-missing {
+  background: #fffbfa;
+}
+
+.st-table tbody tr.st-row-missing:hover {
+  background: #fff6f4;
+}
+
+.st-no-match {
+  padding: 20px 18px;
+  text-align: center;
+}
+
+/* ---- Inputs and their states ---------------------------------------------------------------- */
+
+.st-input,
+.st-select {
+  width: 100%;
+  height: 38px;
+  font-size: 13px;
+}
+
+.st-input {
+  text-align: right;
+}
+
+.st-select {
+  padding: 0 8px;
+}
+
+input.st-input.is-edited,
+.st-select.is-edited {
+  font-weight: 600;
+  color: var(--action-dark);
+  background: var(--action-tint);
+  border-color: var(--action-line);
+}
+
+/* Holding left blank: a red border on a white input (base styles tint every aria-invalid input). */
+input.st-input.is-missing,
+input.st-input.is-missing[aria-invalid='true'] {
+  background: var(--surface);
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 0.5px var(--danger);
+}
+
+input.st-input.is-invalid,
+.st-select.is-invalid {
+  font-weight: 600;
+  color: var(--danger);
+  background: var(--danger-tint);
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 0.5px var(--danger);
+}
+
+.st-hint {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.st-hint.is-edited {
+  color: var(--action-dark);
+}
+
+.st-hint.is-missing,
+.st-hint.is-invalid {
+  color: var(--danger);
+}
+
+/* ---- Save bar: dark, pinned to the bottom of the table while it is on screen ---------------- */
+
+.st-save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  color: #fff;
+  background: var(--ink);
+}
+
+.st-save-bar :focus-visible {
+  outline-color: #fff;
+}
+
+.st-save-bar a {
+  color: var(--action-line);
+}
+
+.st-save-bar a:hover {
+  color: #fff;
+}
+
+.st-save-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.st-unsaved {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: #8fa8ff;
+  border-radius: 999px;
+}
+
+.st-quiet {
+  color: var(--on-dark-muted);
+}
+
+.st-bar-error {
+  font-size: 13px;
+  color: #fda29b;
+}
+
+.st-save-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.st-save-bar button.st-discard {
+  color: #fff;
+  background: transparent;
+  border-color: #475467;
+}
+
+.st-save-bar button.st-discard:hover:not(:disabled) {
+  color: #fff;
+  background: var(--ink-2);
+  border-color: var(--on-dark-muted);
+}
+
+.st-save-bar button.st-save {
+  font-weight: 600;
+  color: #fff;
+  background: var(--action);
+  border-color: var(--action);
+}
+
+.st-save-bar button.st-save:hover:not(:disabled) {
+  color: #fff;
+  background: var(--action-dark);
+  border-color: var(--action-dark);
+}
+
+.st-save-bar button.st-save:disabled {
+  color: var(--ink);
+  background: var(--on-dark-muted);
+  border-color: var(--on-dark-muted);
+  opacity: 1;
+}
+
+/* ---- Change log ---------------------------------------------------------------------------- */
+
+.st-log {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 400px;
+  padding: 18px 20px;
+  overflow: visible;
+}
+
+.st-log-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-log-head h2 {
+  margin: 0;
+}
+
+.st-log-head span {
+  font-size: 12px;
+}
+
+.st-log-empty {
+  margin: 0;
+  font-size: 13px;
+}
+
+.st-log-day h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.st-log-day ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.st-log-day li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+}
+
+.st-log-time {
+  color: var(--muted);
+}
+
+.st-log-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-bottom: 10px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+.st-log-body strong {
+  color: var(--ink);
+}
+
+.st-log-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.st-log-values s {
+  color: var(--muted);
+}
+
+/* Wide screens: the log keeps beside the table and scrolls on its own. */
+@media (min-width: 1180px) {
+  .st-log {
+    position: sticky;
+    top: 76px;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+}
+
+/* Stacked below the table: use the full width. */
+@media (max-width: 1179px) {
+  .st-log {
+    max-width: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .st-toolbar,
+  .st-save-bar {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .st-save-actions {
+    width: 100%;
+  }
+
+  .st-save-actions button {
+    flex: 1 1 auto;
+  }
+}

@@ -1,0 +1,200 @@
+/* Runs (docs/redesign/README.md section 8, mockups/History.dc.html). */
+
+.rn-empty {
+  margin: 0;
+  padding: 16px 18px;
+}
+
+.rn-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rn-count {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* At phone width the table scrolls inside its card. */
+.rn-table-wrap {
+  overflow-x: auto;
+}
+
+.rn-table {
+  min-width: 900px;
+}
+
+.rn-table th,
+.rn-table td {
+  padding: 12px 14px;
+}
+
+.rn-table thead th {
+  position: static;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+
+.rn-table thead th:nth-child(1) {
+  width: 90px;
+}
+
+.rn-table thead th:nth-child(2),
+.rn-table thead th:nth-child(3) {
+  width: 160px;
+}
+
+.rn-table thead th:nth-child(5) {
+  width: 80px;
+}
+
+.rn-table thead th:nth-child(6) {
+  width: 210px;
+}
+
+/* Every group's last row keeps its rule, unlike base tables. */
+.rn-table tbody tr:last-child td {
+  border-bottom: 1px solid var(--line);
+}
+
+.rn-table tbody:last-child tr:last-child td {
+  border-bottom: none;
+}
+
+.rn-table tr.rn-month th {
+  position: static;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--ground);
+}
+
+.rn-table tbody tr.rn-month:hover {
+  background: transparent;
+}
+
+.rn-id {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.rn-id:hover {
+  text-decoration: underline;
+}
+
+.rn-plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rn-plan strong {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.rn-plan .chip {
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+.rn-created {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* ---- Input files: five small blocks ---------------------------------------------------------- */
+
+.rn-files {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rn-blocks {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+
+.rn-block {
+  display: block;
+  width: 10px;
+  height: 22px;
+  background: var(--action);
+  border-radius: 3px;
+}
+
+.rn-block.rn-block-off {
+  background: var(--surface);
+  border: 1.5px dashed var(--bar-actual);
+}
+
+.rn-files-text {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.rn-files-text.rn-files-partial {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rn-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.rn-actions .btn {
+  height: 36px;
+  padding: 0 12px;
+}
+
+.rn-actions .rn-open {
+  font-weight: 600;
+}
+
+.rn-actions .rn-summary {
+  color: var(--text-2);
+}
+
+.rn-no-match {
+  padding: 20px 16px;
+  text-align: center;
+}
+
+/* ---- Legend -------------------------------------------------------------------------------- */
+
+.rn-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--muted);
+  background: #fcfcfd;
+  border-top: 1px solid var(--line);
+}
+
+.rn-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rn-legend .rn-legend-block {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}

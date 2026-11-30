@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Order plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6F8}
+a{color:#2347C8}a:hover{color:#1A379E}
+.prow{display:grid;grid-template-columns:300px 64px 120px 104px 88px 88px 96px repeat(12,100px) 96px 196px;min-width:2120px}
+.c{padding:10px 12px;border-bottom:1px solid #E4E7EC;font-size:13px;line-height:1.35;color:#1D2939;background:inherit}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.h{padding:8px 12px;font-size:12px;font-weight:600;color:#5D6B7E;background:#F9FAFB;border-bottom:1px solid #E4E7EC;white-space:nowrap}
+.stick{position:sticky;left:0;z-index:1;box-shadow:inset -1px 0 0 #CDD3DC}
+.gs{box-shadow:inset 1px 0 0 #E4E7EC}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F5F6F8; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1D2939; font-feature-settings: 'tnum' 1">
+
+<header style="background: #0E1726; color: #FFFFFF">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 0 32px; min-height: 56px">
+<div style="display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 16px; letter-spacing: -0.01em">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="14" rx="2" fill="none" stroke="#FF8A3D" stroke-width="1.8"></rect><path d="M2.5 10.5h19M10 6v4.5h4V6" fill="none" stroke="#FF8A3D" stroke-width="1.8"></path></svg>
+Order Plan
+</div>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px">
+<a href="NewPlan.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #C2CBD8; text-decoration: none; font-size: 14px; font-weight: 500">New plan</a>
+<a href="History.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #FFFFFF; background: #1F2A3C; text-decoration: none; font-size: 14px; font-weight: 500">Runs</a>
+<a href="Settings.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #C2CBD8; text-decoration: none; font-size: 14px; font-weight: 500">Principal settings</a>
+</nav>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #C2CBD8">
+<span>Latest settings change</span>
+<span style="color: #FFFFFF; font-weight: 500">25 Nov, 16:40</span>
+</div>
+</div>
+</header>
+
+<section style="background: #FFFFFF; border-bottom: 1px solid #E4E7EC">
+<div style="padding: 20px 32px 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5D6B7E">
+<a href="History.dc.html" style="color: #5D6B7E; text-decoration: none">Runs</a>
+<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="#98A2B3" stroke-width="2"></path></svg>
+<span>Run #48</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; color: #0E1726">Plan for 12 Oct 2026</h1>
+<span style="padding: 2px 10px; font-size: 12px; font-weight: 600; color: #067647; background: #ECFDF3; border-radius: 999px">Latest run</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13px; color: #5D6B7E">
+<span>212 SKUs · 17 principals · Yangon and Mandalay</span>
+<span>Calculated 12 Oct, 09:14 with settings of 25 Nov</span>
+<button style="display: inline-flex; align-items: center; gap: 6px; padding: 0; font: inherit; font-size: 13px; color: #2347C8; background: none; border: none; cursor: pointer">
+<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
+5 input files
+</button>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 500; color: #1D2939; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+Recalculate
+</button>
+<button style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 600; color: #FFFFFF; background: #2347C8; border: 1px solid #2347C8; border-radius: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+Export to Excel
+</button>
+</div>
+</div>
+<nav aria-label="Run sections" style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: -1px">
+<a href="Main.dc.html" aria-current="page" style="padding: 10px 14px; font-size: 14px; font-weight: 600; color: #0E1726; text-decoration: none; border-bottom: 2px solid #0E1726">Order plan</a>
+<a href="PrincipalSummary.dc.html" style="padding: 10px 14px; font-size: 14px; font-weight: 500; color: #5D6B7E; text-decoration: none; border-bottom: 2px solid transparent">Principal summary</a>
+<a href="#commits" style="display: flex; align-items: center; gap: 6px; padding: 10px 14px; font-size: 14px; font-weight: 500; color: #5D6B7E; text-decoration: none; border-bottom: 2px solid transparent">Commits <span style="padding: 0 7px; font-size: 12px; font-weight: 600; color: #344054; background: #F2F4F7; border-radius: 999px">2</span></a>
+<a href="#inputs" style="display: flex; align-items: center; gap: 6px; padding: 10px 14px; font-size: 14px; font-weight: 500; color: #5D6B7E; text-decoration: none; border-bottom: 2px solid transparent">Inputs and warnings <span style="padding: 0 7px; font-size: 12px; font-weight: 600; color: #8A4B06; background: #FFF4DB; border-radius: 999px">64</span></a>
+</nav>
+</div>
+</section>
+
+<main style="padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 18px">
+
+<section aria-label="Needs attention" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px; overflow: hidden">
+<div style="display: flex; gap: 12px; padding: 14px 18px; border-right: 1px solid #E4E7EC">
+<span style="flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #FEF3F2"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5m0 3.5v.01M10.3 3.9L2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" fill="none" stroke="#B42318" stroke-width="1.8" stroke-linecap="round"></path></svg></span>
+<div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px">
+<strong style="font-size: 14px; color: #0E1726">2 principals have no holding</strong>
+<span style="color: #5D6B7E">OMI and CFC: 22 rows aren't calculated.</span>
+<a href="Settings.dc.html" style="font-weight: 600; text-decoration: none">Set holding</a>
+</div>
+</div>
+<div style="display: flex; gap: 12px; padding: 14px 18px; border-right: 1px solid #E4E7EC">
+<span style="flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #FEF3F2"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#B42318" stroke-width="1.8"></circle><path d="M12 7.5V12l3 2" fill="none" stroke="#B42318" stroke-width="1.8" stroke-linecap="round"></path></svg></span>
+<div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px">
+<strong style="font-size: 14px; color: #0E1726">3 SKUs run out before stock in transit</strong>
+<span style="color: #5D6B7E">A new order won't arrive in time. Chase the deliveries.</span>
+<button style="align-self: flex-start; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: #2347C8; background: none; border: none; cursor: pointer">Show these 3 rows</button>
+</div>
+</div>
+<div style="display: flex; gap: 12px; padding: 14px 18px">
+<span style="flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #FFF4DB"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z M14 3v5h5M10 13h6M10 17h4" fill="none" stroke="#8A4B06" stroke-width="1.8" stroke-linejoin="round"></path></svg></span>
+<div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px">
+<strong style="font-size: 14px; color: #0E1726">3 file warnings, 61 SKU warnings</strong>
+<span style="color: #5D6B7E">Stock and SIT columns in the Data sheet are ignored, and 2 more.</span>
+<a href="#inputs" style="font-weight: 600; text-decoration: none">Review warnings</a>
+</div>
+</div>
+</section>
+
+<section aria-label="Plan table" style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px; overflow: hidden">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #E4E7EC">
+<div role="group" aria-label="Status" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="6">
+<button aria-pressed="{{ t.pressed }}" style="{{ t.style }}">{{ t.label }} <span style="{{ t.countStyle }}">{{ t.count }}</span></button>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<div role="group" aria-label="Plan" style="display: inline-flex; padding: 3px; background: #F2F4F7; border-radius: 9px">
+<button aria-pressed="true" style="height: 32px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #0E1726; background: #FFFFFF; border: none; border-radius: 7px; box-shadow: 0 1px 2px rgba(14,23,38,0.12); cursor: pointer">Order plan</button>
+<button aria-pressed="false" style="height: 32px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 500; color: #5D6B7E; background: transparent; border: none; border-radius: 7px; cursor: pointer">Demand forecast</button>
+</div>
+<div role="group" aria-label="Columns" style="display: inline-flex; padding: 3px; background: #F2F4F7; border-radius: 9px">
+<button aria-pressed="true" style="height: 32px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; color: #0E1726; background: #FFFFFF; border: none; border-radius: 7px; box-shadow: 0 1px 2px rgba(14,23,38,0.12); cursor: pointer">Months</button>
+<button aria-pressed="false" style="height: 32px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 500; color: #5D6B7E; background: transparent; border: none; border-radius: 7px; cursor: pointer">Weeks</button>
+</div>
+<button aria-label="How the order plan is calculated" style="display: grid; place-items: center; width: 38px; height: 38px; color: #5D6B7E; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px; cursor: pointer"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 11v6M12 7.5v.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg></button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #E4E7EC; background: #FCFCFD">
+<label style="position: relative; display: flex; align-items: center; flex: 1 1 280px; max-width: 360px">
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search</span>
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 12px"><circle cx="11" cy="11" r="6.5" fill="none" stroke="#5D6B7E" stroke-width="1.8"></circle><path d="M16 16l4 4" stroke="#5D6B7E" stroke-width="1.8" stroke-linecap="round"></path></svg>
+<input type="text" placeholder="Search SAP code or description" style="width: 100%; height: 38px; padding: 0 12px 0 36px; font: inherit; font-size: 13px; color: #1D2939; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px">
+</label>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5D6B7E">Principal
+<select style="height: 38px; padding: 0 10px; font: inherit; font-size: 13px; color: #1D2939; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px"><option>All principals</option></select>
+</label>
+<div role="group" aria-label="Region" style="display: inline-flex; gap: 4px; font-size: 13px">
+<button aria-pressed="true" style="height: 38px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; color: #1A379E; background: #EEF2FF; border: 1px solid #B9C6F5; border-radius: 8px; cursor: pointer">Both regions</button>
+<button aria-pressed="false" style="height: 38px; padding: 0 12px; font: inherit; font-size: 13px; color: #344054; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px; cursor: pointer">Yangon</button>
+<button aria-pressed="false" style="height: 38px; padding: 0 12px; font: inherit; font-size: 13px; color: #344054; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px; cursor: pointer">Mandalay</button>
+</div>
+<label style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; font-size: 13px; color: #344054; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px">
+<input type="checkbox" style="accent-color: #2347C8"> Zero forecast only
+</label>
+<button style="display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; font: inherit; font-size: 13px; color: #344054; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M9 3v4M15 10v4M7 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+Columns: Stock, Orders
+</button>
+<span style="margin-left: auto; font-size: 13px; color: #5D6B7E">Grouped by principal · 424 rows (a row per SKU per region)</span>
+</div>
+
+<div style="overflow-x: auto">
+<div class="prow" style="position: sticky; top: 0; z-index: 2">
+<div class="h stick" style="background: #F9FAFB">SKU</div>
+<div class="h">Region</div>
+<div class="h n gs" style="color: #B4460A">Next order</div>
+<div class="h gs" title="3 actual sales months, then 3 forecast months">Demand, 6 mo</div>
+<div class="h n">Available</div>
+<div class="h n">Buffer</div>
+<div class="h n">Order-up-to</div>
+<sc-for list="{{ monthHeads }}" as="m" hint-placeholder-count="12">
+<div class="h n" style="{{ m.style }}">{{ m.label }}</div>
+</sc-for>
+<div class="h n gs">12-mo total</div>
+<div class="h gs">Status</div>
+</div>
+
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+<div style="min-width: 2120px; background: #F5F6F8; border-bottom: 1px solid #E4E7EC">
+<div style="position: sticky; left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; width: max-content; max-width: 1340px; padding: 10px 16px">
+<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="#344054" stroke-width="2.2" stroke-linecap="round"></path></svg>
+<strong style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 15px; font-weight: 600; color: #0E1726">{{ g.name }}</strong>
+<span style="{{ g.settingsStyle }}">{{ g.settings }}</span>
+<span style="font-size: 13px; color: #5D6B7E">{{ g.meta }}</span>
+<sc-if value="{{ g.blocked }}" hint-placeholder-val="{{ false }}">
+<a href="Settings.dc.html" style="font-size: 13px; font-weight: 600; text-decoration: none">Set holding for {{ g.name }}</a>
+</sc-if>
+</div>
+</div>
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
+<div class="prow" style="{{ r.rowStyle }}">
+<div class="c stick" style="{{ r.stickStyle }}">
+<div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5D6B7E">{{ r.code }}</div>
+<div style="font-weight: 500; color: #0E1726; white-space: nowrap; overflow: hidden; text-overflow: ellipsis" title="{{ r.desc }}">{{ r.desc }}</div>
+</div>
+<div class="c" style="color: #344054">{{ r.region }}</div>
+<div class="c n gs">
+<sc-if value="{{ r.next.isOrder }}" hint-placeholder-val="{{ true }}">
+<span style="display: inline-block; padding: 1px 8px; font-weight: 700; color: #B4460A; background: #FFF2E8; border: 1px solid #F9CFAE; border-radius: 5px">{{ r.next.qty }}</span>
+</sc-if>
+<sc-if value="{{ r.next.isText }}" hint-placeholder-val="{{ false }}">
+<span style="color: #5D6B7E">{{ r.next.qty }}</span>
+</sc-if>
+<div style="margin-top: 2px; font-size: 11px; color: #5D6B7E">{{ r.next.date }}</div>
+</div>
+<div class="c gs" title="{{ r.demandTitle }}">
+<div style="display: flex; align-items: flex-end; gap: 4px; height: 24px">
+<sc-for list="{{ r.bars }}" as="b" hint-placeholder-count="6">
+<span style="{{ b.style }}"></span>
+</sc-for>
+</div>
+<div style="font-size: 11px; color: #5D6B7E">avg {{ r.avg }}</div>
+</div>
+<div class="c n">{{ r.avail }}</div>
+<div class="c n">{{ r.buffer }}</div>
+<div class="c n">{{ r.upto }}</div>
+<sc-for list="{{ r.cells }}" as="m" hint-placeholder-count="12">
+<div class="c n" style="{{ m.style }}">
+<sc-if value="{{ m.isOrder }}" hint-placeholder-val="{{ true }}">
+<span style="display: inline-block; min-width: 44px; padding: 1px 8px; font-weight: 700; color: #B4460A; background: #FFF2E8; border: 1px solid #F9CFAE; border-radius: 5px">{{ m.qty }}</span>
+</sc-if>
+<sc-if value="{{ m.isPlain }}" hint-placeholder-val="{{ false }}">
+<span style="color: #5D6B7E">{{ m.qty }}</span>
+</sc-if>
+<div style="margin-top: 2px; font-size: 11px; color: #5D6B7E">{{ m.date }}</div>
+</div>
+</sc-for>
+<div class="c n gs" style="font-weight: 600">{{ r.total }}</div>
+<div class="c gs">
+<div style="display: flex; flex-wrap: wrap; gap: 4px">
+<sc-for list="{{ r.chips }}" as="ch" hint-placeholder-count="1">
+<span style="{{ ch.style }}">{{ ch.label }}</span>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-for>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 16px; font-size: 12px; color: #5D6B7E; background: #FCFCFD; border-top: 1px solid #E4E7EC">
+<span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; padding: 0 6px; font-weight: 700; color: #B4460A; background: #FFF2E8; border: 1px solid #F9CFAE; border-radius: 4px">400</span> Cartons to order, with order dates below</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; width: 6px; height: 14px; background: #98A2B3; border-radius: 2px"></span> Actual sales</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; width: 6px; height: 14px; background: #2347C8; border-radius: 2px"></span> Forecast</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; width: 6px; height: 3px; background: #D0D5DD; border-radius: 2px"></span> Not counted (zero or missing)</span>
+<span style="margin-left: auto">Click a row for its arithmetic</span>
+</div>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const fmt = (n) => Number(n).toLocaleString('en-US');
+    const months = ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'];
+    const yr = (i) => (i < 3 ? '26' : '27');
+    const monthHeads = months.map((m, i) => ({
+      label: m + ' ’' + yr(i),
+      style: i === 0 ? 'box-shadow: inset 1px 0 0 #E4E7EC' : '',
+    }));
+
+    const chipStyle = (fg, bg) =>
+      'display:inline-block;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap;border-radius:999px;color:' + fg + ';background:' + bg;
+    const STATUS = {
+      TO_ORDER: ['To order', '#B4460A', '#FFF2E8'],
+      NO_ORDER_NEEDED: ['No order needed', '#344054', '#F2F4F7'],
+      HOLDING_NOT_SET: ['Holding not set', '#B42318', '#FEF3F2'],
+    };
+
+    const twoWeekly = ['12 · 26 Oct', '9 · 23 Nov', '7 · 21 Dec', '4 · 18 Jan', '1 · 15 Feb', '1 · 15 · 29 Mar', '12 · 26 Apr', '10 · 24 May', '7 · 21 Jun', '5 · 19 Jul', '2 · 16 · 30 Aug', '13 · 27 Sep'];
+    const fourWeekly = ['12 Oct', '9 Nov', '7 Dec', '4 Jan', '1 Feb', '1 · 29 Mar', '26 Apr', '24 May', '21 Jun', '19 Jul', '16 Aug', '13 Sep'];
+
+    const row = (o, dates) => {
+      const valid = o.demand.filter((v) => v > 0);
+      const max = Math.max.apply(null, o.demand.concat([1]));
+      const bars = o.demand.map((v, i) => ({
+        style:
+          'display:block;width:8px;border-radius:2px;height:' +
+          (v > 0 ? Math.max(4, Math.round((v / max) * 22)) : 3) +
+          'px;background:' +
+          (v <= 0 ? '#D0D5DD' : i < 3 ? '#98A2B3' : '#2347C8'),
+      }));
+      const avg = valid.length ? Math.round(valid.reduce((a, b) => a + b, 0) / valid.length) : null;
+      const blocked = o.orders === null;
+      const cells = months.map((m, i) => {
+        const q = blocked ? null : o.orders[i];
+        return {
+          isOrder: q !== null && q > 0,
+          isPlain: q === null || q === 0,
+          qty: q === null ? '—' : fmt(q),
+          date: q === null ? '' : dates[i],
+          style: i === 0 ? 'box-shadow: inset 1px 0 0 #E4E7EC' : '',
+        };
+      });
+      const first = blocked ? null : o.orders[0];
+      const chips = [];
+      const st = STATUS[o.status];
+      chips.push({ label: st[0], style: chipStyle(st[1], st[2]) });
+      if (o.runout) chips.push({ label: 'Runs out before SIT', style: chipStyle('#FFFFFF', '#B42318') });
+      if (o.commit) chips.push({ label: 'Commit', style: chipStyle('#1A379E', '#EEF2FF') });
+      const sel = !!o.selected;
+      return {
+        code: o.code,
+        desc: o.desc,
+        region: o.region,
+        bars: bars,
+        avg: avg === null ? '—' : fmt(avg),
+        demandTitle: 'Actual sales Jul–Sep: ' +o.demand.slice(0, 3).join(', ') + ' | forecast ' + o.demand.slice(3).join(', '),
+        avail: o.avail,
+        buffer: o.buffer,
+        upto: o.upto,
+        next: {
+          isOrder: first !== null && first > 0,
+          isText: first === null || first === 0,
+          qty: first === null ? '—' : first === 0 ? 'None' : fmt(first),
+          date: first === null ? 'Not calculated' : first === 0 ? 'Next check 26 Oct' : dates[0].split(' · ')[0].replace(/ .*/, '') + ' Oct',
+        },
+        cells: cells,
+        total: blocked ? '—' : fmt(o.orders.reduce((a, b) => a + b, 0)),
+        chips: chips,
+        rowStyle: sel ? 'background:#EEF2FF;cursor:pointer' : 'background:#FFFFFF;cursor:pointer',
+        stickStyle: sel ? 'background:#EEF2FF;box-shadow:inset 3px 0 0 #2347C8, inset -1px 0 0 #CDD3DC' : 'background:#FFFFFF',
+      };
+    };
+
+    const groups = [
+      {
+        name: 'Ya Thar Taw Win',
+        settings: 'Holding 30 d · MOQ 50 · Lead time 45 d · Every 4 weeks',
+        settingsStyle: 'padding:2px 10px;font-size:12px;font-weight:500;color:#344054;background:#FFFFFF;border:1px solid #E4E7EC;border-radius:999px',
+        meta: '22 rows · 2,420 cartons on this cycle’s PO',
+        blocked: false,
+        rows: [
+          row({ code: '3202111001', desc: 'May Yee Mon Rakhine Fish Paste (1x5x20 packs)', region: 'YGN', demand: [1102, 1188, 1160, 1150, 1150, 1150], avail: '2,420', buffer: '1,150', upto: '2,210', orders: [1400, 1150, 1150, 1150, 1150, 2300, 1150, 1150, 1150, 1150, 1150, 1150], status: 'TO_ORDER', runout: true, selected: true }, fourWeekly),
+          row({ code: '3202111001', desc: 'May Yee Mon Rakhine Fish Paste (1x5x20 packs)', region: 'MDY', demand: [540, 566, 571, 560, 560, 560], avail: '1,310', buffer: '560', upto: '1,080', orders: [0, 560, 560, 560, 560, 1120, 560, 560, 560, 560, 560, 560], status: 'NO_ORDER_NEEDED' }, fourWeekly),
+          row({ code: '3202111002', desc: 'May Yee Mon Marine Fish Paste (1x5x20 packs)', region: 'YGN', demand: [1010, 0, 1094, 1110, 1110, 1110], avail: '1,640', buffer: '1,070', upto: '2,060', orders: [1020, 1100, 1100, 1100, 1100, 2200, 1100, 1100, 1100, 1100, 1100, 1100], status: 'TO_ORDER', commit: true }, fourWeekly),
+        ],
+      },
+      {
+        name: 'Honesty',
+        settings: 'Holding 45 d · MOQ 100 · Lead time 21 d · Every 2 weeks',
+        settingsStyle: 'padding:2px 10px;font-size:12px;font-weight:500;color:#344054;background:#FFFFFF;border:1px solid #E4E7EC;border-radius:999px',
+        meta: '22 rows · 1,400 cartons on this cycle’s PO',
+        blocked: false,
+        rows: [
+          row({ code: '4001111001', desc: 'Moshi Potato Chips BBQ Spicy 65g (1x60pcs)', region: 'YGN', demand: [402, 438, 451, 420, 420, 420], avail: '1,180', buffer: '630', upto: '1,050', orders: [600, 400, 400, 500, 400, 400, 500, 400, 400, 400, 500, 400], status: 'TO_ORDER' }, twoWeekly),
+          row({ code: '4001111001', desc: 'Moshi Potato Chips BBQ Spicy 65g (1x60pcs)', region: 'MDY', demand: [221, 240, 236, 219, 219, 219], avail: '515', buffer: '345', upto: '575', orders: [300, 200, 200, 300, 200, 200, 300, 200, 200, 200, 300, 200], status: 'TO_ORDER' }, twoWeekly),
+          row({ code: '4001111002', desc: 'Moshi Potato Chips BBQ Original 65g (1x60pcs)', region: 'YGN', demand: [398, 0, 447, 380, 380, 380], avail: '980', buffer: '595', upto: '990', orders: [500, 400, 400, 400, 400, 400, 500, 400, 400, 400, 500, 400], status: 'TO_ORDER' }, twoWeekly),
+          row({ code: '4001111002', desc: 'Moshi Potato Chips BBQ Original 65g (1x60pcs)', region: 'MDY', demand: [204, 226, 231, 228, 228, 228], avail: '690', buffer: '330', upto: '560', orders: [0, 200, 200, 300, 200, 200, 300, 200, 200, 200, 300, 200], status: 'NO_ORDER_NEEDED' }, twoWeekly),
+        ],
+      },
+      {
+        name: 'OMI',
+        settings: 'Holding not set',
+        settingsStyle: 'padding:2px 10px;font-size:12px;font-weight:600;color:#B42318;background:#FEF3F2;border:1px solid #FECDCA;border-radius:999px',
+        meta: '12 rows not calculated',
+        blocked: true,
+        rows: [
+          row({ code: '5601111001', desc: 'Omi Korean Yam Chips BBQ 30g (1x10pcsx12pack)', region: 'YGN', demand: [131, 144, 139, 196, 196, 196], avail: '207', buffer: '—', upto: '—', orders: null, status: 'HOLDING_NOT_SET' }, fourWeekly),
+          row({ code: '5601111002', desc: 'Omi Korean Yam Chips Prawn Tomato 35g (1x10pcsx12pack)', region: 'YGN', demand: [120, 133, 128, 201, 201, 201], avail: '190', buffer: '—', upto: '—', orders: null, status: 'HOLDING_NOT_SET' }, fourWeekly),
+        ],
+      },
+    ];
+
+    const tabData = [['All', '424', true], ['To order', '168', false], ['No order needed', '214', false], ['Holding not set', '22', false], ['No demand data', '20', false], ['Zero forecast', '46', false]];
+    const tabs = tabData.map((t) => ({
+      label: t[0],
+      count: t[1],
+      pressed: t[2] ? 'true' : 'false',
+      style: t[2]
+        ? 'display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;color:#FFFFFF;background:#0E1726;border:1px solid #0E1726;border-radius:8px;cursor:pointer'
+        : 'display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:500;color:#344054;background:#FFFFFF;border:1px solid #CDD3DC;border-radius:8px;cursor:pointer',
+      countStyle: t[2]
+        ? 'padding:0 7px;font-size:12px;font-weight:600;color:#0E1726;background:#FFFFFF;border-radius:999px'
+        : 'padding:0 7px;font-size:12px;font-weight:600;color:#344054;background:#F2F4F7;border-radius:999px',
+    }));
+
+    return { monthHeads: monthHeads, groups: groups, tabs: tabs };
+  }
+}
+</script>
+</body>
+</html>

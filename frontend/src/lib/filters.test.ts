@@ -29,7 +29,7 @@ const skus = [
   sku('5', 'A', 'NO_DEMAND_DATA', 0),
   sku('6', 'A', 'TO_ORDER', 50, { description: 'alpha' }),
 ]
-const none: SkuFilter = { supplier: null, status: null, zeroForecastOnly: false, search: '' }
+const none: SkuFilter = { suppliers: [], status: null, zeroForecastOnly: false, search: '' }
 const codes = (rows: SkuResult[]) => rows.map((s) => s.sap_code)
 
 describe('filterSkus', () => {
@@ -49,8 +49,17 @@ describe('filterSkus', () => {
     expect(codes(skus)).toEqual(before)
   })
 
-  it('filters by supplier', () => {
-    expect(codes(filterSkus(skus, { ...none, supplier: 'B' }))).toEqual(['4', '1'])
+  it('filters by one supplier', () => {
+    expect(codes(filterSkus(skus, { ...none, suppliers: ['B'] }))).toEqual(['4', '1'])
+  })
+
+  it('filters by several suppliers, keeping the usual order', () => {
+    const more = [...skus, sku('7', 'C', 'TO_ORDER', 100)]
+    expect(codes(filterSkus(more, { ...none, suppliers: ['B', 'C'] }))).toEqual(['4', '7', '1'])
+  })
+
+  it('shows every supplier when none is picked', () => {
+    expect(filterSkus(skus, { ...none, suppliers: [] })).toHaveLength(skus.length)
   })
 
   it('filters by status', () => {
@@ -67,7 +76,7 @@ describe('filterSkus', () => {
   })
 
   it('combines filters', () => {
-    expect(codes(filterSkus(skus, { ...none, supplier: 'A', status: 'TO_ORDER' }))).toEqual(['6', '2'])
+    expect(codes(filterSkus(skus, { ...none, suppliers: ['A'], status: 'TO_ORDER' }))).toEqual(['6', '2'])
   })
 
   it('filters and sorts on the order plan status and quantity in plan mode', () => {
@@ -82,6 +91,18 @@ describe('filterSkus', () => {
   })
 })
 
+describe('run-out filter', () => {
+  it('keeps only rows that run out before their stock in transit', () => {
+    const rows = [
+      sku('A', 'P', 'TO_ORDER', 5, { runs_out_on: '2026-10-17' }),
+      sku('B', 'P', 'TO_ORDER', 3, { runs_out_on: null }),
+      sku('C', 'P', 'TO_ORDER', 1, { runs_out_on: '2026-10-20' }),
+    ]
+    expect(codes(filterSkus(rows, { ...none, runOutOnly: true }))).toEqual(['A', 'C'])
+    expect(filterSkus(rows, { ...none, runOutOnly: false })).toHaveLength(3)
+  })
+})
+
 describe('city filter', () => {
   it('keeps only the chosen city, and every row with no city filter', () => {
     const rows = [
@@ -89,7 +110,7 @@ describe('city filter', () => {
       sku('A', 'P', 'TO_ORDER', 3, { city: 'MDY' }),
       sku('B', 'P', 'TO_ORDER', 1, { city: 'YGN' }),
     ]
-    const base = { supplier: null, status: null, zeroForecastOnly: false, search: '' }
+    const base = { suppliers: [], status: null, zeroForecastOnly: false, search: '' }
     expect(filterSkus(rows, { ...base, city: 'MDY' }).map((s) => [s.sap_code, s.city])).toEqual([['A', 'MDY']])
     expect(filterSkus(rows, { ...base, city: null })).toHaveLength(3)
     expect(filterSkus(rows, base)).toHaveLength(3)

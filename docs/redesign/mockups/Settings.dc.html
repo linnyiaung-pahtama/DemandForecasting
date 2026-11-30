@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Principal settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6F8}
+a{color:#2347C8}a:hover{color:#1A379E}
+.grow{display:grid;grid-template-columns:minmax(200px,1.5fr) 64px 120px 120px 120px 150px;gap:0 12px;align-items:start;min-width:820px;padding:10px 18px;border-bottom:1px solid #E4E7EC}
+.gh{font-size:12px;font-weight:600;color:#5D6B7E;background:#F9FAFB;padding-top:9px;padding-bottom:9px}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F5F6F8; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1D2939; font-feature-settings: 'tnum' 1">
+
+<header style="background: #0E1726; color: #FFFFFF">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 0 32px; min-height: 56px">
+<div style="display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 16px; letter-spacing: -0.01em">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="14" rx="2" fill="none" stroke="#FF8A3D" stroke-width="1.8"></rect><path d="M2.5 10.5h19M10 6v4.5h4V6" fill="none" stroke="#FF8A3D" stroke-width="1.8"></path></svg>
+Order Plan
+</div>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px">
+<a href="NewPlan.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #C2CBD8; text-decoration: none; font-size: 14px; font-weight: 500">New plan</a>
+<a href="History.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #C2CBD8; text-decoration: none; font-size: 14px; font-weight: 500">Runs</a>
+<a href="Settings.dc.html" aria-current="page" style="padding: 8px 12px; border-radius: 6px; color: #FFFFFF; background: #1F2A3C; text-decoration: none; font-size: 14px; font-weight: 500">Principal settings</a>
+</nav>
+</div>
+</header>
+
+<main style="max-width: 1376px; margin: 0 auto; padding: 32px 32px 64px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; color: #0E1726">Principal settings</h1>
+<p style="margin: 0; max-width: 72ch; font-size: 15px; color: #5D6B7E">Holding, MOQ, lead time and order cycle per principal. Saving recalculates the latest run, #48.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px">
+
+<section aria-label="Settings" style="flex: 999 1 760px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid #E4E7EC">
+<label style="position: relative; display: flex; align-items: center; flex: 1 1 220px; max-width: 300px">
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search principals</span>
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 12px"><circle cx="11" cy="11" r="6.5" fill="none" stroke="#5D6B7E" stroke-width="1.8"></circle><path d="M16 16l4 4" stroke="#5D6B7E" stroke-width="1.8" stroke-linecap="round"></path></svg>
+<input type="text" placeholder="Search principals" style="width: 100%; height: 38px; padding: 0 12px 0 36px; font: inherit; font-size: 13px; border: 1px solid #CDD3DC; border-radius: 8px">
+</label>
+<div role="group" aria-label="Show" style="display: flex; flex-wrap: wrap; gap: 6px">
+<button aria-pressed="true" style="height: 36px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; color: #FFFFFF; background: #0E1726; border: 1px solid #0E1726; border-radius: 8px; cursor: pointer">All 17</button>
+<button aria-pressed="false" style="height: 36px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 500; color: #B42318; background: #FFFFFF; border: 1px solid #FECDCA; border-radius: 8px; cursor: pointer">Holding missing 2</button>
+<button aria-pressed="false" style="height: 36px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 500; color: #1A379E; background: #FFFFFF; border: 1px solid #B9C6F5; border-radius: 8px; cursor: pointer">Edited 3</button>
+</div>
+</div>
+<div style="overflow-x: auto">
+<div class="grow gh">
+<span>Principal</span><span style="text-align: right">SKUs</span><span>Holding (days)</span><span>MOQ (cartons)</span><span>Lead time (days)</span><span>Order cycle</span>
+</div>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
+<div class="grow" style="{{ r.rowStyle }}">
+<div style="display: flex; flex-direction: column; gap: 2px; padding-top: 9px">
+<strong style="font-size: 14px; font-weight: 600; color: #0E1726">{{ r.name }}</strong>
+<span style="{{ r.noteStyle }}">{{ r.note }}</span>
+</div>
+<span style="padding-top: 9px; text-align: right; font-size: 13px; color: #344054">{{ r.skus }}</span>
+<sc-for list="{{ r.inputs }}" as="i" hint-placeholder-count="3">
+<label style="display: flex; flex-direction: column; gap: 3px">
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">{{ i.label }}</span>
+<input type="number" value="{{ i.value }}" placeholder="{{ i.placeholder }}" aria-invalid="{{ i.invalid }}" style="{{ i.style }}">
+<span style="{{ i.hintStyle }}">{{ i.hint }}</span>
+</label>
+</sc-for>
+<label style="display: flex; flex-direction: column; gap: 3px">
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Order cycle</span>
+<select style="{{ r.cycleStyle }}"><option>{{ r.cycle }}</option></select>
+<span style="{{ r.cycleHintStyle }}">{{ r.cycleHint }}</span>
+</label>
+</div>
+</sc-for>
+</div>
+<div style="position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; background: #0E1726; color: #FFFFFF">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span style="display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: #8FA8FF"></span> 3 unsaved changes</span>
+<span style="font-size: 13px; color: #FDA29B">1 value to fix first</span>
+<div style="margin-left: auto; display: flex; gap: 8px">
+<button style="height: 40px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 500; color: #FFFFFF; background: transparent; border: 1px solid #475467; border-radius: 8px; cursor: pointer">Discard</button>
+<button disabled style="height: 40px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 600; color: #0E1726; background: #C2CBD8; border: 1px solid #C2CBD8; border-radius: 8px; cursor: not-allowed">Save and recalculate run #48</button>
+</div>
+</div>
+</section>
+
+<aside aria-labelledby="log-h" style="flex: 1 1 320px; max-width: 400px; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<h2 id="log-h" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600; color: #0E1726">Change log</h2>
+<span style="font-size: 12px; color: #5D6B7E">newest 200</span>
+</div>
+<sc-for list="{{ log }}" as="d" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #5D6B7E">{{ d.day }}</span>
+<sc-for list="{{ d.items }}" as="e" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; font-size: 13px">
+<span style="color: #5D6B7E">{{ e.time }}</span>
+<div style="display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid #E4E7EC">
+<span><strong style="color: #0E1726">{{ e.who }}</strong> · {{ e.field }}</span>
+<span style="display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums"><span style="color: #5D6B7E; text-decoration: line-through">{{ e.from }}</span><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5l5 5-5 5" fill="none" stroke="#5D6B7E" stroke-width="2" stroke-linecap="round"></path></svg><strong style="color: #0E1726">{{ e.to }}</strong></span>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</aside>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = 'width:100%;box-sizing:border-box;height:38px;padding:0 10px;font:inherit;font-size:13px;text-align:right;border-radius:8px;';
+    const styles = {
+      plain: base + 'color:#1D2939;background:#FFFFFF;border:1px solid #CDD3DC',
+      edited: base + 'color:#1A379E;font-weight:600;background:#EEF2FF;border:1px solid #8FA8FF',
+      missing: base + 'color:#1D2939;background:#FFFFFF;border:1.5px solid #B42318',
+      invalid: base + 'color:#B42318;font-weight:600;background:#FEF3F2;border:1.5px solid #B42318',
+    };
+    const hint = (kind) =>
+      kind === 'none' ? 'display:none' : 'font-size:11px;font-weight:500;color:' + (kind === 'edited' ? '#1A379E' : '#B42318');
+    const inp = (label, value, kind, hintText) => ({
+      label: label,
+      value: value,
+      placeholder: kind === 'missing' ? 'Required' : '',
+      invalid: kind === 'invalid' || kind === 'missing' ? 'true' : 'false',
+      style: styles[kind || 'plain'],
+      hint: hintText || '',
+      hintStyle: hint(hintText ? (kind === 'edited' ? 'edited' : 'err') : 'none'),
+    });
+    const selBase = 'width:100%;height:38px;padding:0 8px;font:inherit;font-size:13px;border-radius:8px;';
+    const R = (name, skus, inputs, cycle, opts) => {
+      opts = opts || {};
+      return {
+        name: name,
+        skus: skus,
+        inputs: inputs,
+        cycle: cycle,
+        cycleStyle: opts.cycleEdited ? selBase + 'color:#1A379E;font-weight:600;background:#EEF2FF;border:1px solid #8FA8FF' : selBase + 'color:#1D2939;background:#FFFFFF;border:1px solid #CDD3DC',
+        cycleHint: opts.cycleEdited ? 'was every 2 weeks' : '',
+        cycleHintStyle: opts.cycleEdited ? hint('edited') : 'display:none',
+        note: opts.note || '',
+        noteStyle: opts.note ? 'font-size:12px;font-weight:500;color:' + (opts.noteColor || '#5D6B7E') : 'display:none',
+        rowStyle: opts.blocked ? 'background:#FFFBFA' : 'background:#FFFFFF',
+      };
+    };
+    const rows = [
+      R('OMI', 6, [inp('Holding (days)', '', 'missing', 'Required: 12 rows blocked'), inp('MOQ (cartons)', '50', ''), inp('Lead time (days)', '21', '')], 'Every 2 weeks', { blocked: true, note: 'Holding not set', noteColor: '#B42318' }),
+      R('CFC', 5, [inp('Holding (days)', '', 'missing', 'Required: 10 rows blocked'), inp('MOQ (cartons)', '20', ''), inp('Lead time (days)', '', '')], 'Every 4 weeks', { blocked: true, note: 'Holding and lead time not set', noteColor: '#B42318' }),
+      R('Ya Thar Taw Win', 11, [inp('Holding (days)', '30', 'edited', 'was 21'), inp('MOQ (cartons)', '50', ''), inp('Lead time (days)', '45', '')], 'Every 4 weeks', { cycleEdited: true }),
+      R('MYANMAR VINEYARD ESTATE Co.,LTD', 70, [inp('Holding (days)', '60', ''), inp('MOQ (cartons)', '-20', 'invalid', 'Must be 0 or more'), inp('Lead time (days)', '30', '')], 'Every 4 weeks'),
+      R('Htoo Kaung Myat', 12, [inp('Holding (days)', '45', ''), inp('MOQ (cartons)', '100', ''), inp('Lead time (days)', '21', '')], 'Every 2 weeks'),
+      R('Honesty', 11, [inp('Holding (days)', '45', ''), inp('MOQ (cartons)', '100', ''), inp('Lead time (days)', '21', '')], 'Every 2 weeks'),
+      R('Constellation', 6, [inp('Holding (days)', '30', ''), inp('MOQ (cartons)', '30', ''), inp('Lead time (days)', '14', '')], 'Every 2 weeks'),
+      R('Diamond and Sweety', 4, [inp('Holding (days)', '30', ''), inp('MOQ (cartons)', '20', ''), inp('Lead time (days)', '14', '')], 'Every 4 weeks'),
+    ];
+    const log = [
+      {
+        day: 'Today, 26 Nov',
+        items: [
+          { time: '09:02', who: 'Honesty', field: 'Lead time', from: '28 d', to: '21 d' },
+        ],
+      },
+      {
+        day: '25 Nov',
+        items: [
+          { time: '16:40', who: 'Htoo Kaung Myat', field: 'Order cycle', from: '4 wk', to: '2 wk' },
+          { time: '16:38', who: 'Constellation', field: 'Holding', from: '45 d', to: '30 d' },
+          { time: '11:15', who: 'MYANMAR VINEYARD', field: 'MOQ', from: '12', to: '20' },
+        ],
+      },
+      {
+        day: '18 Nov',
+        items: [
+          { time: '14:21', who: 'Ya Thar Taw Win', field: 'Lead time', from: '30 d', to: '45 d' },
+          { time: '14:20', who: 'Diamond and Sweety', field: 'Holding', from: 'not set', to: '30 d' },
+        ],
+      },
+    ];
+    return { rows: rows, log: log };
+  }
+}
+</script>
+</body>
+</html>

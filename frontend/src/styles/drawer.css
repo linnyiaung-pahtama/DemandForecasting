@@ -1,0 +1,739 @@
+/*
+ * SKU detail drawer (docs/redesign/README.md section 4, mockups/SkuDrawer.dc.html): 480px, fixed on the right under
+ * the 56px top bar, sliding over the plan table. Classes are prefixed dr- so the older .detail rules don't apply.
+ */
+.dr {
+  position: fixed;
+  top: 56px;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  width: 480px;
+  max-width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  box-shadow: -12px 0 32px rgba(14, 23, 38, 0.1);
+  animation: dr-slide-in 180ms ease-out;
+}
+
+.dr > * {
+  flex: none;
+}
+
+@keyframes dr-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dr {
+    animation: none;
+  }
+}
+
+/* ---- Header (stays in view while the body scrolls) ------------------------------------------ */
+
+.dr-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 24px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.dr-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dr-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dr-code {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dr-title h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.dr-title h2:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.dr-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+button.icon-button.dr-close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: var(--text-2);
+}
+
+.dr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---- Body ----------------------------------------------------------------------------------- */
+
+.dr-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px 32px;
+}
+
+.dr-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Run-out alert: a full red-tint box, no left border. */
+.dr-runout {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--danger-tint);
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-md);
+}
+
+.dr-runout svg {
+  margin-top: 1px;
+}
+
+.dr-runout > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: #7a271a;
+}
+
+.dr-runout strong {
+  font-size: 14px;
+  color: var(--danger);
+}
+
+/* ---- Key figures (2 × 2) --------------------------------------------------------------------- */
+
+.dr-figs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.dr-fig {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.dr-fig dt {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.dr-fig dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.dr-fig-value {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.dr-fig-value small {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.dr-fig-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Next order with cartons to order: the only orange tile. */
+.dr-fig-order {
+  background: var(--order-tint);
+  border-color: var(--order-line);
+}
+
+.dr-fig-order dt,
+.dr-fig-order .dr-fig-note {
+  color: #8f3a0a;
+}
+
+.dr-fig-order .dr-fig-value {
+  color: var(--order);
+}
+
+/* ---- Tabs ----------------------------------------------------------------------------------- */
+
+.dr-tabs-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.dr-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.dr-tabs button[role='tab'] {
+  flex: none;
+  gap: 6px;
+  height: 42px;
+  margin-bottom: -1px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.dr-tabs button[role='tab']:hover:not(:disabled) {
+  color: var(--ink);
+  background: none;
+}
+
+.dr-tabs button[role='tab'][aria-selected='true'] {
+  font-weight: 600;
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.dr-tabs button[role='tab']:focus-visible {
+  outline-offset: -2px;
+}
+
+.dr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.dr-panel[hidden] {
+  display: none;
+}
+
+.dr-panel:focus-visible {
+  outline-offset: 4px;
+}
+
+.dr-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dr-section h3 {
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.dr-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.dr-section-head > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- Stock by week chart ------------------------------------------------------------------- */
+
+.dr-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dr-plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.dr-week {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 100%;
+}
+
+.dr-bar-label {
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.dr-bar {
+  display: block;
+  width: 100%;
+  background: var(--action);
+  border-radius: 4px 4px 0 0;
+}
+
+.dr-bar.low {
+  background: var(--danger);
+}
+
+.dr-buffer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  border-top: 1.5px dashed var(--muted);
+  pointer-events: none;
+}
+
+.dr-buffer span {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--surface);
+  border-radius: 3px;
+}
+
+.dr-tag {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+
+.dr-tag-sit,
+.dr-tag-commit {
+  color: var(--action-dark);
+  background: var(--action-tint);
+}
+
+.dr-tag-order {
+  color: var(--order);
+  background: var(--order-tint);
+}
+
+.dr-tag-out {
+  color: #fff;
+  background: var(--danger);
+}
+
+/* The first and last weeks' tags stay inside the chart. */
+.dr-week:first-child .dr-tag {
+  left: 0;
+  transform: none;
+}
+
+.dr-week:last-child .dr-tag {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.dr-axis {
+  display: flex;
+  gap: 8px;
+}
+
+.dr-axis span {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 11px;
+  text-align: center;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dr-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dr-key-bar {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--action);
+  border-radius: 2px;
+}
+
+.dr-key-bar.low {
+  background: var(--danger);
+}
+
+.dr-key-line {
+  display: inline-block;
+  width: 16px;
+  border-top: 1.5px dashed var(--muted);
+}
+
+/* ---- Demand inputs ------------------------------------------------------------------------- */
+
+.dr-demand {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dr-demand-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 8px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.dr-demand-tile.forecast {
+  background: var(--action-tint);
+  border-color: #c7d2fe;
+}
+
+.dr-demand-month {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.dr-demand-value {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dr-demand-source {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* A value not counted (zero, negative or missing): muted and struck out. */
+.dr-demand-tile.skipped {
+  background: var(--surface);
+  border-style: dashed;
+}
+
+.dr-demand-tile.skipped .dr-demand-value {
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* ---- Coming in and going out --------------------------------------------------------------- */
+
+.dr-flow {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.dr-flow li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dr-flow li:last-child {
+  border-bottom: none;
+}
+
+.dr-flow-date {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.dr-flow-what {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dr-flow-what .chip {
+  flex: none;
+  font-size: 11px;
+}
+
+.dr-flow-text {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dr-flow-qty {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dr-flow-qty.order {
+  color: var(--order);
+}
+
+.dr-flow-qty.in {
+  color: var(--action-dark);
+}
+
+button.link-button.dr-show-all {
+  align-self: flex-start;
+  min-height: 36px;
+  font-size: 13px;
+}
+
+/* ---- Principal settings used --------------------------------------------------------------- */
+
+.dr-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dr-edit:hover {
+  text-decoration: underline;
+}
+
+.dr-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.dr-settings > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dr-settings dt {
+  color: var(--muted);
+}
+
+.dr-settings dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.dr-settings dd.dr-missing {
+  color: var(--danger);
+}
+
+/* ---- Arithmetic, 12 months, warnings ------------------------------------------------------- */
+
+.dr-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.4rem;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.dr-steps li::marker {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.dr-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.dr-table th {
+  position: static;
+}
+
+.dr-table th,
+.dr-table td {
+  padding: 8px 10px;
+}
+
+.dr-table tbody tr:hover {
+  background: none;
+}
+
+.dr-table tr.muted td {
+  color: var(--muted);
+}
+
+.dr-warnings {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.dr-warnings li {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--warn-tint);
+  border-bottom: 1px solid var(--warn-line);
+}
+
+.dr-warnings li:last-child {
+  border-bottom: none;
+}
+
+.dr-warnings svg {
+  margin-top: 2px;
+}
+
+/* ---- Phone width: the drawer takes the whole screen ---------------------------------------- */
+
+@media (max-width: 720px) {
+  .dr {
+    top: 0;
+    z-index: 40;
+    width: 100%;
+    border-left: none;
+  }
+
+  .dr-head {
+    padding: 16px;
+  }
+
+  .dr-body {
+    padding: 16px 16px 32px;
+  }
+
+  .dr-demand {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dr-fig-value {
+    font-size: 22px;
+  }
+
+  .dr-flow li {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    padding: 10px 12px;
+  }
+
+  .dr-week .dr-bar-label {
+    display: none;
+  }
+
+  .dr-axis span:nth-child(even) {
+    visibility: hidden;
+  }
+}

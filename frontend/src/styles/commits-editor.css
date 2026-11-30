@@ -1,0 +1,106 @@
+/*
+ * The commit lines editor (components/CommitEditor.tsx): New plan step 4 and the run's Commits tab.
+ * A grid per line: SKU (description below), Cartons, Arrival week, Region, remove.
+ */
+.ce {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ce-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-self: stretch;
+}
+
+.ce-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 190px 130px 44px;
+  align-items: start;
+  gap: 10px;
+}
+
+.ce-head {
+  padding: 8px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.ce-num {
+  text-align: right;
+}
+
+.ce-row input,
+.ce-row select {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+}
+
+.ce-sku {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ce-sku input {
+  font-size: 13px;
+}
+
+.ce-desc {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ce-row input.ce-cartons {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ce-row button.ce-remove {
+  width: 44px;
+  height: 38px;
+}
+
+button.ce-add {
+  font-weight: 600;
+  color: var(--action);
+  border-color: var(--action-line);
+}
+
+button.ce-add:hover:not(:disabled) {
+  color: var(--action-dark);
+  background: var(--action-tint);
+  border-color: var(--action-line);
+}
+
+.ce-issue {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Narrow: the SKU takes a full line; cartons, week, region and remove share the next. */
+@media (max-width: 720px) {
+  .ce-head {
+    display: none;
+  }
+
+  .ce-row {
+    grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr) 44px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ce-sku {
+    grid-column: 1 / -1;
+  }
+}

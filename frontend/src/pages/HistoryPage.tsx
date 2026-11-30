@@ -1,12 +1,49 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { errorText, listRuns } from '../api'
-import { fmtDate } from '../lib/format'
+import Icon from '../components/Icon'
+import { fmtDate, fmtDayMonth, fmtTime } from '../lib/format'
+import { fileSlotText, filesSummary, groupRunsByMonth, latestRunId, runFileSlots, searchRuns } from '../lib/runsList'
 import type { RunListItem } from '../types'
+import '../styles/runs.css'
+
+const COLUMNS = 6
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+/** "12 Oct, 09:14" */
+function calculatedAt(iso: string): string {
+  const time = fmtTime(iso)
+  return time ? `${fmtDayMonth(iso)}, ${time}` : fmtDate(iso)
+}
+
+/** Five small blocks, one per input file: solid when the run used it, dashed when it was saved before that file. */
+function InputFiles({ run }: { run: RunListItem }) {
+  const slots = runFileSlots(run)
+  const complete = slots.every((s) => s.name !== null)
+  return (
+    <div className="rn-files" title={slots.map(fileSlotText).join('\n')}>
+      <span className="rn-blocks" aria-hidden="true">
+        {slots.map((s) => (
+          <span key={s.label} className={s.name === null ? 'rn-block rn-block-off' : 'rn-block'} title={fileSlotText(s)} />
+        ))}
+      </span>
+      <span className={complete ? 'rn-files-text' : 'rn-files-text rn-files-partial'}>{filesSummary(slots)}</span>
+      <ul className="visually-hidden">
+        {slots.map((s) => (
+          <li key={s.label}>{fileSlotText(s)}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 export default function HistoryPage() {
   const [runs, setRuns] = useState<RunListItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -22,60 +59,139 @@ export default function HistoryPage() {
     }
   }, [])
 
+  const latest = useMemo(() => latestRunId(runs ?? []), [runs])
+  const found = useMemo(() => searchRuns(runs ?? [], query), [runs, query])
+  const groups = useMemo(() => groupRunsByMonth(found), [found])
+  const searching = query.trim() !== ''
+
   return (
-    <div>
-      <h2>Run history</h2>
+    <>
+      <div className="page-title-row">
+        <div className="page-title">
+          <h1>Runs</h1>
+          <p>Every plan you've calculated, exactly as it was. Open one to see its plan, summary and files.</p>
+        </div>
+        <Link to="/" className="btn primary large">
+          <Icon name="plus" size={15} />
+          New plan
+        </Link>
+      </div>
+
       {error && (
         <div className="alert error" role="alert">
           {error}
         </div>
       )}
+
       {!runs ? (
         !error && <p className="muted">Loading runs…</p>
       ) : runs.length === 0 ? (
-        <p className="muted">
-          No runs yet. <Link to="/">Upload files</Link> to create one.
-        </p>
+        <section className="panel" aria-label="Runs">
+          <p className="rn-empty muted">
+            No runs yet. <Link to="/">Upload files</Link> to create one.
+          </p>
+        </section>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th className="num">Run #</th>
-                <th>Created</th>
-                <th>Sales Forecast file</th>
-                <th>Actual Sales file</th>
-                <th>PG Expiry Check</th>
-                <th>PDG Stock List</th>
-                <th>Stock in Transit file</th>
-                <th>Plan date</th>
-                <th className="num">SKUs</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map((r) => (
-                <tr key={r.id}>
-                  <td className="num">
-                    <Link to={`/runs/${r.id}`}>{r.id}</Link>
-                  </td>
-                  <td>
-                    <Link to={`/runs/${r.id}`}>{fmtDate(r.created_at)}</Link>
-                  </td>
-                  <td>
-                    <Link to={`/runs/${r.id}`}>{r.file_name}</Link>
-                  </td>
-                  <td>{r.sales_file_name}</td>
-                  <td>{r.pg_file_name ?? '—'}</td>
-                  <td>{r.pdg_file_name ?? '—'}</td>
-                  <td>{r.sit_file_name ?? '—'}</td>
-                  <td>{fmtDate(r.plan_date)}</td>
-                  <td className="num">{r.sku_count}</td>
+        <section className="panel" aria-label="Runs">
+          <div className="rn-toolbar">
+            <label className="search">
+              <span className="visually-hidden">Search runs</span>
+              <Icon name="search" color="var(--muted)" />
+              <input
+                type="search"
+                placeholder="Search by file name or run number"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <span className="rn-count" aria-live="polite">
+              {searching ? `${found.length} of ${plural(runs.length, 'run', 'runs')}` : plural(runs.length, 'run', 'runs')}
+            </span>
+          </div>
+
+          <div className="rn-table-wrap">
+            <table className="rn-table">
+              <thead>
+                <tr>
+                  <th scope="col">Run</th>
+                  <th scope="col">Plan date</th>
+                  <th scope="col">Calculated</th>
+                  <th scope="col">Input files</th>
+                  <th scope="col" className="num">
+                    SKUs
+                  </th>
+                  <th scope="col">
+                    <span className="visually-hidden">Open</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              {groups.length === 0 ? (
+                <tbody>
+                  <tr>
+                    <td colSpan={COLUMNS} className="rn-no-match muted">
+                      No runs match “{query.trim()}”.
+                    </td>
+                  </tr>
+                </tbody>
+              ) : (
+                groups.map((g) => (
+                  <tbody key={g.key}>
+                    <tr className="rn-month">
+                      <th scope="colgroup" colSpan={COLUMNS}>
+                        {g.label}
+                      </th>
+                    </tr>
+                    {g.runs.map((r) => (
+                      <tr key={r.id}>
+                        <td>
+                          <Link to={`/runs/${r.id}`} className="rn-id">
+                            #{r.id}
+                          </Link>
+                        </td>
+                        <td>
+                          <span className="rn-plan">
+                            <strong>{fmtDate(r.plan_date)}</strong>
+                            {r.id === latest && <span className="chip chip-green">Latest</span>}
+                          </span>
+                        </td>
+                        <td className="rn-created">{calculatedAt(r.created_at)}</td>
+                        <td>
+                          <InputFiles run={r} />
+                        </td>
+                        <td className="num">{r.sku_count.toLocaleString('en-US')}</td>
+                        <td>
+                          <span className="rn-actions">
+                            <Link to={`/runs/${r.id}`} className="btn rn-open" aria-label={`Open plan of run ${r.id}`}>
+                              Open plan
+                            </Link>
+                            <Link
+                              to={`/runs/${r.id}/suppliers`}
+                              className="btn rn-summary"
+                              aria-label={`Summary of run ${r.id}`}
+                            >
+                              Summary
+                            </Link>
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                ))
+              )}
+            </table>
+          </div>
+
+          <div className="rn-legend">
+            <span>
+              <span className="rn-block rn-legend-block" aria-hidden="true" /> File included
+            </span>
+            <span>
+              <span className="rn-block rn-block-off rn-legend-block" aria-hidden="true" /> Saved before this file was
+              used
+            </span>
+          </div>
+        </section>
       )}
-    </div>
+    </>
   )
 }

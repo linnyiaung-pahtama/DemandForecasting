@@ -1,0 +1,321 @@
+/* Principal summary (docs/redesign/README.md section 6). Classes are prefixed ps- to stay clear of older rules. */
+
+.ps-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+/* ---- Totals -------------------------------------------------------------------------------- */
+
+.ps-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+}
+
+.ps-total {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.ps-total-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ps-total-value {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.ps-total-order {
+  color: var(--order);
+}
+
+.ps-total-danger {
+  color: var(--danger);
+}
+
+.ps-total-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ps-strong-link {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ps-strong-link:hover {
+  text-decoration: underline;
+}
+
+/* ---- Principals table ---------------------------------------------------------------------- */
+
+/* At phone width the table scrolls inside its card. */
+.ps-scroll {
+  overflow-x: auto;
+}
+
+.ps-table {
+  min-width: 1180px;
+}
+
+.ps-table > thead > tr > th {
+  position: static;
+  padding: 9px 14px;
+}
+
+.ps-table > thead > tr > th.ps-po-head {
+  color: var(--order);
+}
+
+.ps-table > tbody > tr > td {
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.ps-table > tbody > tr:hover {
+  background: none;
+}
+
+.ps-table > tbody > tr.ps-row:hover,
+.ps-table > tbody > tr.ps-row-open {
+  background: var(--surface-alt);
+}
+
+/* The open row's lines belong to it: no rule between them. */
+.ps-table > tbody > tr.ps-row-open > td {
+  border-bottom: none;
+}
+
+.ps-table > tbody > tr:last-child > td {
+  border-bottom: none;
+}
+
+.ps-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ps-name strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+button.ps-expand {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--text-2);
+  border-radius: 6px;
+}
+
+.ps-chevron {
+  transition: transform 0.15s ease;
+}
+
+button.ps-expand[aria-expanded='true'] .ps-chevron {
+  transform: rotate(90deg);
+}
+
+.ps-settings {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.ps-not-set {
+  font-weight: 600;
+  color: var(--danger);
+  white-space: nowrap;
+}
+
+.ps-po {
+  padding: 2px 10px;
+  font-size: 14px;
+  border-radius: 6px;
+}
+
+.ps-small {
+  font-size: 12px;
+}
+
+/* 12-month mini chart: first month orange, the other order months muted, empty months flat. */
+.ps-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 28px;
+  min-width: 200px;
+}
+
+.ps-bar {
+  display: block;
+  flex: 1 1 0;
+  min-width: 8px;
+  background: var(--bar-actual);
+  border-radius: 2px;
+}
+
+.ps-bar-first {
+  background: var(--order);
+}
+
+.ps-bar-flat {
+  background: var(--bar-skipped);
+}
+
+.ps-foot {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  background: #fcfcfd;
+  border-top: 1px solid var(--line);
+}
+
+button.link-button.ps-foot-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 13px;
+}
+
+/* ---- Expanded row: this cycle's PO lines --------------------------------------------------- */
+
+.ps-table > tbody > tr.ps-detail-row,
+.ps-table > tbody > tr.ps-detail-row:hover {
+  background: var(--surface-alt);
+}
+
+.ps-table > tbody > tr.ps-detail-row > td {
+  padding: 0 16px 16px 60px;
+}
+
+.ps-detail-note {
+  margin: 0;
+  padding: 4px 0 0;
+  font-size: 13px;
+}
+
+.ps-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 4px 0 10px;
+}
+
+.ps-detail-head strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ps-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.ps-detail-actions button {
+  height: 36px;
+  padding: 0 12px;
+  color: var(--text-2);
+}
+
+.ps-copy-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ok);
+}
+
+.ps-copy-status.ps-copy-error {
+  color: var(--danger);
+}
+
+.ps-lines-wrap {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.ps-lines {
+  table-layout: auto;
+}
+
+.ps-lines th {
+  position: static;
+  padding: 8px 12px;
+}
+
+.ps-lines td {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.ps-lines tbody tr:hover {
+  background: var(--surface-alt);
+}
+
+.ps-lines tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ps-code {
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.ps-desc {
+  max-width: 520px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.ps-more {
+  width: 100%;
+  height: 40px;
+  font-weight: 600;
+  color: var(--action);
+  background: var(--surface);
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+button.ps-more:hover:not(:disabled) {
+  color: var(--action-dark);
+  background: var(--action-tint);
+  border-color: var(--line);
+}
+
+@media (max-width: 720px) {
+  .ps-table > tbody > tr.ps-detail-row > td {
+    padding: 0 12px 12px;
+  }
+}

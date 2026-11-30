@@ -1,0 +1,538 @@
+/*
+ * New plan (pages/UploadPage.tsx; mockup docs/redesign/mockups/NewPlan.dc.html): numbered steps on the left, a
+ * sticky "Ready to calculate" checklist on the right that moves under the steps on narrow screens.
+ */
+.np-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  align-items: start;
+  gap: 24px;
+}
+
+.np-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* ---- Steps -------------------------------------------------------------------------------- */
+
+.np-step-head h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.np-step-n {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+  color: #fff;
+  background: var(--ink);
+  border-radius: 999px;
+}
+
+.np-step-n.optional {
+  color: var(--ink);
+  background: var(--line);
+}
+
+.np-optional {
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.np-head-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.np-head-note.ok {
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.np-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.np-not-yet {
+  margin: 0;
+  padding: 16px 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.np-not-yet.inline {
+  padding: 0;
+}
+
+/* ---- Step 1: file slots ------------------------------------------------------------------- */
+
+.np-slot {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.np-slot.warning {
+  background: #fffbf0;
+  border-color: var(--warn-line);
+}
+
+.np-slot.error {
+  background: var(--danger-tint);
+  border-color: var(--danger-line);
+}
+
+.np-slot.dragging {
+  background: var(--action-tint);
+  border: 1.5px dashed var(--action);
+}
+
+.np-slot-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+  background: var(--surface-sunk);
+  border-radius: 999px;
+}
+
+.np-slot.waiting .np-slot-icon,
+.np-slot.reading .np-slot-icon {
+  color: var(--action);
+  background: var(--action-tint);
+}
+
+.np-slot.read .np-slot-icon {
+  color: var(--ok);
+  background: var(--ok-tint);
+}
+
+.np-slot.read .np-slot-icon svg {
+  stroke-width: 2.4;
+}
+
+.np-slot.warning .np-slot-icon {
+  color: var(--warn);
+  background: var(--warn-tint);
+}
+
+.np-slot.error .np-slot-icon {
+  color: var(--danger);
+  background: #fff;
+}
+
+.np-slot-text {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.np-slot-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.np-slot-name strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.np-file-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.np-no-file {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.np-slot-detail {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.np-slot.empty .np-slot-detail {
+  color: var(--muted);
+}
+
+.np-slot-warn {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--warn);
+}
+
+.np-slot-error {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--danger);
+}
+
+/* Choose / Replace: a label for the visually hidden file input, styled as a secondary button. */
+.np-choose {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.np-choose:hover {
+  color: var(--ink);
+  background: var(--surface-alt);
+  border-color: var(--muted);
+}
+
+.np-slot.empty .np-choose {
+  font-weight: 600;
+  color: var(--action);
+  border-color: var(--action-line);
+}
+
+.np-slot.empty .np-choose:hover {
+  color: var(--action-dark);
+  background: var(--action-tint);
+}
+
+.np-choose.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* The input is visually hidden, so its focus ring shows on the label before it. */
+.np-slot:has(.np-file-input:focus-visible) .np-choose {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+/* ---- Step 2: plan date and facts ---------------------------------------------------------- */
+
+.np-date-body {
+  gap: 18px;
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+
+.np-date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+}
+
+.np-date {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.np-date input {
+  height: 40px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.np-date-note {
+  margin: 0 0 10px;
+  max-width: 56ch;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.np-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.np-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  background: var(--surface);
+}
+
+.np-facts dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.np-facts dd {
+  margin: 0;
+}
+
+.np-fact-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.np-fact-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- Step 3: warnings --------------------------------------------------------------------- */
+
+.np-warnings {
+  gap: 0;
+  padding-top: 8px;
+}
+
+.np-warning-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.np-warning-rows li {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 12px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.np-warning-rows strong {
+  color: var(--ink);
+}
+
+.np-warning-rows span {
+  color: var(--text-2);
+}
+
+.np-sku-warnings {
+  font-size: 13px;
+}
+
+.np-sku-warnings > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--action);
+  cursor: pointer;
+}
+
+.np-sku-warnings > summary:hover {
+  color: var(--action-dark);
+  text-decoration: underline;
+}
+
+.np-sku-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+  font-size: 14px;
+}
+
+.np-table-scroll {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.np-table-scroll td.mono {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---- Step 4: commits ---------------------------------------------------------------------- */
+
+.np-commits {
+  padding-top: 12px;
+  padding-bottom: 18px;
+}
+
+.np-intro {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---- Ready to calculate ------------------------------------------------------------------- */
+
+.np-ready {
+  position: sticky;
+  top: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.np-ready h2 {
+  margin: 0;
+}
+
+.np-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+}
+
+.np-check {
+  display: flex;
+  gap: 10px;
+}
+
+.np-check-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 999px;
+}
+
+.np-check.ok .np-check-icon {
+  color: var(--ok);
+  background: var(--ok-tint);
+}
+
+.np-check.ok .np-check-icon svg {
+  stroke-width: 2.4;
+}
+
+.np-check.warn .np-check-icon {
+  color: var(--warn);
+  background: var(--warn-tint);
+}
+
+.np-check.error .np-check-icon {
+  color: var(--danger);
+  background: var(--danger-tint);
+}
+
+.np-check.todo {
+  color: var(--muted);
+}
+
+.np-check.todo .np-check-icon {
+  border: 1.5px solid var(--line-strong);
+}
+
+.np-check.error > span:last-child {
+  color: var(--danger);
+}
+
+.np-bang {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.np-link {
+  font-weight: 600;
+}
+
+button.np-calculate {
+  width: 100%;
+  height: 48px;
+  font-size: 15px;
+  border-radius: var(--radius-md);
+}
+
+.np-ready-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- Narrow screens ----------------------------------------------------------------------- */
+
+@media (max-width: 1000px) {
+  .np-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .np-ready {
+    position: static;
+  }
+}
+
+@media (max-width: 720px) {
+  .np-step-body,
+  .np-not-yet {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .np-not-yet.inline {
+    padding: 0;
+  }
+
+  .np-warning-rows li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Icon beside the text; Choose / Replace on its own line under the text. */
+  .np-slot {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .np-choose {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

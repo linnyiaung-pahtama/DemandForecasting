@@ -1,0 +1,112 @@
+import { useState } from 'react'
+import { Link, NavLink } from 'react-router-dom'
+import { exportUrl } from '../api'
+import { fmtDate, fmtDayMonth, fmtTime, isLegacyRun } from '../lib/format'
+import { modeQuery, type PlanMode } from '../lib/mode'
+import { runFiles, runWarnings } from '../lib/runInfo'
+import type { RunRecord } from '../types'
+import Icon from './Icon'
+
+interface Props {
+  run: RunRecord
+  isLatest: boolean
+  mode: PlanMode // kept on the tab links, so the plan mode carries over between tabs
+  busy: boolean // recalculating
+  onRecalculate: () => void
+}
+
+/**
+ * The white band on every run page: breadcrumb, title, what the run holds, its input files, the run actions and
+ * the tabs (Order plan, Principal summary, Commits, Inputs and warnings).
+ */
+export default function RunHeader({ run, isLatest, mode, busy, onRecalculate }: Props) {
+  const [showFiles, setShowFiles] = useState(false)
+  const result = run.result
+  const principals = new Set(result.skus.map((s) => s.supplier)).size
+  const byCity = result.skus.some((s) => s.city !== null)
+  const files = runFiles(run)
+  const fileCount = files.filter((f) => f.name !== null).length
+  const commits = run.parsed.commits?.length ?? 0
+  const { fileLevel, perSku } = runWarnings(run)
+  const warningCount = fileLevel.length + perSku.length
+  const q = modeQuery(mode)
+  const base = `/runs/${run.id}`
+  const time = fmtTime(run.created_at)
+
+  return (
+    <section className="run-header" aria-label={`Run ${run.id}`}>
+      <div className="run-header-inner">
+        <div className="run-header-top">
+          <div className="run-header-text">
+            <nav className="breadcrumb" aria-label="Breadcrumb">
+              <Link to="/history">Runs</Link>
+              <Icon name="chevronRight" size={14} color="#98A2B3" />
+              <span aria-current="page">Run #{run.id}</span>
+            </nav>
+            <div className="run-title">
+              <h1>Plan for {fmtDate(result.plan_date)}</h1>
+              {isLatest && <span className="chip chip-green">Latest run</span>}
+            </div>
+            <div className="run-meta">
+              <span>
+                {run.sku_count} SKUs · {principals} {principals === 1 ? 'principal' : 'principals'}
+                {byCity && ' · Yangon and Mandalay'}
+              </span>
+              <span>
+                Calculated {fmtDayMonth(run.created_at)}
+                {time && `, ${time}`}
+              </span>
+              <button
+                type="button"
+                className="link-button run-files-toggle"
+                aria-expanded={showFiles}
+                aria-controls="run-files"
+                onClick={() => setShowFiles((v) => !v)}
+              >
+                <Icon name="file" size={15} /> {fileCount} input {fileCount === 1 ? 'file' : 'files'}
+              </button>
+            </div>
+            {showFiles && (
+              <ul className="run-files" id="run-files">
+                {files.map((f) => (
+                  <li key={f.label}>
+                    <span>{f.label}</span>
+                    {f.name !== null ? <span className="mono">{f.name}</span> : <span className="muted">{f.missing}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {isLegacyRun(result) && (
+              <div className="muted">
+                Saved before MOQ and lead time moved to Principal settings. Recalculate to use the current settings.
+              </div>
+            )}
+          </div>
+          <div className="run-actions">
+            <button type="button" className="large" onClick={onRecalculate} disabled={busy}>
+              <Icon name="refresh" />
+              {busy ? 'Recalculating…' : 'Recalculate'}
+            </button>
+            <a className="btn primary large" href={exportUrl(run.id)}>
+              <Icon name="download" />
+              Export to Excel
+            </a>
+          </div>
+        </div>
+        <nav className="run-tabs" aria-label="Run sections">
+          <NavLink to={`${base}${q}`} end>
+            Order plan
+          </NavLink>
+          <NavLink to={`${base}/suppliers${q}`}>Principal summary</NavLink>
+          <NavLink to={`${base}/commits${q}`}>
+            Commits <span className="count-badge">{commits}</span>
+          </NavLink>
+          <NavLink to={`${base}/inputs${q}`}>
+            Inputs and warnings{' '}
+            <span className={`count-badge${warningCount > 0 ? ' warn' : ''}`}>{warningCount}</span>
+          </NavLink>
+        </nav>
+      </div>
+    </section>
+  )
+}

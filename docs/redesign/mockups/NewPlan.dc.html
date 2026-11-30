@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F5F6F8}
+a{color:#2347C8}a:hover{color:#1A379E}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F5F6F8; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1D2939; font-feature-settings: 'tnum' 1">
+
+<header style="background: #0E1726; color: #FFFFFF">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 0 32px; min-height: 56px">
+<div style="display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 16px; letter-spacing: -0.01em">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="14" rx="2" fill="none" stroke="#FF8A3D" stroke-width="1.8"></rect><path d="M2.5 10.5h19M10 6v4.5h4V6" fill="none" stroke="#FF8A3D" stroke-width="1.8"></path></svg>
+Order Plan
+</div>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px">
+<a href="NewPlan.dc.html" aria-current="page" style="padding: 8px 12px; border-radius: 6px; color: #FFFFFF; background: #1F2A3C; text-decoration: none; font-size: 14px; font-weight: 500">New plan</a>
+<a href="History.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #C2CBD8; text-decoration: none; font-size: 14px; font-weight: 500">Runs</a>
+<a href="Settings.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #C2CBD8; text-decoration: none; font-size: 14px; font-weight: 500">Principal settings</a>
+</nav>
+</div>
+</header>
+
+<main style="max-width: 1240px; margin: 0 auto; padding: 32px 32px 64px; display: flex; flex-direction: column; gap: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; color: #0E1726">New plan</h1>
+<p style="margin: 0; max-width: 70ch; font-size: 15px; color: #5D6B7E">Add this cycle's five files, check what was read, then calculate. Nothing is saved until you click Calculate.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px">
+
+<div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+<section aria-labelledby="s1" style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #E4E7EC">
+<h2 id="s1" style="display: flex; align-items: center; gap: 10px; margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600; color: #0E1726"><span style="display: grid; place-items: center; width: 26px; height: 26px; font-size: 13px; color: #FFFFFF; background: #0E1726; border-radius: 999px">1</span> Input files</h2>
+<span style="font-size: 13px; font-weight: 600; color: #067647">5 of 5 read</span>
+</div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 12px">
+<label style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 18px; font-size: 14px; color: #344054; background: #F9FAFB; border: 1.5px dashed #98A2B3; border-radius: 10px; cursor: pointer">
+<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="#2347C8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span><strong style="color: #0E1726">Drop all five .xlsx files here</strong> or <span style="color: #2347C8; font-weight: 600; text-decoration: underline">browse</span>. Each file goes to its slot by the sheets it has.</span>
+<input type="file" accept=".xlsx" multiple style="position: absolute; width: 1px; height: 1px; opacity: 0">
+</label>
+
+<sc-for list="{{ files }}" as="f" hint-placeholder-count="5">
+<div style="{{ f.rowStyle }}">
+<span style="{{ f.iconStyle }}">
+<sc-if value="{{ f.ok }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#067647" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+<sc-if value="{{ f.warn }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6m0 4v.01" fill="none" stroke="#8A4B06" stroke-width="2.4" stroke-linecap="round"></path></svg></sc-if>
+</span>
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px">
+<strong style="font-size: 14px; color: #0E1726">{{ f.slot }}</strong>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5D6B7E">{{ f.file }}</span>
+</div>
+<span style="font-size: 13px; color: #344054">{{ f.fact }}</span>
+<sc-if value="{{ f.warn }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; font-weight: 500; color: #8A4B06">{{ f.warnText }}</span></sc-if>
+</div>
+<button style="flex: none; height: 36px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 500; color: #344054; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px; cursor: pointer">Replace</button>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-labelledby="s2" style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px">
+<div style="padding: 16px 20px; border-bottom: 1px solid #E4E7EC">
+<h2 id="s2" style="display: flex; align-items: center; gap: 10px; margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600; color: #0E1726"><span style="display: grid; place-items: center; width: 26px; height: 26px; font-size: 13px; color: #FFFFFF; background: #0E1726; border-radius: 999px">2</span> Plan date and what was read</h2>
+</div>
+<div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #0E1726">Plan date
+<input type="date" value="2026-10-12" min="2026-10-12" max="2026-10-31" style="height: 40px; padding: 0 12px; font: inherit; font-size: 14px; color: #1D2939; border: 1px solid #CDD3DC; border-radius: 8px">
+</label>
+<p style="margin: 0 0 10px; max-width: 52ch; font-size: 13px; color: #5D6B7E">Detected from sales month-to-date, which ends 11 Oct. You can pick any day up to 31 Oct.</p>
+</div>
+<dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 1px; margin: 0; background: #E4E7EC; border: 1px solid #E4E7EC; border-radius: 10px; overflow: hidden">
+<sc-for list="{{ facts }}" as="x" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: #FFFFFF">
+<dt style="font-size: 12px; color: #5D6B7E">{{ x.label }}</dt>
+<dd style="margin: 0; font-size: 16px; font-weight: 600; color: #0E1726">{{ x.value }}</dd>
+<dd style="margin: 0; font-size: 12px; color: #5D6B7E">{{ x.sub }}</dd>
+</div>
+</sc-for>
+</dl>
+</div>
+</section>
+
+<section aria-labelledby="s3" style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #E4E7EC">
+<h2 id="s3" style="display: flex; align-items: center; gap: 10px; margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600; color: #0E1726"><span style="display: grid; place-items: center; width: 26px; height: 26px; font-size: 13px; color: #FFFFFF; background: #0E1726; border-radius: 999px">3</span> Warnings</h2>
+<span style="font-size: 13px; color: #5D6B7E">None of these stop the plan</span>
+</div>
+<div style="padding: 8px 20px 16px; display: flex; flex-direction: column">
+<sc-for list="{{ warnings }}" as="w" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid #E4E7EC; font-size: 13px">
+<strong style="color: #0E1726">{{ w.source }}</strong>
+<span style="color: #344054">{{ w.text }}</span>
+</div>
+</sc-for>
+<details style="padding-top: 12px; font-size: 13px">
+<summary style="cursor: pointer; font-weight: 600; color: #2347C8">Show 61 SKU warnings, grouped by file</summary>
+</details>
+</div>
+</section>
+
+<section aria-labelledby="s4" style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #E4E7EC">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 id="s4" style="display: flex; align-items: center; gap: 10px; margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600; color: #0E1726"><span style="display: grid; place-items: center; width: 26px; height: 26px; font-size: 13px; color: #0E1726; background: #E4E7EC; border-radius: 999px">4</span> Commits <span style="font-family: Inter, sans-serif; font-size: 13px; font-weight: 500; color: #5D6B7E">optional</span></h2>
+<span style="font-size: 13px; color: #5D6B7E">Stock agreed with a principal that isn't in the Stock in Transit file yet. It counts as arriving on the Monday of its week.</span>
+</div>
+</div>
+<div style="padding: 8px 20px 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 110px 170px 130px 44px; gap: 10px; padding: 8px 0; font-size: 12px; font-weight: 600; color: #5D6B7E; border-bottom: 1px solid #E4E7EC">
+<span>SKU</span><span style="text-align: right">Cartons</span><span>Arrival week</span><span>Region</span><span></span>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 110px 170px 130px 44px; align-items: start; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 4px">
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">SKU</span>
+<input type="text" value="3202111002" style="height: 38px; padding: 0 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #1D2939; border: 1px solid #CDD3DC; border-radius: 8px">
+<span style="font-size: 12px; color: #5D6B7E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">May Yee Mon Marine Fish Paste · Ya Thar Taw Win</span>
+</label>
+<label><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Cartons</span><input type="number" value="600" style="width: 100%; box-sizing: border-box; height: 38px; padding: 0 10px; font: inherit; font-size: 13px; text-align: right; border: 1px solid #CDD3DC; border-radius: 8px"></label>
+<label><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Arrival week</span><select style="width: 100%; height: 38px; padding: 0 8px; font: inherit; font-size: 13px; border: 1px solid #CDD3DC; border-radius: 8px"><option>Week of 2 Nov</option></select></label>
+<label><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Region</span><select style="width: 100%; height: 38px; padding: 0 8px; font: inherit; font-size: 13px; border: 1px solid #CDD3DC; border-radius: 8px"><option>Yangon</option></select></label>
+<button aria-label="Remove commit" style="display: grid; place-items: center; width: 44px; height: 38px; color: #5D6B7E; background: #FFFFFF; border: 1px solid #CDD3DC; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+</div>
+<button style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; color: #2347C8; background: #FFFFFF; border: 1px solid #B9C6F5; border-radius: 8px; cursor: pointer"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg> Add commit</button>
+</div>
+</section>
+
+</div>
+
+<aside aria-label="Ready to calculate" style="flex: 1 1 300px; max-width: 380px; display: flex; flex-direction: column; gap: 14px; padding: 20px; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600; color: #0E1726">Ready to calculate</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+<li style="display: flex; gap: 10px"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10" fill="#ECFDF3"></circle><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#067647" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>All 5 files read</span></li>
+<li style="display: flex; gap: 10px"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10" fill="#ECFDF3"></circle><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#067647" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Plan date 12 Oct 2026</span></li>
+<li style="display: flex; gap: 10px"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10" fill="#FFF4DB"></circle><path d="M12 7v6m0 4v.01" fill="none" stroke="#8A4B06" stroke-width="2.2" stroke-linecap="round"></path></svg><span>3 file warnings to glance at</span></li>
+<li style="display: flex; gap: 10px"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10" fill="#FFF4DB"></circle><path d="M12 7v6m0 4v.01" fill="none" stroke="#8A4B06" stroke-width="2.2" stroke-linecap="round"></path></svg><span>2 principals have no holding: their 22 rows won't be calculated. <a href="Settings.dc.html" style="font-weight: 600">Set holding</a></span></li>
+<li style="display: flex; gap: 10px"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10" fill="#ECFDF3"></circle><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#067647" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>1 commit</span></li>
+</ul>
+<a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; font-size: 15px; font-weight: 600; color: #FFFFFF; text-decoration: none; background: #2347C8; border-radius: 10px">Calculate plan</a>
+<p style="margin: 0; font-size: 12px; color: #5D6B7E">Saved as a new run you can reopen from Runs.</p>
+</aside>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const okRow = 'display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border:1px solid #E4E7EC;border-radius:10px;background:#FFFFFF';
+    const warnRow = 'display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border:1px solid #F5D9A0;border-radius:10px;background:#FFFBF0';
+    const icon = (bg) => 'flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:999px;background:' + bg;
+    const f = (slot, file, fact, warnText) => ({
+      slot: slot,
+      file: file,
+      fact: fact,
+      warn: !!warnText,
+      ok: !warnText,
+      warnText: warnText || '',
+      rowStyle: warnText ? warnRow : okRow,
+      iconStyle: icon(warnText ? '#FFF4DB' : '#ECFDF3'),
+    });
+    const files = [
+      f('Sales Forecast', 'SalesForecast_Oct26.xlsx', 'Data sheet: 212 SKUs, 17 principals, forecast Oct – Dec 2026, Yangon and Mandalay', 'Stock, SIT, MOQ and Lead Time columns are ignored (2 warnings)'),
+      f('Actual Sales', 'ActualSales_Jul-Sep26.xlsx', 'Jul – Sep 2026 · 198 of 212 SKUs have sales'),
+      f('PG Expiry Check', 'PG_ExpiryCheck_11Oct.xlsx', '11,859 sellable cartons · as of 11 Oct 2026'),
+      f('PDG Stock List', 'PDG_StockList.xlsx', '1,639 sellable cartons', 'Printed date not found in the report'),
+      f('Stock in Transit', 'SIT_weekly_Oct26.xlsx', '42 SKUs · 9,210 cartons arriving 13 Oct – 24 Nov'),
+    ];
+    const facts = [
+      { label: 'SKUs', value: '212', sub: '17 principals' },
+      { label: 'Actual months', value: 'Jul – Sep 2026', sub: '198 SKUs with sales' },
+      { label: 'Forecast months', value: 'Oct – Dec 2026', sub: 'Yangon + Mandalay' },
+      { label: 'SKUs with stock', value: '168 of 212', sub: 'PG + PDG sellable' },
+      { label: 'Sellable stock', value: '13,498 ctns', sub: 'PG 11,859 · PDG 1,639' },
+      { label: 'Stock in transit', value: '9,210 ctns', sub: '42 SKUs · 13 Oct – 24 Nov' },
+    ];
+    const warnings = [
+      { source: 'Sales Forecast file', text: 'Stock and SIT columns in the Data sheet are ignored; stock comes from the PDG Stock List and PG Expiry Check files, and stock in transit from the Stock in Transit file.' },
+      { source: 'Sales Forecast file', text: 'MOQ and Lead Time columns in the Data sheet are ignored; they come from Principal settings.' },
+      { source: 'PDG Stock List', text: 'The printed date was not found in the report.' },
+    ];
+    return { files: files, facts: facts, warnings: warnings };
+  }
+}
+</script>
+</body>
+</html>

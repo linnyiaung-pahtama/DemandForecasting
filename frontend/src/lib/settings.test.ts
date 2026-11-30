@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { changedSettings, logValue, validateHolding, validateLeadTime, validateMoq, validateOrderCycle } from './settings'
+import {
+  changedSettings,
+  filterSettingsRows,
+  groupLogByDay,
+  logDayLabel,
+  logFieldLabel,
+  logValue,
+  missingHoldingFirst,
+  savedValueText,
+  settingFieldView,
+  validateHolding,
+  validateLeadTime,
+  validateMoq,
+  validateOrderCycle,
+} from './settings'
 import type { SupplierSettingView } from '../types'
 
 const HOLDING_ERROR = 'Holding must be a whole number of days from 15 to 720, or blank.'
@@ -119,5 +133,100 @@ describe('validateOrderCycle', () => {
     for (const text of ['', ' ', '0', '53', '1.5', '-1', 'abc', '1e1']) {
       expect(validateOrderCycle(text)).toEqual({ value: null, error: CYCLE_ERROR })
     }
+  })
+})
+describe('settingFieldView', () => {
+  it('is plain when the value equals the saved one', () => {
+    expect(settingFieldView('moq', 8000, validateMoq('8,000'), 5)).toEqual({ state: 'plain', changed: false, hint: null })
+    expect(settingFieldView('lead', null, validateLeadTime(''), 5)).toEqual({ state: 'plain', changed: false, hint: null })
+  })
+
+  it('is edited with the saved value under it', () => {
+    expect(settingFieldView('holding', 21, validateHolding('30'), 5)).toEqual({ state: 'edited', changed: true, hint: 'was 21' })
+    expect(settingFieldView('moq', 1200, validateMoq('50'), 5)).toEqual({ state: 'edited', changed: true, hint: 'was 1,200' })
+    expect(settingFieldView('lead', null, validateLeadTime('14'), 5)).toEqual({ state: 'edited', changed: true, hint: 'was not set' })
+    expect(settingFieldView('cycle', 2, validateOrderCycle('4'), 5)).toEqual({
+      state: 'edited',
+      changed: true,
+      hint: 'was every 2 weeks',
+    })
+  })
+
+  it('is missing when the holding is blank, with the blocked SKU count', () => {
+    expect(settingFieldView('holding', null, validateHolding(''), 12)).toEqual({
+      state: 'missing',
+      changed: false,
+      hint: 'Required: 12 SKUs blocked',
+    })
+    expect(settingFieldView('holding', null, validateHolding(''), 1).hint).toBe('Required: 1 SKU blocked')
+    expect(settingFieldView('holding', null, validateHolding(''), 0).hint).toBe('Required')
+  })
+
+  it('is missing and changed when a saved holding is cleared', () => {
+    expect(settingFieldView('holding', 30, validateHolding(' '), 3)).toEqual({
+      state: 'missing',
+      changed: true,
+      hint: 'was 30 · Required: 3 SKUs blocked',
+    })
+  })
+
+  it('is invalid with the validation message', () => {
+    expect(settingFieldView('moq', 20, validateMoq('-20'), 5)).toEqual({ state: 'invalid', changed: true, hint: MOQ_ERROR })
+    expect(settingFieldView('holding', null, validateHolding('5'), 5)).toEqual({
+      state: 'invalid',
+      changed: true,
+      hint: HOLDING_ERROR,
+    })
+  })
+})
+
+describe('savedValueText', () => {
+  it('reads each setting the way the "was" hint shows it', () => {
+    expect(savedValueText('holding', null)).toBe('not set')
+    expect(savedValueText('moq', 8000)).toBe('8,000')
+    expect(savedValueText('cycle', 1)).toBe('every week')
+  })
+})
+
+describe('missingHoldingFirst and filterSettingsRows', () => {
+  const rows = [view('Alpha', 30), view('Beta', null), view('Gamma', 45), view('Delta', null)]
+
+  it('lists principals with no holding first and keeps the order otherwise', () => {
+    expect(missingHoldingFirst(rows).map((r) => r.supplier)).toEqual(['Beta', 'Delta', 'Alpha', 'Gamma'])
+  })
+
+  it('filters by name, holding missing and edited', () => {
+    const edited = new Set(['Gamma', 'Delta'])
+    expect(filterSettingsRows(rows, '', 'all', edited)).toHaveLength(4)
+    expect(filterSettingsRows(rows, ' ALP ', 'all', edited).map((r) => r.supplier)).toEqual(['Alpha'])
+    expect(filterSettingsRows(rows, '', 'missing', edited).map((r) => r.supplier)).toEqual(['Beta', 'Delta'])
+    expect(filterSettingsRows(rows, '', 'edited', edited).map((r) => r.supplier)).toEqual(['Gamma', 'Delta'])
+    expect(filterSettingsRows(rows, 'del', 'missing', edited).map((r) => r.supplier)).toEqual(['Delta'])
+  })
+})
+
+describe('change log by day', () => {
+  it('labels today, this year and earlier years', () => {
+    expect(logDayLabel('2026-11-26', '2026-11-26')).toBe('Today, 26 Nov')
+    expect(logDayLabel('2026-11-25', '2026-11-26')).toBe('25 Nov')
+    expect(logDayLabel('2025-12-31', '2026-11-26')).toBe('31 Dec 2025')
+  })
+
+  it('groups entries by day in the order given', () => {
+    const entries = [
+      { id: 4, changed_at: '2026-11-26T09:02:00' },
+      { id: 3, changed_at: '2026-11-25T16:40:00' },
+      { id: 2, changed_at: '2026-11-25T11:15:00' },
+      { id: 1, changed_at: '2026-11-18T14:20:00' },
+    ]
+    const groups = groupLogByDay(entries, '2026-11-26')
+    expect(groups.map((g) => g.label)).toEqual(['Today, 26 Nov', '25 Nov', '18 Nov'])
+    expect(groups.map((g) => g.entries.map((e) => e.id))).toEqual([[4], [3, 2], [1]])
+    expect(groupLogByDay([], '2026-11-26')).toEqual([])
+  })
+
+  it('names each setting briefly', () => {
+    expect(logFieldLabel('lead_time_days')).toBe('Lead time')
+    expect(logFieldLabel('order_cycle_months')).toBe('Order cycle (months)')
   })
 })
