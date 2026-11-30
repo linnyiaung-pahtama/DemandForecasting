@@ -47,7 +47,7 @@ class SkuInput(BaseModel):
     description: str
     packing_size: float | None
     moq: float
-    shelf_life_months: float | None
+    shelf_life_months: float | None = None  # no longer read from the file; older saved runs still carry a value
     lead_time_days: int | None
     sellable: float
     non_sellable: float

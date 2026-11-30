@@ -14,8 +14,8 @@ REQUIRED_COLUMNS = [
     "By Principal",
     "Description",
     "Packing Size",  # or "UOM" (PACKING_SIZE_NAMES)
-    "Shelf Life month",
 ]
+# "Shelf Life month" is no longer required or read: nothing uses shelf life since shelf-life capping was dropped.
 
 # The packing size column's accepted headers; newer files call it "UOM".
 PACKING_SIZE_NAMES = ["Packing Size", "UOM"]
@@ -189,7 +189,6 @@ def parse_input(data: bytes) -> ParsedInput:
     c_sup, _ = col("By Principal")
     c_desc, _ = col("Description")
     c_pack, h_pack = columns[packing_key]
-    c_shelf, _ = col("Shelf Life month")
 
     skus: list[SkuInput] = []
     seen: set[str] = set()
@@ -222,9 +221,7 @@ def parse_input(data: bytes) -> ParsedInput:
             warnings.append(ParseWarning(sap_code=sap, column=h_pack,
                                          message="empty or non-numeric packing size treated as unknown"))
 
-        # Shelf life and the MTD quantity are not used in the calculation, so their odd values are not warned about.
-        shelf_num = _to_number(cell(c_shelf))
-        shelf = shelf_num if shelf_num is not None and shelf_num > 0 else None
+        # The MTD quantity is not used in the calculation, so its odd values are not warned about.
         mtd = _to_number(cell(mtd_col)) or 0.0
 
         def read_forecast(cols: list[tuple[str, int, str]]) -> dict[str, float]:
@@ -260,7 +257,6 @@ def parse_input(data: bytes) -> ParsedInput:
             description=_collapse(cell(c_desc)),
             packing_size=packing,
             moq=0.0,  # MOQ and lead time come from supplier settings
-            shelf_life_months=shelf,
             lead_time_days=None,
             sellable=0.0,  # stock is filled in only by stock.apply_stock; callers must apply the stock reports
             non_sellable=0.0,

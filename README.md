@@ -51,7 +51,7 @@ Then open http://localhost:5173. The frontend forwards `/api` requests to the ba
 
 ## Using it
 
-1. **New plan**: choose the five files (the Sales Forecast file, the Actual Sales file, the PG Expiry Check, the PDG Stock List and the Stock in Transit file), check the detected months, the stock facts (SKUs with stock, sellable cartons from PG and from PDG, the PDG printed date and the PG as-of date, and the stock in transit: SKUs, cartons and the arrival weeks it covers), the plan date and any warnings, add any **commits** (see [Commits](#commits)), then click Calculate. Calculate is enabled once all five files inspect OK.
+1. **New plan**: choose the five files (the Sales Forecast file, the Actual Sales file, the PG Expiry Check, the PDG Stock List and the Stock in Transit file), check the detected months, the stock facts (SKUs with stock, sellable cartons from PG and from PDG, and the stock in transit: SKUs, cartons and the arrival weeks it covers), the plan date and any warnings, add any **commits** (see [Commits](#commits)), then click Calculate. Calculate is enabled once all five files inspect OK.
 2. **Order plan**: a switch between **Order plan** (the default) and **Order demand forecast** decides which plan every order figure on the page comes from (see [Order plan and order cycle](#order-plan-and-order-cycle)); it is kept in the address (`?mode=forecast`) and carries over to the Principal summary. Count cards (To order, Holding not set, No demand data, Zero forecast), a banner listing blocked principals, and filters for principal, status, the Zero forecast flag and search. A warnings panel above the table shows file-level warnings (labelled Sales Forecast file, Actual Sales file, Stock files or Stock in Transit file; the stock report's name is in the message text) in full and counts the per-SKU warnings in a collapsible list. The plan header lists the five file names. The table has one row per SKU, in column groups: principal settings (MOQ, holding, lead time, order cycle), the 3 actual sales months, the 3 sales forecast months (months not counted in the buffer are greyed), stock (avg sales, buffer, available, and the target or order-up-to), the order for each of the 12 months in the chosen mode (in the order plan, each order with its date, such as "7 Dec", and a Months | Weeks switch for one column per Monday-to-Sunday week, where each week also shows the stock in transit arriving in it, such as "+1,200 arriving"; "·" marks a month without an order), the 12-month total and the status (with a red **Runs out before SIT** chip on a SKU whose stock runs out before its stock in transit arrives). Principal, SAP code and description stay on the left while the table scrolls sideways. Click a SKU to see its six demand values, its stock (available = PG sellable + PDG sellable + SIT, with non-sellable PG / PDG shown for information), its stock in transit by arrival date, and the arithmetic behind its order. The principal summary is reached from this page.
 3. **Principal summary**: the same switch; per principal, the holding, MOQ, lead time and order cycle the plan used, SKU counts, this month's total order cartons in the chosen mode and blocked / no-demand SKUs. Expand a principal for the list of SKUs to put on this month's purchase order. Below it, each principal's order total for each of the 12 months.
 4. **Principal settings**: Holding (days), MOQ (cartons), Lead time (days) and Order cycle (weeks) per principal, plus the change log (the newest 200 entries, newest first, one line per changed setting). Saving recalculates the latest run.
@@ -74,16 +74,17 @@ Columns it uses:
 | `By Principal` | Principal |
 | `Description` | SKU name |
 | `Packing Size` (or `UOM`) | Pieces per carton; used to convert the Actual Sales file from pieces to cartons. Newer files call it `UOM`; either header works |
-| `Shelf Life month` | Required column, but not used in the calculation |
 | `Oct'26  MTD Sale (1-11 Oct)` | Sets the MTD month and the stock date (MTD end). The default plan date is the day after, and the plan date can be at most the end of that month. The MTD quantity itself is not used |
 | `2026 Oct IMS` ... `2027 Sep IMS` | Monthly forecast in cartons, consecutive months starting no later than the MTD month (month names may be full, 3 or 4 letters, e.g. `Sept`). The MTD month and the next 2 are used |
 | `Oct'26` ... under a `YGN IMS` / `MDY IMS` label | **Forecast by region, required.** A label row above the headers says `YGN IMS` over the first Yangon month column and `MDY IMS` over the first Mandalay one (as in the planning workbook's "SIT by weekly" sheet); each month column (`Oct'26`, `Sept'27`, …) belongs to the nearest label to its left. Columns under any other label (`Total IMS`) and the `… IMS Total` columns are ignored. Each region follows the same month rules as the combined forecast. With both region groups, the combined `2026 Oct IMS` columns are optional; when present they are only a check (a warning per SKU when Yangon + Mandalay differs by more than 0.5 carton in a forecast month used). A file with no region groups is rejected ("the Data sheet has no Yangon and Mandalay forecast columns…"), and so is one with only one region |
 
 **Stock and SIT columns are no longer needed.** `Sellable (PG)`, `Sellable (PDG)`, `Total Sellable (Ctns)`, `Non-Sellable (PG)`, `Non-Sellable (PDG)`, `Total Non-Sellable (Ctns)` and `SIT Ctns (pending order)` are not required and are never read: stock comes from the two stock reports and stock in transit from the Stock in Transit file. If any of them is still in the sheet, one warning is shown ("Stock and SIT columns in the Data sheet are ignored; stock comes from the PDG Stock List and PG Expiry Check files, and stock in transit from the Stock in Transit file.") so you know you can remove them. The Data sheet stays the master SKU list: only its SKUs are planned.
 
+**Shelf Life month is not needed.** The column is neither required nor read; files that still have it work as before.
+
 **MOQ and Lead Time are principal settings now.** The `MOQ` and `Lead Time` columns are not required and are never read. If either is still in the sheet, one warning is shown ("MOQ and Lead Time columns in the Data sheet are ignored; they come from Principal settings.").
 
-A missing `Data` sheet or required column, forecast months with a gap, a forecast that starts after the MTD month, or no forecast column at all for the 3 months used (the MTD month and the next 2) rejects the file with a message. If only some of those 3 months have no column, the file is accepted with a warning per missing month ("No forecast column for Nov 2026 — counted as missing"). Per-row problems (non-numeric values, negative forecast) and unrecognised `IMS` headers are kept and shown as warnings; nothing is cleaned silently. Shelf life and the month-to-date quantity are not used in the calculation, so their odd values (zero, negative or blank) are not warned about, and saved runs no longer show the warnings they stored for them.
+A missing `Data` sheet or required column, forecast months with a gap, a forecast that starts after the MTD month, or no forecast column at all for the 3 months used (the MTD month and the next 2) rejects the file with a message. If only some of those 3 months have no column, the file is accepted with a warning per missing month ("No forecast column for Nov 2026 — counted as missing"). Per-row problems (non-numeric values, negative forecast) and unrecognised `IMS` headers are kept and shown as warnings; nothing is cleaned silently. The month-to-date quantity is not used in the calculation, so its odd values (zero, negative or blank) are not warned about, and saved runs no longer show the warnings they stored for it or for shelf life.
 
 ### Actual Sales file
 
@@ -103,22 +104,20 @@ The batch-level stock report for the PG warehouses.
 
 - The sheet is found by its headers, not its name: the first sheet whose header row (within the first 10 rows) contains `Item Code`, `Location` and `Ctn`. An optional totals row above the headers is fine.
 - One row per item, batch, warehouse and bin.
-- Columns read: `Item Code` (matched to the Sales Forecast file's `SAP Code`; text or number), `Ctn` (cartons) and `Location`. `expired Date` and `Day Left` are read only to work out the report's as-of date (see below).
+- Columns read: `Item Code` (matched to the Sales Forecast file's `SAP Code`; text or number), `Ctn` (cartons) and `Location`. `expired Date` and `Day Left` are not read.
 - **`BranchName` sets the region** with the same rule as the Actual Sales file (Mandalay, Taunggyi, Naypyitaw → Mandalay; every other branch → Yangon). Without it all PG stock counts as Yangon, with a warning.
 - **`Location` alone decides sellable:** `Sellable` counts as sellable, `Non-Sellable` as non-sellable. The `WH Code info` sheet and its `SellableFlag` are **not** used (they disagree with `Location` for some transit warehouses, and the Data sheet has always followed `Location`).
-- **As-of date:** PG has no printed date, so on every row that has both `expired Date` and `Day Left`, `expired Date - Day Left` is the date the report was run. The most common such date is used. If no row has both, there is no date check.
 
 ### PDG Stock List
 
 The system stock report for the PDG warehouses.
 
-- The sheet is found by its headers: the first sheet whose header row (within the first 10 rows) contains `StockCode`, `Location`, `Bin_Qty`, `U_Ratio` and `Sell or Non`. Report-parameter rows above the headers (`Printed_Date` and so on) are fine.
+- The sheet is found by its headers: the first sheet whose header row (within the first 10 rows) contains `StockCode`, `Bin_Qty`, `U_Ratio` and `Sell or Non`. Report-parameter rows above the headers (`Printed_Date` and so on) are fine, and are not read.
 - One row per stock code, location, bin and batch.
-- Columns read: `StockCode` (matched to `SAP Code`; text or number), `Bin_Qty` (pieces), `U_Ratio` (pieces per carton) and `Sell or Non`. `Location` must be present (it is needed to find the sheet) but is not otherwise used.
+- Columns read: `StockCode` (matched to `SAP Code`; text or number), `Bin_Qty` (pieces), `U_Ratio` (pieces per carton) and `Sell or Non`. `Location` is not needed and not read.
 - **Cartons per row = `Bin_Qty` / `U_Ratio`.** A `cs` column, if the file has one, is not needed.
 - **`WH B` sets the region:** `Mandalay` is Mandalay, anything else Yangon. Without it all PDG stock counts as Yangon, with a warning.
 - **`Sell or Non` decides sellable:** blank means sellable, `Non` means non-sellable.
-- **Printed date:** the value directly under the `Printed_Date` label in the parameter rows. It is optional: with no `Printed_Date`, there is no date check.
 
 ### Stock in Transit file
 
@@ -151,7 +150,6 @@ A stock file is rejected (error shown under "PG Expiry Check: " or "PDG Stock Li
 - **Codes not in the Sales Forecast file**, one warning per file: "PDG Stock List: 8 stock codes are not in the Data sheet; ignored".
 - **No matching SKUs**: "PG Expiry Check has no stock for any SKU in the Data sheet — check that it is the right report". A warning, not a rejection, because a principal group can legitimately have no stock.
 - **Hidden rows**: "PG Expiry Check: N rows are hidden by a filter; they are still counted".
-- **Old stock date**: if the PDG printed date or the PG as-of date is more than 3 days from the plan date: "PDG Stock List was printed on 2 Oct 2026, 10 days before the plan date" (PG: "PG Expiry Check is as of ..."). It is checked again when the run is created, using the plan date you chose.
 - **Negative total**: "negative stock — check the stock report" on a SKU whose total sellable stock is below 0.
 
 ## How the order is calculated

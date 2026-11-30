@@ -20,7 +20,7 @@ from app.parsing import drop_unused_warnings, parse_input
 from app.repository import Repository
 from app.sales import actual_cartons, parse_sales
 from app.sit import SIT_NAME, apply_sit, parse_sit
-from app.stock import PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg, stock_date_warnings
+from app.stock import PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg
 from app.summary import summarize_suppliers
 
 MIN_HOLDING, MAX_HOLDING = 15, 720  # days (half a month to 24 months)
@@ -163,8 +163,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             skus_with_sales=actual.skus_with_sales, mtd_label=parsed.mtd_label,
             mtd_end=parsed.mtd_end, default_plan_date=parsed.default_plan_date,
             min_plan_date=min_date, max_plan_date=max_date,
-            warnings=(parsed.warnings + actual.warnings + stock.warnings
-                      + stock_date_warnings(stock, parsed.default_plan_date) + stock.sit_warnings),
+            warnings=parsed.warnings + actual.warnings + stock.warnings + stock.sit_warnings,
             skus=[SkuOption(sap_code=s.sap_code, description=s.description, supplier=s.supplier)
                   for s in parsed.skus])
 
@@ -182,7 +181,6 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         result = plan_all(parsed, actual, repo.get_settings(), chosen)
-        stock.warnings = stock.warnings + stock_date_warnings(stock, chosen)
         run_id = repo.create_run(data_file.filename or "", sales_file.filename or "",
                                  pg_file.filename or "", pdg_file.filename or "", sit_file.filename or "",
                                  parsed, actual, stock, result)

@@ -21,16 +21,16 @@ def test_parses_sample_file():
     assert p.default_plan_date == date(2026, 10, 12)
     sku = next(s for s in p.skus if s.sap_code == "3401111006")
     assert sku.supplier == "MayMyo Fresh Coffee"
-    assert sku.lead_time_days is None and sku.packing_size == 30 and sku.shelf_life_months == 12
+    assert sku.lead_time_days is None and sku.packing_size == 30
+    assert sku.shelf_life_months is None   # the Shelf Life month column is not read
     assert sku.sellable == 0 and sku.pg_sellable is None   # stock comes from the stock reports
     assert sku.sit == 0 and sku.sit_arrivals is None   # SIT comes from the Stock in Transit file
     assert sku.forecast["2026-10"] == pytest.approx(128.71, abs=0.01)
 
 def test_sample_has_no_shelf_life_or_mtd_warnings():
-    # shelf life and the MTD quantity are not used in the calculation, so their odd values are not warned about
+    # shelf life is not read, and the MTD quantity is not used, so their odd values are not warned about
     p = parse_input(SAMPLE.read_bytes())
     assert not [w for w in p.warnings if w.column in ("Shelf Life month", p.mtd_label)]
-    assert sum(1 for s in p.skus if s.shelf_life_months is None) == 46  # 43 '-' + 3 zero
     assert sum(1 for s in p.skus if s.mtd_sales < 0) == 10  # the raw value is kept
 
 def test_detects_columns_by_pattern_in_next_cycle_file():
@@ -107,7 +107,7 @@ def test_numeric_text_is_parsed():
     data = make_workbook([["1001","Honesty","X"," 12 ","0"," 6 ","14.4","1,250.5","3","  7","1,000"] + ["1,250.5"]*12])
     p = parse_input(data)
     s = p.skus[0]
-    assert s.packing_size == 12 and s.moq == 0 and s.shelf_life_months == 6
+    assert s.packing_size == 12 and s.moq == 0 and s.shelf_life_months is None
     assert s.lead_time_days is None
     assert s.sit == 0 and s.mtd_sales == 1000
     assert s.forecast["2026-10"] == 1250.5
@@ -162,8 +162,18 @@ def test_four_letter_june_forecast_header_parses():
     assert p.forecast_months == ["2027-06", "2027-07"] and p.mtd_month == "2027-06"
 
 
-def test_negative_shelf_life_becomes_unknown_without_warning():
-    p = parse_input(make_workbook([["1001", "Honesty", "X", 12, 0, -6, 14, 10, 0, 0, 5] + [10] * 12]))
+def test_data_sheet_without_shelf_life_column_parses():
+    headers = [h for h in BASE if h != "Shelf Life month"] + ["Oct'26 MTD Sale (1-11 Oct)", "2026 Oct IMS",
+                                                             "2026 Nov IMS", "2026 Dec IMS"]
+    row = ["1001", "Honesty", "X", 12, 0, 14, 10, 0, 0, 5, 10, 20, 30]
+    p = parse_input(make_workbook([row], headers=headers))
+    s = p.skus[0]
+    assert s.sap_code == "1001" and s.packing_size == 12 and s.shelf_life_months is None
+    assert s.forecast == {"2026-10": 10, "2026-11": 20, "2026-12": 30}
+
+
+def test_shelf_life_column_is_ignored_when_present():
+    p = parse_input(make_workbook([["1001", "Honesty", "X", 12, 0, 6, 14, 10, 0, 0, 5] + [10] * 12]))
     assert p.skus[0].shelf_life_months is None
     assert not [w for w in p.warnings if w.column == "Shelf Life month"]
 

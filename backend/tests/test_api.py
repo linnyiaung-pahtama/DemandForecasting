@@ -197,7 +197,7 @@ def test_inspect_reports_stock(client):
     r = client.post("/api/inspect", files=files()).json()
     assert r["pg_file_name"] == "pg.xlsx" and r["pdg_file_name"] == "pdg.xlsx"
     assert r["stock"]["skus_with_stock"] == 136
-    assert r["stock"]["pg"]["as_of"] == "2026-10-12" and r["stock"]["pdg"]["as_of"] == "2026-10-12"
+    assert r["stock"]["pg"]["as_of"] is None and r["stock"]["pdg"]["as_of"] is None   # report dates are not read
     assert any(w["message"].startswith("Stock and SIT columns in the Data sheet are ignored") for w in r["warnings"])
 
 
@@ -242,18 +242,15 @@ def test_sit_warnings_reach_inspect(client):
     assert "212 SKUs in the Sales Forecast file are not in the Stock in Transit file; their SIT is 0" in msgs
 
 
-def test_inspect_flags_stock_reports_far_from_the_default_plan_date(client):
+def test_inspect_has_no_stock_date_warnings(client):
+    # the reports' dates are no longer read, so a plan date far from them is not flagged
     from tests.helpers import DEFAULT_HEADERS, make_workbook
-    r = client.post("/api/inspect", files=files()).json()      # stock as of 12 Oct, default plan date 12 Oct
-    assert not any("the plan date" in w["message"] for w in r["warnings"])
     headers = [h.replace("(1-11 Oct)", "(1-19 Oct)") for h in DEFAULT_HEADERS]
     late = with_city_forecast(make_workbook([["F1", "Sup", "Noodles", 10, 0, 6, 7, 100, 0, 0, 5] + [50] * 12],
                                             headers=headers))
     r = client.post("/api/inspect", files=files(data=late)).json()
     assert r["default_plan_date"] == "2026-10-20"
-    msgs = [w["message"] for w in r["warnings"]]
-    assert "PDG Stock List was printed on 12 Oct 2026, 8 days before the plan date" in msgs
-    assert "PG Expiry Check is as of 12 Oct 2026, 8 days before the plan date" in msgs
+    assert not any("the plan date" in w["message"] for w in r["warnings"])
 
 
 def test_swapped_stock_files_return_400(client):
@@ -265,11 +262,11 @@ def test_swapped_stock_files_return_400(client):
     assert r.status_code == 400 and r.json()["detail"].startswith("PG Expiry Check: No sheet has Item Code")
 
 
-def test_run_stores_stock_and_date_warning(client):
+def test_run_stores_stock_without_a_date_warning(client):
     run = client.post("/api/runs", files=files(), data={"plan_date": "2026-10-20"}).json()
     assert run["pg_file_name"] == "pg.xlsx" and run["stock"]["skus_with_stock"] == 136
     msgs = [w["message"] for w in run["stock"]["warnings"]]
-    assert "PG Expiry Check is as of 12 Oct 2026, 8 days before the plan date" in msgs
+    assert not any("the plan date" in m for m in msgs)
     rec = client.post(f"/api/runs/{run['id']}/recalculate").json()
     assert rec["stock"] == run["stock"]
     assert client.get("/api/runs").json()[0]["pdg_file_name"] == "pdg.xlsx"

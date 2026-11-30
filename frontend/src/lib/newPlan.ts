@@ -128,15 +128,9 @@ export function slotFact(key: SlotKey, info: InspectResponse): string {
     case 'sales':
       return `${monthRange(info.actual_months)} · ${info.skus_with_sales} of ${info.sku_count} SKUs have actual sales`
     case 'pg':
-      return (
-        `${fmtQty(info.stock.pg.sellable_cartons)} sellable cartons` +
-        (info.stock.pg.as_of ? ` · as of ${fmtDate(info.stock.pg.as_of)}` : ' · date not found')
-      )
+      return `${fmtQty(info.stock.pg.sellable_cartons)} sellable cartons`
     case 'pdg':
-      return (
-        `${fmtQty(info.stock.pdg.sellable_cartons)} sellable cartons` +
-        (info.stock.pdg.as_of ? ` · printed ${fmtDate(info.stock.pdg.as_of)}` : ' · date not found')
-      )
+      return `${fmtQty(info.stock.pdg.sellable_cartons)} sellable cartons`
     case 'sit':
       return sitText(info)
   }

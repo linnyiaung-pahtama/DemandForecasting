@@ -122,8 +122,9 @@ describe('slotFact', () => {
   it('says what was read from each file', () => {
     expect(slotFact('data', info)).toBe('Data sheet: 212 SKUs, 17 principals, forecast Oct 2026 – Dec 2026')
     expect(slotFact('sales', info)).toBe('Jul 2026 – Sep 2026 · 198 of 212 SKUs have actual sales')
-    expect(slotFact('pg', info)).toBe('11,859 sellable cartons · as of 11 Oct 2026')
-    expect(slotFact('pdg', info)).toBe('1,639 sellable cartons · date not found')
+    // the reports' dates are not read any more, so no date is shown
+    expect(slotFact('pg', info)).toBe('11,859 sellable cartons')
+    expect(slotFact('pdg', info)).toBe('1,639 sellable cartons')
     expect(slotFact('sit', info)).toBe('42 of 212 SKUs, 9,210 cartons arriving 13 Oct – 24 Nov')
   })
 

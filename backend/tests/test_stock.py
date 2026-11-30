@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 
 from app.models import InputFileError, ParseWarning, StockLine, StockReport
 from app.parsing import parse_input
-from app.stock import apply_stock, parse_pdg, parse_pg, stock_date_warnings
+from app.stock import apply_stock, parse_pdg, parse_pg
 from tests.helpers import DEFAULT_HEADERS, make_pdg_workbook, make_pg_workbook, make_workbook
 
 SAMPLE = Path(__file__).parent / "fixtures" / "sample_input.xlsx"
@@ -22,7 +22,20 @@ def test_pg_lines_and_split():
 
 def test_pdg_cartons_are_bin_qty_over_ratio_and_cs_is_ignored():
     r = parse_pdg(make_pdg_workbook([[120701330181, "Wine", "DC-YGN01", None, 12, 159, 999]]))
-    assert r.lines[0].cartons == pytest.approx(13.25) and r.lines[0].sellable and r.as_of == date(2026, 10, 12)
+    assert r.lines[0].cartons == pytest.approx(13.25) and r.lines[0].sellable
+
+
+def test_pdg_without_location_column_parses():
+    headers = ["StockCode", "Description", "Sell or Non", "U_Ratio", "Bin_Qty"]
+    r = parse_pdg(make_pdg_workbook([["1001", "x", None, 12, 24], ["1001", "x", "Non", 12, 6]], headers=headers))
+    assert [(l.code, l.sellable, l.cartons) for l in r.lines] == [("1001", True, 2), ("1001", False, 0.5)]
+
+
+def test_report_dates_are_not_read():
+    # PG's expired Date / Day Left and PDG's Printed_Date are no longer used, so no report has a date
+    pg = parse_pg(make_pg_workbook([["A", "W", "Sellable", 1, 1, 1, datetime(2027, 1, 1), 81]]))
+    pdg = parse_pdg(make_pdg_workbook([["1", "x", "L", None, 1, 1, None]]))
+    assert pg.as_of is None and pdg.as_of is None
 
 
 def test_pdg_numeric_codes_and_trimmed_pg_codes():
@@ -53,18 +66,6 @@ def test_unreadable_quantities_are_skipped_with_codes_recorded():
     assert r.warnings[0].message == "PDG Stock List: 3 rows have no readable Bin_Qty or U_Ratio; skipped"
 
 
-def test_pg_as_of_is_most_common_expiry_minus_days_left():
-    rows = [["A", "W", "Sellable", 1, 1, 1, datetime(2027, 1, 1), 81], ["A", "W", "Sellable", 1, 1, 1, datetime(2027, 1, 2), 82],
-            ["A", "W", "Sellable", 1, 1, 1, datetime(2027, 1, 1), 1], ["A", "W", "Sellable", 1, 1, 1, " ", None]]
-    assert parse_pg(make_pg_workbook(rows)).as_of == date(2026, 10, 12)
-
-
-def test_pg_as_of_skips_rows_with_an_absurd_day_left():
-    rows = [["A", "W", "Sellable", 1, 1, 1, datetime(2027, 1, 1), 10 ** 7], ["A", "W", "Sellable", 1, 1, 1, datetime(2027, 1, 1), 81]]
-    r = parse_pg(make_pg_workbook(rows))
-    assert len(r.lines) == 2 and r.as_of == date(2026, 10, 12)
-
-
 def test_hidden_rows_still_count_with_warning():
     r = parse_pg(make_pg_workbook([["A", "W", "Sellable", 1, 1, 1, None, None]] * 2, hidden_rows=(4,)))
     assert len(r.lines) == 2
@@ -82,7 +83,6 @@ def test_rejections():
 
 def test_fixture_reports():
     pg, pdg = parse_pg(SAMPLE.read_bytes()), parse_pdg(SAMPLE.read_bytes())
-    assert pg.as_of == date(2026, 10, 12) and pdg.as_of == date(2026, 10, 12)
     assert len(pg.lines) == 6224 and len(pdg.lines) == 236 and pg.warnings == [] and pdg.warnings == []
 
 
@@ -208,16 +208,8 @@ def test_report_warnings_come_first_pg_then_pdg():
     assert [w.message for w in stock.warnings] == ["pg warn", "pdg warn"]
 
 
-def test_stock_date_warnings():
-    def stock(pg_date, pdg_date):
-        return apply_stock(parse_input(_data("A1")), _pg(("A1", True, 1), as_of=pg_date),
-                           _pdg(("A1", True, 1), as_of=pdg_date))[1]
-    s = stock(date(2026, 10, 12), date(2026, 10, 2))
-    assert [w.message for w in stock_date_warnings(s, date(2026, 10, 12))] == [
-        "PDG Stock List was printed on 2 Oct 2026, 10 days before the plan date"]
-    assert stock_date_warnings(stock(date(2026, 10, 12), date(2026, 10, 12)), date(2026, 10, 15)) == []   # 3 days: ok
-    assert len(stock_date_warnings(stock(date(2026, 10, 12), date(2026, 10, 12)), date(2026, 10, 16))) == 2  # 4 days
-    s = stock(date(2026, 10, 20), None)   # pdg.as_of None -> no PDG warning
-    got = stock_date_warnings(s, date(2026, 10, 12))
-    assert [w.message for w in got] == ["PG Expiry Check is as of 20 Oct 2026, 8 days after the plan date"]
-    assert got[0].sap_code is None and got[0].column is None
+def test_stock_reports_have_no_date_warnings():
+    # the report dates are not read any more, so nothing warns about a report far from the plan date
+    _, stock = apply_stock(parse_input(_data("A1")), _pg(("A1", True, 1)), _pdg(("A1", True, 1)))
+    assert not [w for w in stock.warnings if "plan date" in w.message]
+    assert stock.pg.as_of is None and stock.pdg.as_of is None
