@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   principalsLabel,
+  skuChoices,
+  skusLabel,
   DEFAULT_COLUMNS,
   readColumns,
   BAR_FLAT,
@@ -257,5 +259,40 @@ describe('principalsLabel', () => {
   it('counts two or more', () => {
     expect(principalsLabel(['OMI', 'CFC'])).toBe('2 principals')
     expect(principalsLabel(['OMI', 'CFC', 'Honesty'])).toBe('3 principals')
+  })
+})
+
+describe('skuChoices', () => {
+  const skus = [
+    sku('3', 'B', { description: 'Cola' }),
+    sku('1', 'A', { description: 'Tea', city: 'YGN' }),
+    sku('1', 'A', { description: 'Tea', city: 'MDY' }),
+    sku('2', 'A', { description: 'Coffee' }),
+  ]
+
+  it('lists each SKU once, by principal then description, with its rows in the run', () => {
+    expect(skuChoices(skus, [])).toEqual([
+      { code: '2', description: 'Coffee', supplier: 'A', rows: 1 },
+      { code: '1', description: 'Tea', supplier: 'A', rows: 2 },
+      { code: '3', description: 'Cola', supplier: 'B', rows: 1 },
+    ])
+  })
+
+  it('lists only the picked principals\' SKUs when principals are picked', () => {
+    expect(skuChoices(skus, ['B']).map((c) => c.code)).toEqual(['3'])
+  })
+})
+
+describe('skusLabel', () => {
+  it('says all SKUs when none is picked', () => {
+    expect(skusLabel([])).toBe('All SKUs')
+  })
+
+  it('names a single SKU by its SAP code', () => {
+    expect(skusLabel(['3401111006'])).toBe('3401111006')
+  })
+
+  it('counts two or more', () => {
+    expect(skusLabel(['1', '2'])).toBe('2 SKUs')
   })
 })

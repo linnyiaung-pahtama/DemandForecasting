@@ -3,6 +3,7 @@ import type { City, SkuResult, SkuStatus } from '../types'
 
 export interface SkuFilter {
   suppliers: string[] // the principals to show; empty for every principal
+  skus?: string[] // the SAP codes to show (both regions' rows); empty or missing for every SKU
   status: SkuStatus | null
   zeroForecastOnly: boolean
   search: string
@@ -24,11 +25,13 @@ const STATUS_ORDER: Record<SkuStatus, number> = {
 export function filterSkus(skus: SkuResult[], f: SkuFilter, mode: PlanMode = 'forecast'): SkuResult[] {
   const needle = f.search.trim().toLowerCase()
   const suppliers = new Set(f.suppliers)
+  const codes = new Set(f.skus ?? [])
   const view = new Map(skus.map((s) => [s, skuView(s, mode)]))
   const status = (s: SkuResult) => view.get(s)!.status
   const qty = (s: SkuResult) => view.get(s)!.orderQty
   return skus
     .filter((s) => suppliers.size === 0 || suppliers.has(s.supplier))
+    .filter((s) => codes.size === 0 || codes.has(s.sap_code))
     .filter((s) => !f.city || s.city === f.city)
     .filter((s) => f.status === null || status(s) === f.status)
     .filter((s) => !f.zeroForecastOnly || s.zero_forecast)

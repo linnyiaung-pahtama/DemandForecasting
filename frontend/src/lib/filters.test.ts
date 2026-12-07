@@ -53,6 +53,21 @@ describe('filterSkus', () => {
     expect(codes(filterSkus(skus, { ...none, suppliers: ['B'] }))).toEqual(['4', '1'])
   })
 
+  it('filters by picked SKUs, keeping the usual order', () => {
+    expect(codes(filterSkus(skus, { ...none, skus: ['1', '6'] }))).toEqual(['6', '1'])
+    expect(codes(filterSkus(skus, { ...none, skus: [] }))).toEqual(codes(filterSkus(skus, none)))
+  })
+
+  it('keeps both regions of a picked SKU', () => {
+    const rows = [sku('1', 'A', 'TO_ORDER', 5, { city: 'YGN' }), sku('1', 'A', 'TO_ORDER', 4, { city: 'MDY' }),
+      sku('2', 'A', 'TO_ORDER', 3)]
+    expect(filterSkus(rows, { ...none, skus: ['1'] }).map((s) => s.city)).toEqual(['YGN', 'MDY'])
+  })
+
+  it('combines picked SKUs with picked principals', () => {
+    expect(codes(filterSkus(skus, { ...none, suppliers: ['A'], skus: ['1', '6'] }))).toEqual(['6'])
+  })
+
   it('filters by several suppliers, keeping the usual order', () => {
     const more = [...skus, sku('7', 'C', 'TO_ORDER', 100)]
     expect(codes(filterSkus(more, { ...none, suppliers: ['B', 'C'] }))).toEqual(['4', '7', '1'])

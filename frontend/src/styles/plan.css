@@ -239,6 +239,17 @@ button.op-picker-on {
   width: min(340px, calc(100vw - 32px));
 }
 
+.op-skus {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.op-skus-code {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .op-principals-search {
   max-width: none;
 }
@@ -256,6 +267,7 @@ button.op-picker-on {
 }
 
 .op-principals-list {
+  min-width: 0; /* a fieldset otherwise grows to its longest line */
   max-height: 300px;
   margin: 0 -16px;
   padding: 0 16px;

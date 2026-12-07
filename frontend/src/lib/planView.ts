@@ -181,3 +181,36 @@ export function principalsLabel(picked: string[]): string {
   if (picked.length === 1) return picked[0]
   return `${picked.length} principals`
 }
+
+/** One SKU in the SKU filter's checklist: `rows` is how many plan rows it has (one per region). */
+export interface SkuChoice {
+  code: string
+  description: string
+  supplier: string
+  rows: number
+}
+
+/**
+ * The SKUs to list in the SKU filter, each once, by principal then description. With principals picked, only
+ * theirs are listed.
+ */
+export function skuChoices(skus: SkuResult[], principals: string[]): SkuChoice[] {
+  const only = new Set(principals)
+  const byCode = new Map<string, SkuChoice>()
+  for (const s of skus) {
+    if (only.size > 0 && !only.has(s.supplier)) continue
+    const seen = byCode.get(s.sap_code)
+    if (seen) seen.rows += 1
+    else byCode.set(s.sap_code, { code: s.sap_code, description: s.description, supplier: s.supplier, rows: 1 })
+  }
+  return [...byCode.values()].sort(
+    (a, b) => a.supplier.localeCompare(b.supplier) || a.description.localeCompare(b.description),
+  )
+}
+
+/** The SKU filter's button text: "All SKUs", the one SAP code picked, or "3 SKUs". */
+export function skusLabel(picked: string[]): string {
+  if (picked.length === 0) return 'All SKUs'
+  if (picked.length === 1) return picked[0]
+  return `${picked.length} SKUs`
+}

@@ -40,6 +40,9 @@ import {
 } from '../lib/mode'
 import {
   principalsLabel,
+  skuChoices,
+  skusLabel,
+  type SkuChoice,
   readColumns,
   type ColumnGroup,
   demandBars,
@@ -98,6 +101,7 @@ export default function PlanPage() {
 
 function PlanView({ run }: { run: RunRecord }) {
   const [pickedSuppliers, setPickedSuppliers] = useState<string[]>([]) // empty = every principal
+  const [pickedSkus, setPickedSkus] = useState<string[]>([]) // SAP codes; empty = every SKU
   const [zeroForecastOnly, setZeroForecastOnly] = useState(false)
   const [runOutOnly, setRunOutOnly] = useState(false)
   const [search, setSearch] = useState('')
@@ -159,14 +163,26 @@ function PlanView({ run }: { run: RunRecord }) {
     return counts
   }, [result])
 
+  // The SKU picker lists the picked principals' SKUs (every SKU when none is picked).
+  const skuList = useMemo(() => skuChoices(result.skus, pickedSuppliers), [result, pickedSuppliers])
+
+  // Picking principals drops any picked SKU of another principal, so nothing hidden stays ticked.
+  function pickSuppliers(next: string[]) {
+    setPickedSuppliers(next)
+    if (next.length > 0) {
+      const keep = new Set(result.skus.filter((s) => next.includes(s.supplier)).map((s) => s.sap_code))
+      setPickedSkus((prev) => prev.filter((code) => keep.has(code)))
+    }
+  }
+
   const rows = useMemo(
     () =>
       filterSkus(
         result.skus,
-        { suppliers: pickedSuppliers, status: null, zeroForecastOnly, search, city, runOutOnly },
+        { suppliers: pickedSuppliers, skus: pickedSkus, status: null, zeroForecastOnly, search, city, runOutOnly },
         mode,
       ),
-    [result, pickedSuppliers, zeroForecastOnly, search, city, runOutOnly, mode],
+    [result, pickedSuppliers, pickedSkus, zeroForecastOnly, search, city, runOutOnly, mode],
   )
 
   const groups = useMemo(() => groupByPrincipal(rows, mode, result.blocked_suppliers), [rows, mode, result])
@@ -190,11 +206,17 @@ function PlanView({ run }: { run: RunRecord }) {
   }, [run, selectedSku])
 
   const filtersActive =
-    pickedSuppliers.length > 0 || zeroForecastOnly || runOutOnly || search !== '' || city !== null
+    pickedSuppliers.length > 0 ||
+    pickedSkus.length > 0 ||
+    zeroForecastOnly ||
+    runOutOnly ||
+    search !== '' ||
+    city !== null
 
   function clearFilters() {
     setCity(null)
     setPickedSuppliers([])
+    setPickedSkus([])
     setZeroForecastOnly(false)
     setRunOutOnly(false)
     setSearch('')
@@ -239,8 +261,9 @@ function PlanView({ run }: { run: RunRecord }) {
             principals={suppliers}
             rowCounts={rowCountBySupplier}
             picked={pickedSuppliers}
-            onChange={setPickedSuppliers}
+            onChange={pickSuppliers}
           />
+          <SkuPicker choices={skuList} picked={pickedSkus} onChange={setPickedSkus} narrowed={pickedSuppliers.length > 0} />
           {byCity && (
             <div role="group" aria-label="Region" className="toggle-group">
               {REGIONS.map((r) => (
@@ -644,6 +667,104 @@ function PrincipalPicker({
         <p className="op-principals-note">
           {picked.length === 0 ? 'None ticked: every principal is shown.' : `${picked.length} ticked.`} Numbers are rows in
           this run.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * SKU filter, like the principal one: a button that opens a checklist of SKUs (description and SAP code), with a
+ * search box that matches either. Ticking none shows every SKU; a ticked SKU shows its rows in both regions.
+ */
+function SkuPicker({
+  choices,
+  picked,
+  onChange,
+  narrowed,
+}: {
+  choices: SkuChoice[]
+  picked: string[]
+  onChange: (picked: string[]) => void
+  narrowed: boolean // only the picked principals' SKUs are listed
+}) {
+  const { open, setOpen, wrapRef, buttonRef } = usePopover()
+  const [query, setQuery] = useState('')
+  const id = useId()
+  const pickedSet = new Set(picked)
+  const needle = query.trim().toLowerCase()
+  const listed =
+    needle === ''
+      ? choices
+      : choices.filter((c) => c.code.toLowerCase().includes(needle) || c.description.toLowerCase().includes(needle))
+
+  // Keep the picked codes in list order.
+  function set(next: Set<string>) {
+    onChange(choices.filter((c) => next.has(c.code)).map((c) => c.code))
+  }
+
+  function toggle(code: string, on: boolean) {
+    const next = new Set(pickedSet)
+    if (on) next.add(code)
+    else next.delete(code)
+    set(next)
+  }
+
+  return (
+    <div className="op-pop-wrap" ref={wrapRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={picked.length > 0 ? 'op-picker-on' : undefined}
+        aria-expanded={open}
+        aria-controls={id}
+        title={picked.length === 1 ? choices.find((c) => c.code === picked[0])?.description : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="muted">SKU</span> {skusLabel(picked)}
+        <Icon name="chevronDown" size={14} />
+      </button>
+      <div id={id} className="op-pop op-principals op-skus" hidden={!open}>
+        <label className="search op-principals-search">
+          <span className="visually-hidden">Find a SKU</span>
+          <Icon name="search" color="var(--muted)" />
+          <input
+            type="text"
+            placeholder="Find a SAP code or description"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <div className="op-principals-actions">
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => set(new Set([...pickedSet, ...listed.map((c) => c.code)]))}
+            disabled={listed.length === 0}
+          >
+            {needle === '' ? 'Select all' : `Select ${listed.length} shown`}
+          </button>
+          <button type="button" className="link-button" onClick={() => onChange([])} disabled={picked.length === 0}>
+            Clear
+          </button>
+        </div>
+        <fieldset className="op-principals-list">
+          <legend className="visually-hidden">SKUs to show</legend>
+          {listed.map((c) => (
+            <label key={c.code} title={c.supplier}>
+              <input type="checkbox" checked={pickedSet.has(c.code)} onChange={(e) => toggle(c.code, e.target.checked)} />
+              <span className="op-skus-code">{c.code}</span>
+              <span className="op-principals-name" title={c.description}>
+                {c.description}
+              </span>
+              <span className="op-principals-count">{c.rows}</span>
+            </label>
+          ))}
+          {listed.length === 0 && <p className="muted op-principals-none">No SKU matches “{query.trim()}”.</p>}
+        </fieldset>
+        <p className="op-principals-note">
+          {picked.length === 0 ? 'None ticked: every SKU is shown.' : `${picked.length} ticked.`}
+          {narrowed ? ' Only the picked principals’ SKUs are listed.' : ''} Numbers are rows in this run.
         </p>
       </div>
     </div>
