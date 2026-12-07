@@ -12,6 +12,7 @@ import {
   monthLabel,
   monthlyTotal,
   orderExplanation,
+  peakMessage,
   runOutMessage,
   statusLabel,
 } from './format'
@@ -116,6 +117,19 @@ describe('runOutMessage', () => {
   })
 })
 
+describe('peakMessage', () => {
+  const week = (start: string, cartons: number) => ({ start, end: start, cartons })
+  it('names the month with the most demand when it is over 2x avg sales', () => {
+    const s = { ...worked, avg_sales: 10, demand_weeks: [week('2026-10-05', 25), week('2026-11-02', 30), week('2026-11-09', 10)] }
+    expect(peakMessage(s)).toBe('The weekly forecast puts 40 cartons in Nov 2026, 4 times avg sales of 10; check the order')
+  })
+
+  it('is null at exactly 2x avg sales or with flat demand', () => {
+    expect(peakMessage({ ...worked, avg_sales: 10, demand_weeks: [week('2026-10-05', 20)] })).toBeNull()
+    expect(peakMessage(worked)).toBeNull()
+  })
+})
+
 describe('orderExplanation', () => {
   it('writes out the worked example step by step', () => {
     expect(orderExplanation(worked, '2026-10-14')).toEqual([
@@ -175,6 +189,14 @@ describe('orderExplanation', () => {
     expect(orderExplanation(r, '2026-10-14', 'plan')[2]).toBe(
       "Order-up-to = 120 × 2 × 12 ÷ 52 = 55.3846 (one cycle's sales; the holding is under 30 days)",
     )
+  })
+
+  it('says when demand follows the weekly forecast', () => {
+    const shaped: SkuResult = { ...worked, demand_weeks: [{ start: '2026-10-01', end: '2026-10-03', cartons: 12 }] }
+    expect(orderExplanation(shaped, '2026-10-14')[2]).toBe(
+      "Demand follows the weekly forecast: avg sales × 12 shared out by each week's forecast",
+    )
+    expect(orderExplanation(worked, '2026-10-14').some((l) => l.includes('weekly forecast'))).toBe(false)
   })
 
   it('asks for a recalculation, not "holding not set", when an older run has no order plan', () => {

@@ -11,6 +11,7 @@ import {
   fmtQty,
   monthLabel,
   orderExplanation,
+  peakMessage,
 } from '../lib/format'
 import { commitCartons, LEVEL_LABEL, MODE_LABEL, orderCell, rowKey, skuView, type PlanMode } from '../lib/mode'
 import {
@@ -22,7 +23,14 @@ import {
   visibleEvents,
   type FlowEvent,
 } from '../lib/drawer'
-import { fmtCompact, landingTotals, stockByWeek, type ArrivalKind, type StockProjection } from '../lib/stockByWeek'
+import {
+  fmtCompact,
+  landingTotals,
+  projectionNote,
+  stockByWeek,
+  type ArrivalKind,
+  type StockProjection,
+} from '../lib/stockByWeek'
 import type { ParseWarning, SkuResult } from '../types'
 import Icon from './Icon'
 import StatusChip from './StatusChip'
@@ -72,6 +80,7 @@ export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Pr
   }, [onClose])
 
   const view = skuView(sku, mode)
+  const peak = peakMessage(sku)
   // An older run has no order plan: say so rather than show blanks next to the forecast's status.
   const noPlan = mode === 'plan' && sku.order_plan === null
   const sub = [
@@ -99,6 +108,7 @@ export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Pr
           <div className="dr-chips">
             <StatusChip status={view.status} zeroForecast={sku.zero_forecast} />
             {sku.runs_out_on && <span className="chip chip-red-solid">Runs out before SIT</span>}
+            {peak && <span className="chip chip-amber">Forecast peak</span>}
             {commitCartons(sku) > 0 && (
               <span
                 className="chip chip-blue"
@@ -114,6 +124,12 @@ export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Pr
       <div className="dr-body">
         {noPlan && <div className="alert warn">Recalculate to see the order plan.</div>}
         <RunOutAlert sku={sku} planDate={planDate} />
+        {peak && (
+          <div className="alert warn">
+            {peak}. The year&apos;s demand (avg sales × 12) is shared out by the weekly forecast, so a forecast in only a
+            few weeks puts most of it there.
+          </div>
+        )}
         {sku.zero_forecast && (
           <div className="alert warn">
             Zero forecast: all 3 forecast months are zero or missing. The order is calculated from actual sales only,
@@ -346,7 +362,7 @@ function Tabs({
 function Overview({ sku, planDate, mode }: { sku: SkuResult; planDate: string; mode: PlanMode }) {
   return (
     <>
-      <StockChart projection={stockByWeek(sku, planDate, mode)} mode={mode} />
+      <StockChart projection={stockByWeek(sku, planDate, mode)} mode={mode} note={projectionNote(sku)} />
       <DemandInputs sku={sku} />
       <ComingAndGoing sku={sku} planDate={planDate} mode={mode} />
       <SettingsUsed sku={sku} />
@@ -358,7 +374,7 @@ const TAG_TEXT: Record<ArrivalKind, string> = { sit: 'SIT', commit: 'commit', or
 const TAG_LANE = 19 // px per row of tags above the bars
 const PLOT_HEIGHT = 140 // px for the tallest bar
 
-function StockChart({ projection, mode }: { projection: StockProjection; mode: PlanMode }) {
+function StockChart({ projection, mode, note }: { projection: StockProjection; mode: PlanMode; note: string }) {
   const headingId = `${useId()}-stock`
   let body: ReactNode
   if (projection.kind === 'none') {
@@ -467,7 +483,7 @@ function StockChart({ projection, mode }: { projection: StockProjection; mode: P
           )}
         </div>
         <p className="dr-note">
-          A projection from sellable stock, avg sales and the stock in transit landing on its day. {ordersNote}
+          {note} {ordersNote}
         </p>
       </>
     )
@@ -638,7 +654,9 @@ function Months({ sku, mode, noPlan }: { sku: SkuResult; mode: PlanMode; noPlan:
     <>
       <section className="dr-section" aria-label={MODE_LABEL[mode]}>
         <p className="dr-note">
-          Demand each month = avg sales (the average of the values above zero).
+          {sku.demand_weeks
+            ? "Demand follows the weekly forecast (avg sales × 12, shared out by each week's forecast)."
+            : 'Demand each month = avg sales (the average of the values above zero).'}
           {mode === 'plan' &&
             cycle !== null &&
             ` Orders are placed ${fmtCycle(cycle)} from the plan date; each month is the total of its orders, and · marks months without one.`}

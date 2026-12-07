@@ -58,7 +58,7 @@ export function searchRuns(runs: RunListItem[], query: string): RunListItem[] {
   const number = q.replace(/^#\s*/, '')
   return runs.filter(
     (r) =>
-      String(r.id) === number ||
+      (number !== '' && String(r.id).startsWith(number)) ||   // run numbers are yymmddhhmmss: "261129" = 29 Nov 2026
       (!q.startsWith('#') &&
         runFileSlots(r).some((s) => s.name !== null && s.name.toLowerCase().includes(q))),
   )

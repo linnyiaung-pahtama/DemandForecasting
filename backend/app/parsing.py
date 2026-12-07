@@ -5,9 +5,12 @@ from io import BytesIO
 
 from openpyxl import load_workbook
 
+from dataclasses import dataclass, field
+
 from app.cities import CITY_NAME, group_labels, label_city
 from app.models import CityInput, InputFileError, ParsedInput, ParseWarning, SkuInput
-from app.months import month_label, next_months
+from app.months import PLAN_MONTHS, month_label, next_months
+from app.weekly import forecast_weeks
 
 REQUIRED_COLUMNS = [
     "SAP Code",
@@ -155,7 +158,8 @@ def parse_input(data: bytes) -> ParsedInput:
         fm = FORECAST_RE.match(n)
         if not fm:
             # the city forecast block's own total columns ("YGN IMS Total", "Total IMS") are not forecast months
-            if "ims" in n and not n.endswith("ims total") and n != "total ims":
+            # weekly forecast headers ("2026 Oct IMS week 1") are read per region below; combined ones are ignored
+            if "ims" in n and not n.endswith("ims total") and n != "total ims" and not WEEK_RE.match(n):
                 warnings.append(ParseWarning(
                     sap_code=None, column=text,
                     message="header looks like a forecast column but does not match the expected "
@@ -173,14 +177,25 @@ def parse_input(data: bytes) -> ParsedInput:
         raise InputFileError(
             f"The 'Data' sheet has {CITY_NAME[have]} forecast columns but no {CITY_NAME[other]} forecast columns "
             f"(headers like \"Oct'26\" under a '{other} IMS' label).")
-    if not forecast_cols and not city_cols:
+
+    plan_months = next_months(mtd_month, PLAN_MONTHS)
+    # Without Yangon / Mandalay month columns, each region's months come from its weeks: a month whose weeks all have
+    # a column is forecast as their sum, any other month has no forecast.
+    weeks_only = not city_cols
+    weekly_layout = _weekly_layout(rows[:header_idx], header, plan_months, warnings, weeks_only)
+    weekly_months = sorted(set.intersection(*(set(lay.complete) for lay in weekly_layout.values()))) \
+        if weekly_layout else []
+    if not forecast_cols and not city_cols and not weekly_layout:
         raise InputFileError("No forecast columns found (expected headers like '2026 Oct IMS').")
+    week_months = {city: sorted(lay.complete) for city, lay in weekly_layout.items()} if weeks_only else {}
 
     window = next_months(mtd_month, 3)  # the forecast months the order calculation uses
     if forecast_cols:
         _check_forecast_months(forecast_cols, mtd_month, window, "", warnings)
     for city, cols in city_cols.items():
         _check_forecast_months(cols, mtd_month, window, CITY_NAME[city] + " ", warnings)
+    for city, months in week_months.items():
+        _check_week_months(months, window, CITY_NAME[city] + " ", warnings)
 
     def col(name: str) -> tuple[int, str]:
         return columns[_norm(name)]
@@ -239,6 +254,15 @@ def parse_input(data: bytes) -> ParsedInput:
         cities = None
         if city_cols:
             cities = {city: CityInput(forecast=read_forecast(cols)) for city, cols in city_cols.items()}
+            for city, lay in weekly_layout.items():
+                if city in cities:
+                    cities[city].weekly = _read_weekly(lay, cities[city].forecast, sap, cell, num, city, warnings)
+        elif week_months:
+            cities = {}
+            for city, lay in weekly_layout.items():
+                weekly = _read_weekly(lay, {}, sap, cell, num, city, warnings)
+                cities[city] = CityInput(forecast={m: sum(v) for m, v in (weekly or {}).items()}, weekly=weekly)
+        if cities is not None:
             split = {m: sum(c.forecast.get(m, 0.0) for c in cities.values())
                      for m in sorted(set().union(*(c.forecast for c in cities.values())))}
             if not forecast_cols:
@@ -267,7 +291,7 @@ def parse_input(data: bytes) -> ParsedInput:
         ))
 
     all_months = sorted({key for key, _, _ in forecast_cols}.union(
-        *({key for key, _, _ in cols} for cols in city_cols.values())))
+        *({key for key, _, _ in cols} for cols in city_cols.values()), *(set(m) for m in week_months.values())))
     return ParsedInput(
         skus=skus,
         forecast_months=[key for key, _, _ in forecast_cols] if forecast_cols else all_months,
@@ -276,6 +300,7 @@ def parse_input(data: bytes) -> ParsedInput:
         mtd_end=mtd_end,
         default_plan_date=mtd_end + timedelta(days=1),
         warnings=warnings,
+        weekly_months=weekly_months,
     )
 
 
@@ -344,9 +369,122 @@ def _check_forecast_months(cols: list[tuple[str, int, str]], mtd_month: str, win
                 message=f"No {who}forecast column for {month_label(key)} — counted as missing"))
 
 
+def _check_week_months(months: list[str], window: list[str], who: str, warnings: list[ParseWarning]) -> None:
+    """A weekly-only region's forecast months (those with every week filled in) must cover at least one window month;
+    each missing window month is a warning. `who` is "Yangon " or "Mandalay "."""
+    if not set(months).intersection(window):
+        raise InputFileError(
+            f"None of the forecast months used in the calculation have a complete {who}weekly forecast: expected "
+            + ", ".join(month_label(m) for m in window) + " (the MTD month and the next 2), with a column for "
+            "every week of the month.")
+    for key in window:
+        if key not in months:
+            warnings.append(ParseWarning(sap_code=None, column=None,
+                                         message=f"No {who}forecast for {month_label(key)} — counted as missing"))
+
+
 def drop_unused_warnings(parsed: ParsedInput) -> ParsedInput:
     """The parsed input without warnings on the shelf life or MTD columns. Runs saved before those
     warnings were dropped still store them; neither column is used in the calculation."""
     unused = {_norm("Shelf Life month"), _norm(parsed.mtd_label)}
     kept = [w for w in parsed.warnings if w.column is None or _norm(w.column) not in unused]
     return parsed.model_copy(update={"warnings": kept})
+
+
+# ---- the weekly forecast ------------------------------------------------------------------------
+
+WEEK_RE = re.compile(r"^(\d{4}) ([a-z]+) ims week ([1-9])$")  # "2026 oct ims week 1" (normalised)
+
+
+@dataclass
+class _WeeklyLayout:
+    """One region's weekly columns over the plan months."""
+    complete: dict[str, list[tuple[int, str]]] = field(default_factory=dict)  # month -> (column, header) per week
+    extra: dict[str, list[tuple[int, int, str]]] = field(default_factory=dict)  # month -> (week no, column, header)
+
+
+def _weekly_layout(rows_above: list[tuple], header: tuple, plan_months: list[str],
+                   warnings: list[ParseWarning], weeks_only: bool = False) -> dict[str, _WeeklyLayout]:
+    """The Yangon / Mandalay weekly forecast columns ("2026 Oct IMS week 1" under a "YGN IMS" / "MDY IMS" label),
+    per region. Months outside the plan are ignored. A plan month is used only when every week that exists in it (see
+    weekly.forecast_weeks) has a column; a partial month and plan months without any column get file-level warnings,
+    which say the month has no forecast when the file has no month columns (`weeks_only`). One region with weekly
+    columns and the other without rejects the file."""
+    left_out = "that month has no forecast" if weeks_only else "demand in that month is spread evenly"
+    left_out_many = "those months have no forecast" if weeks_only else "demand in those months is spread evenly"
+    labels = group_labels(rows_above, len(header))
+    found: dict[str, dict[str, dict[int, tuple[int, str]]]] = {}  # city -> month -> week no -> (column, header)
+    for i, h in enumerate(header):
+        m = WEEK_RE.match(_norm(h))
+        city = label_city(labels[i]) if labels[i] else None
+        if not m or city is None:
+            continue
+        mon = _month_number(m.group(2))
+        if mon is None:
+            raise InputFileError(f"Unrecognised month in weekly forecast column header: {_collapse(h)}.")
+        month = f"{int(m.group(1)):04d}-{mon:02d}"
+        found.setdefault(city, {})
+        if month in plan_months:
+            week, weeks = int(m.group(3)), found[city].setdefault(month, {})
+            if week in weeks:   # like a monthly column twice: refuse rather than guess which one is meant
+                raise InputFileError(
+                    f"{CITY_NAME[city]} weekly forecast for {month_label(month)} week {week} appears in more than one "
+                    f"column ({_collapse(h)}).")
+            weeks[week] = (i, f"{labels[i]} {_collapse(h)}")
+    if len(found) == 1:
+        have = next(iter(found))
+        other = "MDY" if have == "YGN" else "YGN"
+        raise InputFileError(
+            f"The 'Data' sheet has {CITY_NAME[have]} weekly forecast columns but no {CITY_NAME[other]} weekly forecast "
+            f"columns (headers like '2026 Oct IMS week 1' under a '{other} IMS' label).")
+    layouts: dict[str, _WeeklyLayout] = {}
+    for city, months in found.items():
+        lay = _WeeklyLayout()
+        absent = []
+        for month in plan_months:
+            weeks = months.get(month, {})
+            n = len(forecast_weeks(month))
+            missing = [w for w in range(1, n + 1) if w not in weeks]
+            if not any(w <= n for w in weeks):
+                absent.append(month)
+            elif missing:
+                warnings.append(ParseWarning(sap_code=None, column=None, message=(
+                    f"{CITY_NAME[city]} weekly forecast for {month_label(month)} is missing "
+                    + ", ".join(f"week {w}" for w in missing) + f"; {left_out}")))
+            else:
+                lay.complete[month] = [weeks[w] for w in range(1, n + 1)]
+                lay.extra[month] = [(w, i, text) for w, (i, text) in sorted(weeks.items()) if w > n]
+        if absent:
+            warnings.append(ParseWarning(sap_code=None, column=None, message=(
+                f"No {CITY_NAME[city]} weekly forecast for " + ", ".join(month_label(m) for m in absent)
+                + f"; {left_out_many}")))
+        layouts[city] = lay
+    return layouts
+
+
+def _read_weekly(lay: _WeeklyLayout, monthly: dict[str, float], sap: str, cell, num, city: str,
+                 warnings: list[ParseWarning]) -> dict[str, list[float]] | None:
+    """One SKU's weekly forecast for one region: blank or text cells are 0 (warned by `num`), negatives 0 with a
+    warning, a value in a week that doesn't exist in its month is ignored with a warning, and the first month whose
+    weeks don't add up to the monthly forecast is warned about. None when the region has no complete month."""
+    weekly: dict[str, list[float]] = {}
+    for month, cols in lay.complete.items():
+        values = []
+        for i, text in cols:
+            v = num(i, text)
+            if v < 0:
+                warnings.append(ParseWarning(sap_code=sap, column=text, message="negative forecast treated as 0"))
+                v = 0.0
+            values.append(v)
+        weekly[month] = values
+        for w, i, text in lay.extra.get(month, []):
+            v = _to_number(cell(i))
+            if v is not None and v != 0:
+                warnings.append(ParseWarning(sap_code=sap, column=text,
+                                             message=f"week {w} does not exist in {month_label(month)}; ignored"))
+    off = next((m for m in weekly if m in monthly and abs(sum(weekly[m]) - monthly[m]) > CITY_TOTAL_TOLERANCE), None)
+    if off is not None:
+        warnings.append(ParseWarning(sap_code=sap, column=None, message=(
+            f"{CITY_NAME[city]} weekly forecast for {month_label(off)} adds up to {sum(weekly[off]):,.0f}; "
+            f"the monthly forecast is {monthly[off]:,.0f}")))
+    return weekly or None

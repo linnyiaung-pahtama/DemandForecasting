@@ -63,15 +63,24 @@ describe('searchRuns', () => {
     expect(searchRuns(runs, '  ')).toEqual(runs)
   })
 
-  it('matches a run number exactly, with or without #', () => {
+  it('matches a run number, with or without #', () => {
     expect(searchRuns(runs, '#48').map((r) => r.id)).toEqual([48])
-    expect(searchRuns(runs, '# 4').map((r) => r.id)).toEqual([4])
+    expect(searchRuns(runs, '# 4').map((r) => r.id)).toEqual([4, 48])
   })
 
   it('matches part of any file name, ignoring case', () => {
     expect(searchRuns(runs, 'FORECAST-1').map((r) => r.id)).toEqual([14])
     expect(searchRuns(runs, 'sit').map((r) => r.id)).toEqual([4, 48, 14])
     expect(searchRuns(runs, 'nothing like this')).toEqual([])
+  })
+
+  it('matches the start of a run number, so a date finds that day\'s runs', () => {
+    const files = { file_name: 'forecast.xlsx', sales_file_name: 'sales.xlsx' }
+    const dated = [run(261207092204, '2026-12-07T09:22:04', files), run(261129212423, '2026-11-29T21:24:23', files),
+      run(261129212410, '2026-11-29T21:24:10', files)]
+    expect(searchRuns(dated, '261129').map((r) => r.id)).toEqual([261129212423, 261129212410])
+    expect(searchRuns(dated, '#2612').map((r) => r.id)).toEqual([261207092204])
+    expect(searchRuns(dated, '129212')).toEqual([])   // the middle of a number is not a match
   })
 
   it('matches a bare number against the run number and the file names', () => {

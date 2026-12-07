@@ -1,7 +1,7 @@
 import WarningsPanel from '../components/WarningsPanel'
 import { useRun } from '../lib/runContext'
 import { runFiles } from '../lib/runInfo'
-import { runOutWarnings } from '../lib/warnings'
+import { peakWarnings, runOutWarnings } from '../lib/warnings'
 import '../styles/inputs.css'
 
 /** The run's Inputs and warnings tab: the five input files, then every warning grouped by the file it came from. */
@@ -26,7 +26,7 @@ export default function InputsPage() {
         </table>
       </section>
       <WarningsPanel
-        dataWarnings={run.parsed.warnings}
+        dataWarnings={[...run.parsed.warnings, ...peakWarnings(run.result.skus)]}
         salesWarnings={run.actual.warnings}
         stockWarnings={run.stock?.warnings ?? []}
         sitWarnings={[...(run.stock?.sit_warnings ?? []), ...runOutWarnings(run.result.skus)]}

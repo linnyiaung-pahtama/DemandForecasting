@@ -30,6 +30,11 @@ function daysInMonth(month: string): number {
   return new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()
 }
 
+/** The ISO date of the last day of a "YYYY-MM" month. */
+export function monthEnd(month: string): string {
+  return `${month}-${String(daysInMonth(month)).padStart(2, '0')}`
+}
+
 export type ArrivalKind = 'sit' | 'commit' | 'order'
 
 /** Stock landing on a day: SIT from the file, a commit, or a planned order (on its order date + lead time). */
@@ -59,11 +64,31 @@ export type StockProjection =
     }
   | { kind: 'none'; reason: 'blocked' | 'no-demand' }
 
-/** A day's demand: its month's demand (the 12-month plan's, else avg sales) ÷ the month's days. */
+/** The days a forecast week's demand is used on: its Monday-to-Saturday days, or all its days when it has none. */
+function demandDays(start: string, end: string): string[] {
+  const days: string[] = []
+  for (let day = start; day <= end; day = addDays(day, 1)) days.push(day)
+  const working = days.filter((day) => new Date(toUtc(day)).getUTCDay() !== 0)
+  return working.length > 0 ? working : days
+}
+
+/**
+ * A day's demand, as the backend's weekly.daily_demand works it out: in a month the weekly forecast shapes, the
+ * day's week's demand ÷ its demand days (0 on Sundays); in any other month, its month's demand (the 12-month plan's,
+ * else avg sales) ÷ the month's days.
+ */
 function dailyDemand(sku: SkuResult): (day: string) => number {
   const byMonth = new Map((sku.monthly ?? []).map((m) => [m.month, m.demand]))
+  const perDay = new Map<string, number>()
+  const shaped = new Set<string>()
+  for (const week of sku.demand_weeks ?? []) {
+    shaped.add(week.start.slice(0, 7))
+    const days = demandDays(week.start, week.end)
+    for (const day of days) perDay.set(day, week.cartons / days.length)
+  }
   return (day) => {
     const month = day.slice(0, 7)
+    if (shaped.has(month)) return perDay.get(day) ?? 0
     return (byMonth.get(month) ?? sku.avg_sales ?? 0) / daysInMonth(month)
   }
 }
@@ -78,6 +103,42 @@ function orderLandings(sku: SkuResult, mode: PlanMode): Landing[] {
     .map((o) => ({ kind: 'order' as const, date: addDays(o.date, lead), cartons: o.qty, orderedOn: o.date }))
 }
 
+/** Everything landing from the plan date, by day: SIT and commits, then planned orders (order plan only). */
+function landingsByDay(sku: SkuResult, planDate: string, mode: PlanMode): Map<string, Landing[]> {
+  const landings: Landing[] = [
+    ...skuArrivals(sku, planDate).map((a) => ({
+      kind: a.source === 'commit' ? ('commit' as const) : ('sit' as const),
+      date: a.date,
+      cartons: a.cartons,
+    })),
+    ...orderLandings(sku, mode),
+  ]
+  const byDay = new Map<string, Landing[]>()
+  for (const l of landings) byDay.set(l.date, [...(byDay.get(l.date) ?? []), l])
+  return byDay
+}
+
+/**
+ * The plan table's stock view: stock left at the end of each day in `ends` (ISO dates, ascending), by the same rules
+ * as the chart: sellable stock on the plan date, plus SIT, commits and (order plan only) planned orders on the day
+ * they land, less each day's demand, never below 0. null for a day before the plan date, and for every day when
+ * holding is not set.
+ */
+export function stockAtEnds(sku: SkuResult, planDate: string, mode: PlanMode, ends: string[]): (number | null)[] {
+  if (sku.holding_days === null || ends.length === 0) return ends.map(() => null)
+  const daily = dailyDemand(sku)
+  const byDay = landingsByDay(sku, planDate, mode)
+  const last = ends[ends.length - 1]
+  const atEnd = new Map<string, number>()
+  let stock = Math.max(0, sku.sellable)
+  for (let day = planDate; day <= last; day = addDays(day, 1)) {
+    for (const l of byDay.get(day) ?? []) stock += l.cartons
+    stock = Math.max(0, stock - daily(day))
+    atEnd.set(day, stock)
+  }
+  return ends.map((end) => atEnd.get(end) ?? null)
+}
+
 /** Projected stock for the next `weeks` weeks from the plan date; 'none' when holding is not set or there is no demand. */
 export function stockByWeek(
   sku: SkuResult,
@@ -89,16 +150,7 @@ export function stockByWeek(
   if (sku.avg_sales === null || sku.avg_sales <= 0) return { kind: 'none', reason: 'no-demand' }
 
   const daily = dailyDemand(sku)
-  const landings: Landing[] = [
-    ...skuArrivals(sku, planDate).map((a) => ({
-      kind: a.source === 'commit' ? ('commit' as const) : ('sit' as const),
-      date: a.date,
-      cartons: a.cartons,
-    })),
-    ...orderLandings(sku, mode),
-  ]
-  const byDay = new Map<string, Landing[]>()
-  for (const l of landings) byDay.set(l.date, [...(byDay.get(l.date) ?? []), l])
+  const byDay = landingsByDay(sku, planDate, mode)
 
   const out: StockWeek[] = []
   let stock = Math.max(0, sku.sellable)
@@ -126,6 +178,12 @@ export function stockByWeek(
     ordersIncluded: mode === 'plan' && sku.order_plan !== null,
     leadTimeDays: sku.lead_time_days,
   }
+}
+
+/** The chart's note on what the projection is built from: the weekly-forecast demand for a shaped SKU. */
+export function projectionNote(sku: SkuResult): string {
+  const demand = sku.demand_weeks ? 'the demand placed by the weekly forecast' : 'avg sales'
+  return `A projection from sellable stock, ${demand} and the stock in transit landing on its day.`
 }
 
 /** A short figure for a narrow chart column: "1,600", then "12.3k" and "123k" from 10,000. */

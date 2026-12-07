@@ -39,18 +39,23 @@ def _sqlite_file(path, version=8):
     return parsed, actual, result
 
 
-def test_copy_keeps_every_row_and_ids_continue(db, tmp_path):
+def test_copy_keeps_every_row_and_ids_continue(db, tmp_path, monkeypatch):
+    import app.repository as repository
+    from datetime import datetime
     parsed, actual, result = _sqlite_file(tmp_path / "orderplan.db")
     assert copy(tmp_path / "orderplan.db", **db) == {"supplier_settings": (1, 1), "settings_log": (2, 2), "runs": (1, 1)}
     repo = Repository(**db)
     assert repo.get_settings() == {"A": S("A", 75, 8000, 14, cycle=3)}
     assert [(e.id, e.field) for e in repo.get_settings_log()] == [(7, "holding_days"), (5, "holding_months")]
-    run = repo.get_run(3)
+    assert repo.get_run(3) is None   # the copied plan takes its calculated time as its ID (2 Nov 2026 09:00:00)
+    run = repo.get_run(261102090000)
     assert run.parsed == parsed and run.actual == actual and run.result == result and run.stock == _stock()
     assert run.sit_file_name == "t.xlsx"
     # new rows get IDs after the copied ones
     assert [e.id for e in repo.save_settings([S("A", 80, 8000, 14, cycle=3)])] == [8]
-    assert repo.create_run("n.xlsx", "s.xlsx", "p.xlsx", "d.xlsx", "t.xlsx", parsed, actual, _stock(), result) == 4
+    monkeypatch.setattr(repository, "now_myanmar", lambda: datetime(2026, 12, 7, 9, 15, 0, tzinfo=repository.MYANMAR))
+    assert repo.create_run("n.xlsx", "s.xlsx", "p.xlsx", "d.xlsx", "t.xlsx", parsed, actual, _stock(), result) \
+        == 261207091500
 
 
 def test_copy_refuses_a_database_with_data(db, tmp_path):

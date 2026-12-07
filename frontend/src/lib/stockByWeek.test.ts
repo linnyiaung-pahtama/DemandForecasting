@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, fmtCompact, landingTotals, stockByWeek, type StockProjection } from './stockByWeek'
+import {
+  addDays,
+  fmtCompact,
+  landingTotals,
+  monthEnd,
+  projectionNote,
+  stockAtEnds,
+  stockByWeek,
+  type StockProjection,
+} from './stockByWeek'
 import type { MonthPlan, OrderLine, SkuResult } from '../types'
 
 // 12 Oct 2026 is a Monday; October and December have 31 days, November 30.
@@ -48,6 +57,64 @@ describe('addDays', () => {
   it('crosses month ends', () => {
     expect(addDays('2026-10-30', 3)).toBe('2026-11-02')
     expect(addDays('2026-10-12', 0)).toBe('2026-10-12')
+  })
+})
+
+describe('monthEnd', () => {
+  it('gives the last day of the month, leap years included', () => {
+    expect(monthEnd('2026-11')).toBe('2026-11-30')
+    expect(monthEnd('2026-12')).toBe('2026-12-31')
+    expect(monthEnd('2028-02')).toBe('2028-02-29')
+  })
+})
+
+describe('stockAtEnds', () => {
+  it('gives the stock left at the end of each period day', () => {
+    // 20 days of October at 10 a day, then November's 310.
+    const [oct, nov] = stockAtEnds(sku(), PLAN_DATE, 'plan', ['2026-10-31', '2026-11-30'])
+    expect(oct).toBeCloseTo(500)
+    expect(nov).toBeCloseTo(190)
+  })
+
+  it('counts the plan date’s own demand, and has no figure for a period ending before the plan date', () => {
+    const [before, first] = stockAtEnds(sku(), PLAN_DATE, 'plan', ['2026-10-04', '2026-10-12'])
+    expect(before).toBeNull()
+    expect(first).toBeCloseTo(690)
+  })
+
+  it('adds SIT and commits on the day they land', () => {
+    const s = sku({
+      sit: 500,
+      available: 1200,
+      sit_arrivals: [
+        { date: '2026-10-21', cartons: 400, source: 'sit' },
+        { date: '2026-10-21', cartons: 100, source: 'commit' },
+      ],
+    })
+    const [early, late] = stockAtEnds(s, PLAN_DATE, 'plan', ['2026-10-20', '2026-10-31'])
+    expect(early).toBeCloseTo(610)
+    expect(late).toBeCloseTo(1000)
+  })
+
+  it('adds planned orders on their order date plus the lead time, in the order plan only', () => {
+    const s = sku({
+      lead_time_days: 10,
+      order_plan: [planMonth('2026-10', [{ date: '2026-10-15', qty: 400, moq_applied: false }])],
+    })
+    expect(stockAtEnds(s, PLAN_DATE, 'plan', ['2026-10-24', '2026-10-25'])[0]).toBeCloseTo(570)
+    expect(stockAtEnds(s, PLAN_DATE, 'plan', ['2026-10-25'])[0]).toBeCloseTo(960)
+    expect(stockAtEnds(s, PLAN_DATE, 'forecast', ['2026-10-25'])[0]).toBeCloseTo(560)
+  })
+
+  it('never goes below 0', () => {
+    expect(stockAtEnds(sku({ sellable: 100 }), PLAN_DATE, 'plan', ['2026-10-31'])).toEqual([0])
+  })
+
+  it('has no figures when holding is not set', () => {
+    expect(stockAtEnds(sku({ holding_days: null }), PLAN_DATE, 'plan', ['2026-10-31', '2026-11-30'])).toEqual([
+      null,
+      null,
+    ])
   })
 })
 
@@ -165,5 +232,33 @@ describe('fmtCompact', () => {
     expect(fmtCompact(1600)).toBe('1,600')
     expect(fmtCompact(12_340)).toBe('12.3k')
     expect(fmtCompact(123_400)).toBe('123k')
+  })
+})
+
+describe('stockByWeek with the weekly forecast', () => {
+  it('uses the weekly demand when the SKU has it', () => {
+    // October 2026's forecast weeks: 1-3, 4-10, 11-17, 18-24, 25-31; all 300 cartons in the last one (26-31 Oct)
+    const weeks = [
+      { start: '2026-10-01', end: '2026-10-03', cartons: 0 },
+      { start: '2026-10-04', end: '2026-10-10', cartons: 0 },
+      { start: '2026-10-11', end: '2026-10-17', cartons: 0 },
+      { start: '2026-10-18', end: '2026-10-24', cartons: 0 },
+      { start: '2026-10-25', end: '2026-10-31', cartons: 300 },
+    ]
+    const p = chart(stockByWeek(sku({ sellable: 1000, available: 1000, demand_weeks: weeks }), '2026-10-18', 'forecast', 2))
+    expect(p.weeks[0].weekDemand).toBeCloseTo(0)
+    expect(p.weeks[1].weekDemand).toBeCloseTo(300)
+    expect(p.weeks[1].stock).toBeCloseTo(1000) // nothing used before 26 Oct: 25 Oct is a Sunday
+  })
+})
+
+describe('projectionNote', () => {
+  it('names the weekly forecast for a shaped SKU, and avg sales otherwise', () => {
+    expect(projectionNote(sku())).toBe(
+      'A projection from sellable stock, avg sales and the stock in transit landing on its day.',
+    )
+    expect(projectionNote(sku({ demand_weeks: [{ start: '2026-10-01', end: '2026-10-03', cartons: 12 }] }))).toBe(
+      'A projection from sellable stock, the demand placed by the weekly forecast and the stock in transit landing on its day.',
+    )
   })
 })

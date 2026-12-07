@@ -193,6 +193,13 @@ def test_saved_run_hides_shelf_life_and_mtd_warnings_stored_earlier(client, db_c
     assert not [w for w in shown if w["column"] in ("Shelf Life month", parsed["mtd_label"])]
 
 
+def test_inspect_reports_weekly_months(client):
+    from tests.helpers import with_city_weekly
+    assert client.post("/api/inspect", files=files()).json()["weekly_months"] == []
+    weekly = with_city_weekly(CITY_DATA, {"YGN": {"2026-10": [3, 6, 6, 6, 4]}, "MDY": {"2026-10": [0, 0, 0, 0, 0]}})
+    assert client.post("/api/inspect", files=files(data=weekly)).json()["weekly_months"] == ["2026-10"]
+
+
 def test_inspect_reports_stock(client):
     r = client.post("/api/inspect", files=files()).json()
     assert r["pg_file_name"] == "pg.xlsx" and r["pdg_file_name"] == "pdg.xlsx"
@@ -368,7 +375,8 @@ def test_upload_without_city_forecast_is_rejected(client):
         r = client.post(url, files=files(data=DATA))
         assert r.status_code == 400
         assert r.json()["detail"] == ("Sales Forecast file: the Data sheet has no Yangon and Mandalay forecast "
-                                      "columns (headers like \"Oct'26\" under 'YGN IMS' and 'MDY IMS' labels).")
+                                      "columns (headers like \"Oct'26\" or '2026 Oct IMS week 1' under 'YGN IMS' "
+                                      "and 'MDY IMS' labels).")
 
 
 def test_run_has_a_row_per_city_with_something(client):

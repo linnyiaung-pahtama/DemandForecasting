@@ -106,40 +106,6 @@
   gap: 10px;
 }
 
-.op-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-button.op-tab {
-  height: 36px;
-  padding: 0 12px;
-  color: var(--text-2);
-}
-
-.op-tab-count {
-  padding: 0 7px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-2);
-  background: var(--surface-sunk);
-  border-radius: 999px;
-}
-
-button.op-tab[aria-pressed='true'],
-button.op-tab[aria-pressed='true']:hover:not(:disabled) {
-  font-weight: 600;
-  color: #fff;
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-button.op-tab[aria-pressed='true'] .op-tab-count {
-  color: var(--ink);
-  background: #fff;
-}
-
 .op-filters {
   justify-content: flex-start;
   gap: 10px;
@@ -385,9 +351,47 @@ button.op-picker-on {
   box-shadow: inset 1px 0 0 var(--line);
 }
 
-/* Several tbody elements (one per principal): keep the line under each group's last row. */
+/*
+ * Column sections: each tinted in its own hue so the eye can find them while scrolling sideways. The tint is a
+ * see-through layer over the cell's own background, so row hover and the selected row still show through. Hues keep
+ * clear of the theme's meanings (blue actions, orange orders, red, amber, green); the plan months stay white.
+ */
+.op-table {
+  --sec-actual: 2, 132, 199; /* sky */
+  --sec-forecast: 124, 58, 237; /* violet */
+  --sec-settings: 146, 110, 64; /* stone */
+  --sec-stock: 13, 148, 136; /* teal */
+}
+
+.op-table .op-sec-actual {
+  --sec: var(--sec-actual);
+}
+.op-table .op-sec-forecast {
+  --sec: var(--sec-forecast);
+}
+.op-table .op-sec-settings {
+  --sec: var(--sec-settings);
+}
+.op-table .op-sec-stock {
+  --sec: var(--sec-stock);
+}
+
+.op-table td[class*='op-sec-'] {
+  background-image: linear-gradient(rgba(var(--sec), 0.06), rgba(var(--sec), 0.06));
+}
+
+.op-table th[class*='op-sec-'] {
+  color: var(--text-2);
+  background-image: linear-gradient(rgba(var(--sec), 0.16), rgba(var(--sec), 0.16));
+}
+
+/* Keep the line under the last row, and a darker line where one principal's rows end and the next begin. */
 .op-table tbody tr:last-child td {
   border-bottom: 1px solid var(--line);
+}
+
+.op-table tbody tr:has(+ tr.op-principal-start) > td {
+  border-bottom-color: var(--line-strong);
 }
 
 /* Sticky SKU column. */
@@ -480,69 +484,30 @@ button.op-picker-on {
   white-space: nowrap;
 }
 
-/* Principal header row: grey band, its content pinned to the left while the table scrolls. */
-.op-table tr.op-group > td {
-  padding: 0;
-  background: var(--ground);
-}
-
-.op-table tbody tr.op-group:hover {
-  background: transparent;
-}
-
-.op-group-inner {
-  position: sticky;
-  left: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  width: max-content;
-  max-width: min(1340px, calc(100vw - 72px));
-  padding: 10px 16px;
-}
-
-.op-group-name {
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.op-settings-pill {
-  padding: 2px 10px;
+/* Under each period's orders: the stock left at the period's end, red when it has run out. */
+.op-stock-line {
+  margin-top: 2px;
   font-size: 12px;
-  font-weight: 500;
   color: var(--text-2);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  white-space: nowrap;
 }
 
-.op-settings-pill.blocked {
+.op-stock-line.out {
+  display: inline-block;
+  padding: 0 6px;
   font-weight: 600;
   color: var(--danger);
   background: var(--danger-tint);
-  border-color: var(--danger-line);
+  border-radius: var(--radius-sm);
 }
 
-.op-group-meta {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.op-group-inner a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  margin: -8px 0;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.op-group-inner a:hover {
-  text-decoration: underline;
+.op-principal {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 500;
 }
 
 /* Cells */

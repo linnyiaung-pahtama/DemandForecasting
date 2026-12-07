@@ -1,10 +1,10 @@
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Iterator
 
 import psycopg
 
-from app.db import connect, init_schema
+from app.db import connect, init_schema, run_id_for
 from app.models import (
     DEFAULT_ORDER_CYCLE_WEEKS,
     ActualSales,
@@ -18,8 +18,20 @@ from app.models import (
 )
 
 
+MYANMAR = timezone(timedelta(hours=6, minutes=30), "MMT")   # Myanmar has no daylight saving
+
+
+def now_myanmar() -> datetime:
+    """The time in Myanmar, whatever the server's own clock is set to (UTC on AWS)."""
+    return datetime.now(MYANMAR)
+
+
+def _now_local() -> datetime:
+    return now_myanmar().replace(tzinfo=None, microsecond=0)
+
+
 def _now() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+    return _now_local().isoformat(timespec="seconds")
 
 
 class Repository:
@@ -92,27 +104,38 @@ class Repository:
     def create_run(self, file_name: str, sales_file_name: str, pg_file_name: str, pdg_file_name: str,
                    sit_file_name: str, parsed: ParsedInput, actual: ActualSales, stock: StockResult,
                    result: HoldingPlan) -> int:
+        """Save a new plan; its ID is the time it is saved, as yymmddhhmmss (Myanmar time). Two plans in the same
+        second: the later one takes the next free second's ID (its created_at stays the real time)."""
+        created = _now_local()
+        values = (
+            created.isoformat(timespec="seconds"),
+            file_name,
+            sales_file_name,
+            pg_file_name,
+            pdg_file_name,
+            sit_file_name,
+            result.plan_date.isoformat(),
+            len({s.sap_code for s in result.skus}),
+            parsed.model_dump_json(),
+            actual.model_dump_json(),
+            stock.model_dump_json(),
+            result.model_dump_json(),
+        )
         with self._conn() as conn:
-            row = conn.execute(
-                "INSERT INTO runs (created_at, file_name, sales_file_name, pg_file_name, pdg_file_name,"
-                " sit_file_name, plan_date, sku_count, parsed_json, actual_json, stock_json, result_json)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                (
-                    _now(),
-                    file_name,
-                    sales_file_name,
-                    pg_file_name,
-                    pdg_file_name,
-                    sit_file_name,
-                    result.plan_date.isoformat(),
-                    len({s.sap_code for s in result.skus}),
-                    parsed.model_dump_json(),
-                    actual.model_dump_json(),
-                    stock.model_dump_json(),
-                    result.model_dump_json(),
-                ),
-            ).fetchone()
-            return int(row["id"])
+            t = created
+            while True:
+                run_id = run_id_for(t)
+                try:
+                    with conn.transaction():   # a savepoint: a taken ID rolls back only this attempt
+                        conn.execute(
+                            "INSERT INTO runs (id, created_at, file_name, sales_file_name, pg_file_name, pdg_file_name,"
+                            " sit_file_name, plan_date, sku_count, parsed_json, actual_json, stock_json, result_json)"
+                            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                            (run_id, *values),
+                        )
+                    return run_id
+                except psycopg.errors.UniqueViolation:
+                    t += timedelta(seconds=1)
 
     def update_run_result(self, run_id: int, result: HoldingPlan) -> None:
         with self._conn() as conn:

@@ -6,7 +6,8 @@ from datetime import date, timedelta
 from app.models import (DAYS_PER_MONTH, DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, DemandValue, HoldingPlan, MonthPlan, OrderLine,
                         ParsedInput, SkuInput, SkuResult, SkuStatus, SupplierSettings)
 from app.cities import CITIES
-from app.months import next_months
+from app.months import PLAN_MONTHS, next_months
+from app.weekly import daily_demand, shaped_weeks
 
 EPS = 1e-9
 
@@ -83,13 +84,16 @@ def plan_sku(sku: SkuInput, actuals: dict[str, float], actual_months: list[str],
         next_calc_date=next_calc_date, status=status, zero_forecast=zero_forecast, sit_arrivals=sku.sit_arrivals)
 
 
-PLAN_MONTHS = 12
 
 
 def monthly_demand(sku: SkuResult, months: list[str]) -> dict[str, float]:
-    """Demand per month for the 12-month plan. For now every month is the average monthly sales (0 with no demand
-    data); this is the one place a monthly forecast from the database would plug in."""
-    return {m: sku.avg_sales or 0.0 for m in months}
+    """Demand per month for the 12-month plan: a month the weekly forecast shapes is the sum of its weeks' demand
+    (see weekly.shaped_weeks); any other month is the average monthly sales (0 with no demand data)."""
+    shaped: dict[str, float] = {}
+    for week in sku.demand_weeks or []:
+        month = f"{week.start.year:04d}-{week.start.month:02d}"
+        shaped[month] = shaped.get(month, 0.0) + week.cartons
+    return {m: shaped.get(m, sku.avg_sales or 0.0) for m in months}
 
 
 def roll_forward(sku: SkuResult, months: list[str]) -> list[MonthPlan]:
@@ -150,28 +154,17 @@ def arrival_days(sku: SkuResult, plan_date: date) -> list[tuple[date, float]]:
     return sorted(by_day.items())
 
 
-def _daily_demand(sku: SkuResult, months: list[str]):
-    """day -> that day's demand: its month's demand ÷ the month's days (0 outside the plan months)."""
-    demand = monthly_demand(sku, months)
-
-    def daily(day: date) -> float:
-        month = f"{day.year:04d}-{day.month:02d}"
-        return demand.get(month, 0.0) / _days_in(month)
-    return daily
-
-
 def weekly_order_plan(sku: SkuResult, months: list[str], plan_date: date, cycle_weeks: int) -> list[MonthPlan]:
     """The order plan: an order on the plan date and every `cycle_weeks` weeks after it, each topping stock up
     to `order_up_to` (raised to MOQ). Stock on hand is followed day by day from the plan date, starting at sellable:
-    each day its SIT arrivals land, then an order on an order date arrives, then the day's demand (its month's
-    demand ÷ the month's days) is used. Each order counts stock on hand plus the SIT still to arrive, so SIT on its
+    each day its SIT arrivals land, then an order on an order date arrives, then the day's demand (weekly.daily_demand:
+    shaped by the weekly forecast, else its month's demand ÷ the month's days) is used. Each order counts stock on hand plus the SIT still to arrive, so SIT on its
     way is never ordered twice and the orders don't depend on when it lands. Each month shows its arrivals, its
     orders and their total; a month whose days are all before the plan date has no demand and no order."""
-    demand = monthly_demand(sku, months)
     level = order_up_to(sku, cycle_weeks)
     planned = order_dates(plan_date, months, cycle_weeks)
     dates = set(planned)
-    daily = _daily_demand(sku, months)
+    daily = daily_demand(sku, months)
     landing = dict(arrival_days(sku, plan_date))
     pending = sum(landing.values())  # SIT not landed yet
 
@@ -199,8 +192,8 @@ def weekly_order_plan(sku: SkuResult, months: list[str], plan_date: date, cycle_
                         _required(max(level, cover[day]), stock + pending, sku.valid_count), sku.moq)
                     lines.append(OrderLine(date=day, qty=qty, moq_applied=raised))
                     stock += qty
-            stock -= demand[month] / days
-            used += demand[month] / days
+            stock -= daily(day)
+            used += daily(day)
         order = None if level is None else sum(o.qty for o in lines)
         plan.append(MonthPlan(month=month, opening=opening, demand=used, order=order,
                               moq_applied=any(o.moq_applied for o in lines),
@@ -219,7 +212,7 @@ def sit_run_out(sku: SkuResult, months: list[str], plan_date: date) -> tuple[dat
         return None
     landing = dict(arrivals)
     last = arrivals[-1][0]
-    daily = _daily_demand(sku, months)
+    daily = daily_demand(sku, months)
     stock, day = sku.sellable, plan_date
     while day < last:
         stock += landing.get(day, 0.0)
@@ -301,13 +294,14 @@ def plan_all(parsed: ParsedInput, actual: ActualSales, settings: dict[str, Suppl
             moq=(stored.moq or 0.0) if stored else 0.0, lead_time_days=stored.lead_time_days if stored else None,
             order_cycle_weeks=(stored.order_cycle_weeks or DEFAULT_ORDER_CYCLE_WEEKS) if stored
             else DEFAULT_ORDER_CYCLE_WEEKS)
+    plan_months = next_months(parsed.mtd_month, PLAN_MONTHS)
     skus = []
     for sku, actuals, city in _plan_units(parsed, actual, actual_months, forecast_months):
         result = plan_sku(sku, actuals, actual_months, forecast_months, used[sku.supplier].holding_days, plan_date,
                           moq=used[sku.supplier].moq, lead_time_days=used[sku.supplier].lead_time_days)
         result.city = city
+        result.demand_weeks = shaped_weeks(sku.weekly, result.avg_sales, plan_months)
         skus.append(result)
-    plan_months = next_months(parsed.mtd_month, PLAN_MONTHS)
     for result in skus:
         result.monthly = roll_forward(result, plan_months)
         _attach_order_plan(result, plan_months, plan_date, used[result.supplier].order_cycle_weeks)
@@ -327,7 +321,7 @@ def _city_sku(sku: SkuInput, city: str) -> SkuInput:
     return sku.model_copy(update={
         "sellable": c.sellable, "non_sellable": c.non_sellable, "pg_sellable": c.pg_sellable,
         "pdg_sellable": c.pdg_sellable, "pg_non_sellable": c.pg_non_sellable, "pdg_non_sellable": c.pdg_non_sellable,
-        "sit": c.sit, "sit_arrivals": c.sit_arrivals, "forecast": c.forecast})
+        "sit": c.sit, "sit_arrivals": c.sit_arrivals, "forecast": c.forecast, "weekly": c.weekly})
 
 
 def _city_active(sku: SkuInput, actuals: dict[str, float], actual_months: list[str],

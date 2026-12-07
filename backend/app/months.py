@@ -1,4 +1,6 @@
 """Helpers for "YYYY-MM" month keys."""
+PLAN_MONTHS = 12  # a plan covers the MTD month and the 11 after it
+
 _MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 

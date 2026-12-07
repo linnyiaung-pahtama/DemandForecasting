@@ -172,6 +172,31 @@ def with_city_forecast(data: bytes, mdy_share: float = 0.0) -> bytes:
     return buf.getvalue()
 
 
+def with_city_weekly(data: bytes, weeks: dict[str, dict[str, list]]) -> bytes:
+    """A copy of a Sales Forecast workbook (already with YGN IMS / MDY IMS monthly groups) with weekly forecast
+    groups appended: per region key ("YGN" / "MDY"), a group labelled "YGN IMS" / "MDY IMS" with headers like
+    "2026 Oct IMS week 1" for each month ("YYYY-MM") and week 1..len(values); every SKU row gets those values."""
+    from openpyxl import load_workbook
+    wb = load_workbook(BytesIO(data), data_only=True)
+    ws = wb["Data"]
+    norm = lambda v: " ".join(str(v).split()).casefold() if v is not None else ""
+    header_row = next(r for r in range(1, 11) if any(norm(c.value) == "sap code" for c in ws[r]))
+    last_row = ws.max_row
+    col = ws.max_column + 1
+    for region, months in weeks.items():
+        ws.cell(row=1, column=col, value=f"{region} IMS")
+        for month, values in months.items():
+            year, mon = month.split("-")
+            for n, value in enumerate(values, start=1):
+                ws.cell(row=header_row, column=col, value=f"{year} {MONTHS[(int(mon) - 10) % 12]} IMS week {n}")
+                for r in range(header_row + 1, last_row + 1):
+                    ws.cell(row=r, column=col, value=value)
+                col += 1
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 def holding_settings(holdings: dict, moq: float = 0, lead: int | None = None, cycle: int = 4) -> dict:
     """Supplier settings for tests that only care about holding: {supplier: months} -> SupplierSettings, with the
     holding stored in days (months x 30, so the numbers match the months-based examples)."""

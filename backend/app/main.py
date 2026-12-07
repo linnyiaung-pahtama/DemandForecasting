@@ -38,7 +38,7 @@ def _parse_uploads(data_file: UploadFile, sales_file: UploadFile, pg_file: Uploa
     if any(s.cities is None for s in parsed.skus):
         raise HTTPException(status_code=400, detail=(
             "Sales Forecast file: the Data sheet has no Yangon and Mandalay forecast columns "
-            "(headers like \"Oct'26\" under 'YGN IMS' and 'MDY IMS' labels)."))
+            "(headers like \"Oct'26\" or '2026 Oct IMS week 1' under 'YGN IMS' and 'MDY IMS' labels)."))
     try:
         actual = actual_cartons(parse_sales(sales_file.file.read()), parsed)
     except InputFileError as exc:
@@ -165,7 +165,8 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             min_plan_date=min_date, max_plan_date=max_date,
             warnings=parsed.warnings + actual.warnings + stock.warnings + stock.sit_warnings,
             skus=[SkuOption(sap_code=s.sap_code, description=s.description, supplier=s.supplier)
-                  for s in parsed.skus])
+                  for s in parsed.skus],
+            weekly_months=parsed.weekly_months)
 
     @app.post("/api/runs", response_model=RunRecord)
     def create_run(data_file: UploadFile = File(...), sales_file: UploadFile = File(...),

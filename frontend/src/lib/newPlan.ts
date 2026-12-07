@@ -124,7 +124,12 @@ export function sitText(info: InspectResponse): string {
 export function slotFact(key: SlotKey, info: InspectResponse): string {
   switch (key) {
     case 'data':
-      return `Data sheet: ${info.sku_count} SKUs, ${info.supplier_count} principals, forecast ${monthRange(info.forecast_window)}`
+      return (
+        `Data sheet: ${info.sku_count} SKUs, ${info.supplier_count} principals, forecast ${monthRange(info.forecast_window)}` +
+        (info.weekly_months && info.weekly_months.length > 0
+          ? ` · weekly forecast for Yangon and Mandalay, ${monthRange(info.weekly_months)}`
+          : ' · no weekly forecast: demand is spread evenly')
+      )
     case 'sales':
       return `${monthRange(info.actual_months)} · ${info.skus_with_sales} of ${info.sku_count} SKUs have actual sales`
     case 'pg':

@@ -113,6 +113,7 @@ export interface InspectResponse {
   stock: StockResult
   warnings: ParseWarning[] // Data file, sales export, stock report and merge, stock date, then SIT file warnings
   skus: SkuOption[] // every Sales Forecast SKU, for the commit picker
+  weekly_months?: string[] // plan months with a weekly forecast for both regions; empty without one
 }
 
 export type SkuStatus = 'TO_ORDER' | 'NO_ORDER_NEEDED' | 'HOLDING_NOT_SET' | 'NO_DEMAND_DATA'
@@ -190,6 +191,16 @@ export interface SkuResult {
   // The city this row plans ('YGN' / 'MDY'): a SKU has a row per city with something in it. Null for the one
   // combined row per SKU of runs saved before the city split.
   city: City | null
+  // The demand shaped by the weekly forecast, one entry per week of each shaped plan month; null or missing when the
+  // demand is flat (no weekly forecast, or a run saved before it).
+  demand_weeks?: DemandWeek[] | null
+}
+
+/** One forecast week's demand: used on the week's Monday-to-Saturday days (all its days when it has none). */
+export interface DemandWeek {
+  start: string // first day of the week inside its month
+  end: string // last day of the week inside its month
+  cartons: number
 }
 
 export type City = 'YGN' | 'MDY'

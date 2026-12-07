@@ -47,6 +47,7 @@ function inspect(over: Partial<InspectResponse> = {}): InspectResponse {
     },
     warnings: [],
     skus: [],
+    weekly_months: [],
     ...over,
   }
 }
@@ -119,8 +120,17 @@ describe('splitInspectWarnings', () => {
 
 describe('slotFact', () => {
   const info = inspect()
+  it('names the weekly forecast months on the Sales Forecast row', () => {
+    const months = ['2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05',
+      '2027-06', '2027-07', '2027-08', '2027-09']
+    expect(slotFact('data', inspect({ weekly_months: months }))).toBe(
+      'Data sheet: 212 SKUs, 17 principals, forecast Oct 2026 – Dec 2026 · weekly forecast for Yangon and Mandalay, Oct 2026 – Sep 2027',
+    )
+  })
   it('says what was read from each file', () => {
-    expect(slotFact('data', info)).toBe('Data sheet: 212 SKUs, 17 principals, forecast Oct 2026 – Dec 2026')
+    expect(slotFact('data', info)).toBe(
+      'Data sheet: 212 SKUs, 17 principals, forecast Oct 2026 – Dec 2026 · no weekly forecast: demand is spread evenly',
+    )
     expect(slotFact('sales', info)).toBe('Jul 2026 – Sep 2026 · 198 of 212 SKUs have actual sales')
     // the reports' dates are not read any more, so no date is shown
     expect(slotFact('pg', info)).toBe('11,859 sellable cartons')

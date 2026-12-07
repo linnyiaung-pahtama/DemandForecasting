@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { groupWarnings, runOutWarnings, stockFileWarnings } from './warnings'
+import { groupWarnings, peakWarnings, runOutWarnings, stockFileWarnings } from './warnings'
 import type { ParseWarning, SkuResult } from '../types'
 
 const w = (sap_code: string | null, message: string, column: string | null = null): ParseWarning => ({
@@ -91,6 +91,25 @@ describe('runOutWarnings', () => {
     expect(runOutWarnings([{ sap_code: 'A1' } as SkuResult])).toEqual([])
   })
 })
+describe('peakWarnings', () => {
+  const week = (start: string, cartons: number) => ({ start, end: start, cartons })
+  it('flags a city row whose weekly forecast puts more than 2x avg sales in a month', () => {
+    const skus = [
+      { sap_code: 'A1', city: 'YGN', avg_sales: 10, demand_weeks: [week('2026-10-05', 40), week('2026-10-12', 37), week('2026-11-02', 0)] },
+      { sap_code: 'A2', city: 'MDY', avg_sales: 10, demand_weeks: [week('2026-10-05', 20), week('2026-11-02', 20)] },
+      { sap_code: 'A3', city: 'YGN', avg_sales: 10, demand_weeks: null },
+    ] as SkuResult[]
+    expect(peakWarnings(skus)).toEqual([
+      w('A1', 'Yangon: the weekly forecast puts 77 cartons in Oct 2026, 7.7 times avg sales of 10; check the order'),
+    ])
+  })
+
+  it('ignores rows without avg sales and older runs without demand weeks', () => {
+    expect(peakWarnings([{ sap_code: 'A1' } as SkuResult])).toEqual([])
+    expect(peakWarnings([{ sap_code: 'A1', avg_sales: null, demand_weeks: [week('2026-10-05', 5)] } as SkuResult])).toEqual([])
+  })
+})
+
 describe('runOutWarnings by city', () => {
   it('starts with the city for a city row', () => {
     const skus = [{ sap_code: 'A1', city: 'MDY', runs_out_on: '2026-10-17', runs_out_arrival: '2026-10-19' }] as SkuResult[]

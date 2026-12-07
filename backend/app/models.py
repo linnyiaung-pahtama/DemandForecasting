@@ -39,6 +39,9 @@ class CityInput(BaseModel):
     sit: float = 0.0
     sit_arrivals: list[SitArrival] = []
     forecast: dict[str, float] = {}  # "YYYY-MM" -> cartons
+    # The weekly forecast: "YYYY-MM" -> cartons per week that exists in that month (see weekly.forecast_weeks), only
+    # for plan months whose weekly forecast is complete. None without weekly columns (and in older runs).
+    weekly: dict[str, list[float]] | None = None
 
 
 class SkuInput(BaseModel):
@@ -64,6 +67,8 @@ class SkuInput(BaseModel):
     # Yangon ("YGN") and Mandalay ("MDY") inputs; the fields above are their sums. None in runs saved before the
     # city split (and for a Data sheet without city forecast columns), which plan one combined row per SKU.
     cities: dict[str, CityInput] | None = None
+    # A city row's weekly forecast (copied from CityInput by holding._city_sku); None on the SKU itself.
+    weekly: dict[str, list[float]] | None = None
 
 
 class ParseWarning(BaseModel):
@@ -81,6 +86,7 @@ class ParsedInput(BaseModel):
     default_plan_date: date
     warnings: list[ParseWarning]
     commits: list[Commit] = []  # entered on New plan; already added to the SKUs' stock in transit
+    weekly_months: list[str] = []  # plan months with a complete weekly forecast for both regions
 
 
 class SalesExport(BaseModel):
@@ -188,8 +194,9 @@ class InspectResponse(BaseModel):
     min_plan_date: date
     max_plan_date: date
     stock: StockResult
-    warnings: list[ParseWarning]  # Data file, sales export, stock report and merge, stock date, then SIT file warnings
+    warnings: list[ParseWarning]  # Data file, sales export, stock report and merge, then SIT file warnings
     skus: list[SkuOption] = []  # every Sales Forecast SKU, for the commit picker
+    weekly_months: list[str] = []  # plan months with a weekly forecast for both regions; empty without one
 
 
 class SkuStatus(str, Enum):
@@ -225,6 +232,14 @@ class MonthPlan(BaseModel):
     # The order plan's SIT landing in this month (closing = opening + arrivals + order - demand). None in the forecast
     # and in order plans saved before arrival days, whose opening already included all SIT.
     arrivals: float | None = None
+
+
+class DemandWeek(BaseModel):
+    """One forecast week's demand for a plan row: avg sales x 12 shared out by the weekly forecast. Used on the
+    week's Monday-to-Saturday days (all its days when it has none); see weekly.demand_days."""
+    start: date  # first day of the week inside its month
+    end: date  # last day of the week inside its month
+    cartons: float
 
 
 class SkuResult(BaseModel):
@@ -273,6 +288,10 @@ class SkuResult(BaseModel):
     # The city this row plans ("YGN" / "MDY"): a SKU has a row per city with something in it. None for the one
     # combined row per SKU of runs saved before the city split.
     city: str | None = None
+    # The demand shaped by the weekly forecast: every week of every plan month with a complete weekly forecast, in
+    # date order (weeks of 0 included). None when the row's demand is flat: no weekly forecast, an all-zero one, no
+    # avg sales, or a run saved before the weekly forecast.
+    demand_weeks: list[DemandWeek] | None = None
 
     @model_validator(mode="before")
     @classmethod
