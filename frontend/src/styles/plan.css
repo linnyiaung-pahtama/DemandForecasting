@@ -354,7 +354,7 @@ button.op-picker-on {
 /*
  * Column sections: each tinted in its own hue so the eye can find them while scrolling sideways. The tint is a
  * see-through layer over the cell's own background, so row hover and the selected row still show through. Hues keep
- * clear of the theme's meanings (blue actions, orange orders, red, amber, green); the plan months stay white.
+ * clear of the theme's meanings (blue actions, orange orders, red, amber, green). The plan months are tinted below.
  */
 .op-table {
   --sec-actual: 2, 132, 199; /* sky */
@@ -383,6 +383,32 @@ button.op-picker-on {
 .op-table th[class*='op-sec-'] {
   color: var(--text-2);
   background-image: linear-gradient(rgba(var(--sec), 0.16), rgba(var(--sec), 0.16));
+}
+
+/*
+ * Plan months: each calendar month has its own hue (October is the same colour every year, in Months and Weeks
+ * view), and a month's weeks share it. Hues step 150 degrees round the colour wheel, so neighbouring months, Dec to
+ * Jan included, never look alike. Same see-through layer as the sections, so hover and selection still show.
+ */
+.op-table .op-mon-1 { --mon: 0; }
+.op-table .op-mon-2 { --mon: 150; }
+.op-table .op-mon-3 { --mon: 300; }
+.op-table .op-mon-4 { --mon: 90; }
+.op-table .op-mon-5 { --mon: 240; }
+.op-table .op-mon-6 { --mon: 30; }
+.op-table .op-mon-7 { --mon: 180; }
+.op-table .op-mon-8 { --mon: 330; }
+.op-table .op-mon-9 { --mon: 120; }
+.op-table .op-mon-10 { --mon: 270; }
+.op-table .op-mon-11 { --mon: 60; }
+.op-table .op-mon-12 { --mon: 210; }
+
+.op-table td[class*='op-mon-'] {
+  background-image: linear-gradient(hsl(var(--mon) 75% 50% / 0.07), hsl(var(--mon) 75% 50% / 0.07));
+}
+
+.op-table th[class*='op-mon-'] {
+  background-image: linear-gradient(hsl(var(--mon) 75% 50% / 0.2), hsl(var(--mon) 75% 50% / 0.2));
 }
 
 /* Keep the line under the last row, and a darker line where one principal's rows end and the next begin. */

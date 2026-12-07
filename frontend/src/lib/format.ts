@@ -68,6 +68,13 @@ export function fmtTime(iso: string): string {
 }
 
 /** "2026-07" -> "Jul 2026". An unrecognised key is returned unchanged. */
+/** The colour class of a "YYYY-MM" month in the plan table ("op-mon-10" for any October), or "" if not a month. */
+export function monthTone(key: string): string {
+  const match = /^\d{4}-(\d{2})$/.exec(key)
+  const n = match ? Number(match[1]) : 0
+  return n >= 1 && n <= 12 ? `op-mon-${n}` : ''
+}
+
 export function monthLabel(key: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(key)
   if (!match) return key

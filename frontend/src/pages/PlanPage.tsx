@@ -16,6 +16,7 @@ import {
   fmtQty,
   hasMonthly,
   monthLabel,
+  monthTone,
   peakMessage,
   runOutMessage,
 } from '../lib/format'
@@ -786,7 +787,7 @@ function PlanTable({
                 rowSpan={weeks ? 1 : headRows}
                 colSpan={weeks ? g.weeks.length : 1}
                 scope={weeks ? 'colgroup' : 'col'}
-                className={`num${i === 0 || weeks ? ' op-gs' : ''}${weeks ? ' op-week-month' : ''}`}
+                className={`num ${monthTone(g.month)}${i === 0 || weeks ? ' op-gs' : ''}${weeks ? ' op-week-month' : ''}`}
                 title={monthLabel(g.month)}
               >
                 {shortMonth(g.month)}
@@ -844,7 +845,7 @@ function PlanTable({
               {weeks &&
                 weekGroups.flatMap((g) =>
                   g.weeks.map((w, j) => (
-                    <th key={w} scope="col" className={`num${j === 0 ? ' op-gs' : ''}`} title={weekRange(w)}>
+                    <th key={w} scope="col" className={`num ${monthTone(g.month)}${j === 0 ? ' op-gs' : ''}`} title={weekRange(w)}>
                       {fmtDayMonth(w)}
                     </th>
                   )),
@@ -1113,7 +1114,7 @@ function SalesCells({
  */
 function MonthCell({ month, groupStart, stock }: { month: MonthPlan; groupStart: boolean; stock?: ReactNode }) {
   const kind = orderCell(month)
-  const gs = groupStart ? ' op-gs' : ''
+  const gs = ` ${monthTone(month.month)}${groupStart ? ' op-gs' : ''}`
   if (kind === 'blocked') {
     return (
       <td className={`num op-muted${gs}`}>
@@ -1188,7 +1189,7 @@ function WeekCells({
       {groups.flatMap((g) =>
         g.weeks.map((w, j) => {
           const stockLine = stock?.[starts.indexOf(w)]
-          const gs = j === 0 ? ' op-gs' : ''
+          const gs = ` ${monthTone(g.month)}${j === 0 ? ' op-gs' : ''}`
           const lines = byWeek.get(w) ?? []
           const arriving = arrivals.get(w) ?? { sit: 0, commit: 0 }
           const arrivalLines = (

@@ -10,6 +10,7 @@ import {
   hasMonthly,
   isLegacyRun,
   monthLabel,
+  monthTone,
   monthlyTotal,
   orderExplanation,
   peakMessage,
@@ -27,6 +28,19 @@ describe('monthLabel', () => {
   it('returns an unrecognised key unchanged', () => {
     expect(monthLabel('nope')).toBe('nope')
     expect(monthLabel('2026-13')).toBe('2026-13')
+  })
+})
+
+describe('monthTone', () => {
+  it('gives each calendar month its own colour class, the same in every year', () => {
+    expect(monthTone('2026-10')).toBe('op-mon-10')
+    expect(monthTone('2027-10')).toBe('op-mon-10')
+    expect(monthTone('2027-01')).toBe('op-mon-1')
+  })
+
+  it('gives no class for an unrecognised key', () => {
+    expect(monthTone('nope')).toBe('')
+    expect(monthTone('2026-13')).toBe('')
   })
 })
 
