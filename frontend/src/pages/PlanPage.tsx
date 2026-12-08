@@ -18,7 +18,6 @@ import {
   hasMonthly,
   monthLabel,
   monthTone,
-  peakMessage,
   runOutMessage,
 } from '../lib/format'
 import {
@@ -1185,11 +1184,6 @@ function PlanRow({
           {s.runs_out_on && (
             <span className="chip chip-red-solid" title={runOutMessage(s) ?? undefined}>
               Runs out before SIT
-            </span>
-          )}
-          {peakMessage(s) && (
-            <span className="chip chip-amber" title={peakMessage(s) ?? undefined}>
-              Forecast peak
             </span>
           )}
           {committed > 0 && (

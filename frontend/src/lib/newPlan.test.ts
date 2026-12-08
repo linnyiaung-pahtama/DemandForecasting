@@ -131,7 +131,7 @@ describe('slotFact', () => {
   })
   it('says what was read from each file', () => {
     expect(slotFact('data', info)).toBe(
-      'Data sheet: 212 SKUs, 17 principals, forecast Oct 2026 – Dec 2026 · no weekly forecast: demand is spread evenly',
+      'Data sheet: 212 SKUs, 17 principals, forecast Oct 2026 – Dec 2026',
     )
     expect(slotFact('sales', info)).toBe('Jul 2026 – Sep 2026 · 198 of 212 SKUs have actual sales')
     // the reports' dates are not read any more, so no date is shown

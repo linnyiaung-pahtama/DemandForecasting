@@ -235,8 +235,9 @@ class MonthPlan(BaseModel):
 
 
 class DemandWeek(BaseModel):
-    """One forecast week's demand for a plan row: avg sales x 12 shared out by the weekly forecast. Used on the
-    week's Monday-to-Saturday days (all its days when it has none); see weekly.demand_days."""
+    """One forecast week's demand for a plan row, in runs saved while the weekly forecast shaped demand: avg sales
+    x 12 shared out by the weekly forecast, used on the week's Monday-to-Saturday days (all its days when it has
+    none)."""
     start: date  # first day of the week inside its month
     end: date  # last day of the week inside its month
     cartons: float
@@ -288,9 +289,8 @@ class SkuResult(BaseModel):
     # The city this row plans ("YGN" / "MDY"): a SKU has a row per city with something in it. None for the one
     # combined row per SKU of runs saved before the city split.
     city: str | None = None
-    # The demand shaped by the weekly forecast: every week of every plan month with a complete weekly forecast, in
-    # date order (weeks of 0 included). None when the row's demand is flat: no weekly forecast, an all-zero one, no
-    # avg sales, or a run saved before the weekly forecast.
+    # The demand the weekly forecast shaped, in runs calculated between 1 and 8 Dec 2026, kept so those runs still
+    # show what they were calculated with. Plans now leave it None: demand is avg sales, spread evenly.
     demand_weeks: list[DemandWeek] | None = None
 
     @model_validator(mode="before")

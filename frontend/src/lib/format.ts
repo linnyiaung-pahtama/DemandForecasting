@@ -38,29 +38,6 @@ export function runOutMessage(s: SkuResult): string | null {
   return `Runs out about ${fmtDayMonth(s.runs_out_on)}, before its stock in transit arrives on ${fmtDayMonth(s.runs_out_arrival)}`
 }
 
-/** A month's shaped demand above this many times avg sales is flagged: a weekly forecast in only a few weeks squeezes
- * the year's demand (avg sales x 12) into them. */
-export const PEAK_RATIO = 2
-
-/** The peak flag as a sentence: the month the weekly forecast gives the most demand, when that is more than
- * PEAK_RATIO x avg sales. Null for flat demand (no demand weeks) or without avg sales. */
-export function peakMessage(s: SkuResult): string | null {
-  if (!s.demand_weeks?.length || !s.avg_sales) return null
-  const byMonth = new Map<string, number>()
-  for (const w of s.demand_weeks) {
-    const month = w.start.slice(0, 7)
-    byMonth.set(month, (byMonth.get(month) ?? 0) + w.cartons)
-  }
-  let peak: [string, number] | null = null
-  for (const entry of byMonth) if (peak === null || entry[1] > peak[1]) peak = entry
-  if (peak === null || peak[1] <= s.avg_sales * PEAK_RATIO) return null
-  const times = Math.round((peak[1] / s.avg_sales) * 10) / 10
-  return (
-    `The weekly forecast puts ${fmtQty(peak[1])} cartons in ${monthLabel(peak[0])}, ` +
-    `${times} times avg sales of ${fmtQty(s.avg_sales)}; check the order`
-  )
-}
-
 /** "2026-10-12T09:05:33" -> "09:05". An ISO string without a time part is returned as "". */
 export function fmtTime(iso: string): string {
   const match = /[T ](\d{2}:\d{2})/.exec(iso)

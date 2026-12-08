@@ -13,7 +13,6 @@ import {
   monthTone,
   monthlyTotal,
   orderExplanation,
-  peakMessage,
   runOutMessage,
   statusLabel,
 } from './format'
@@ -128,19 +127,6 @@ describe('runOutMessage', () => {
 
   it('is null when the SKU is not flagged', () => {
     expect(runOutMessage(worked)).toBeNull()
-  })
-})
-
-describe('peakMessage', () => {
-  const week = (start: string, cartons: number) => ({ start, end: start, cartons })
-  it('names the month with the most demand when it is over 2x avg sales', () => {
-    const s = { ...worked, avg_sales: 10, demand_weeks: [week('2026-10-05', 25), week('2026-11-02', 30), week('2026-11-09', 10)] }
-    expect(peakMessage(s)).toBe('The weekly forecast puts 40 cartons in Nov 2026, 4 times avg sales of 10; check the order')
-  })
-
-  it('is null at exactly 2x avg sales or with flat demand', () => {
-    expect(peakMessage({ ...worked, avg_sales: 10, demand_weeks: [week('2026-10-05', 20)] })).toBeNull()
-    expect(peakMessage(worked)).toBeNull()
   })
 })
 

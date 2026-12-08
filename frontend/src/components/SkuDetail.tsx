@@ -10,7 +10,6 @@ import {
   fmtQty,
   monthLabel,
   orderExplanation,
-  peakMessage,
 } from '../lib/format'
 import { commitCartons, LEVEL_LABEL, MODE_LABEL, orderCell, rowKey, skuView, type PlanMode } from '../lib/mode'
 import {
@@ -82,7 +81,6 @@ export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose
   }, [onClose])
 
   const view = skuView(sku, mode)
-  const peak = peakMessage(sku)
   const q = qtyFor(unit, sku.packing_size)
   // An older run has no order plan: say so rather than show blanks next to the forecast's status.
   const noPlan = mode === 'plan' && sku.order_plan === null
@@ -112,7 +110,6 @@ export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose
           <div className="dr-chips">
             <StatusChip status={view.status} zeroForecast={sku.zero_forecast} />
             {sku.runs_out_on && <span className="chip chip-red-solid">Runs out before SIT</span>}
-            {peak && <span className="chip chip-amber">Forecast peak</span>}
             {commitCartons(sku) > 0 && (
               <span
                 className="chip chip-blue"
@@ -128,12 +125,6 @@ export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose
       <div className="dr-body">
         {noPlan && <div className="alert warn">Recalculate to see the order plan.</div>}
         <RunOutAlert sku={sku} planDate={planDate} q={q} />
-        {peak && (
-          <div className="alert warn">
-            {peak}. The year&apos;s demand (avg sales × 12) is shared out by the weekly forecast, so a forecast in only a
-            few weeks puts most of it there.
-          </div>
-        )}
         {sku.zero_forecast && (
           <div className="alert warn">
             Zero forecast: all 3 forecast months are zero or missing. The order is calculated from actual sales only,

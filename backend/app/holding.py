@@ -7,7 +7,7 @@ from app.models import (DAYS_PER_MONTH, DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, 
                         ParsedInput, SkuInput, SkuResult, SkuStatus, SupplierSettings)
 from app.cities import CITIES
 from app.months import PLAN_MONTHS, next_months
-from app.weekly import daily_demand, shaped_weeks
+from collections.abc import Callable
 
 EPS = 1e-9
 
@@ -87,13 +87,20 @@ def plan_sku(sku: SkuInput, actuals: dict[str, float], actual_months: list[str],
 
 
 def monthly_demand(sku: SkuResult, months: list[str]) -> dict[str, float]:
-    """Demand per month for the 12-month plan: a month the weekly forecast shapes is the sum of its weeks' demand
-    (see weekly.shaped_weeks); any other month is the average monthly sales (0 with no demand data)."""
-    shaped: dict[str, float] = {}
-    for week in sku.demand_weeks or []:
-        month = f"{week.start.year:04d}-{week.start.month:02d}"
-        shaped[month] = shaped.get(month, 0.0) + week.cartons
-    return {m: shaped.get(m, sku.avg_sales or 0.0) for m in months}
+    """Demand per month for the 12-month plan: the average monthly sales every month (0 with no demand data)."""
+    return {m: sku.avg_sales or 0.0 for m in months}
+
+
+def daily_demand(sku: SkuResult, months: list[str]) -> Callable[[date], float]:
+    """day -> that day's demand: avg sales / the days of its month in a plan month, every day alike; 0 outside the
+    plan months."""
+    plan = set(months)
+    flat = sku.avg_sales or 0.0
+
+    def daily(day: date) -> float:
+        month = f"{day.year:04d}-{day.month:02d}"
+        return flat / _days_in(month) if month in plan else 0.0
+    return daily
 
 
 def roll_forward(sku: SkuResult, months: list[str]) -> list[MonthPlan]:
@@ -157,8 +164,8 @@ def arrival_days(sku: SkuResult, plan_date: date) -> list[tuple[date, float]]:
 def weekly_order_plan(sku: SkuResult, months: list[str], plan_date: date, cycle_weeks: int) -> list[MonthPlan]:
     """The order plan: an order on the plan date and every `cycle_weeks` weeks after it, each topping stock up
     to `order_up_to` (raised to MOQ). Stock on hand is followed day by day from the plan date, starting at sellable:
-    each day its SIT arrivals land, then an order on an order date arrives, then the day's demand (weekly.daily_demand:
-    shaped by the weekly forecast, else its month's demand ÷ the month's days) is used. Each order counts stock on hand plus the SIT still to arrive, so SIT on its
+    each day its SIT arrivals land, then an order on an order date arrives, then the day's demand (daily_demand: avg sales ÷ the
+    month's days) is used. Each order counts stock on hand plus the SIT still to arrive, so SIT on its
     way is never ordered twice and the orders don't depend on when it lands. Each month shows its arrivals, its
     orders and their total; a month whose days are all before the plan date has no demand and no order."""
     level = order_up_to(sku, cycle_weeks)
@@ -300,7 +307,6 @@ def plan_all(parsed: ParsedInput, actual: ActualSales, settings: dict[str, Suppl
         result = plan_sku(sku, actuals, actual_months, forecast_months, used[sku.supplier].holding_days, plan_date,
                           moq=used[sku.supplier].moq, lead_time_days=used[sku.supplier].lead_time_days)
         result.city = city
-        result.demand_weeks = shaped_weeks(sku.weekly, result.avg_sales, plan_months)
         skus.append(result)
     for result in skus:
         result.monthly = roll_forward(result, plan_months)

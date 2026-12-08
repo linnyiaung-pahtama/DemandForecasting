@@ -1,4 +1,4 @@
-import { cityLabel, peakMessage, runOutMessage } from './format'
+import { cityLabel, runOutMessage } from './format'
 import type { ParseWarning, SkuResult } from '../types'
 
 export type WarningSource = 'Sales Forecast file' | 'Actual Sales file' | 'Stock files' | 'Stock in Transit file'
@@ -38,16 +38,6 @@ export function runOutWarnings(skus: SkuResult[]): ParseWarning[] {
     const message = runOutMessage(s)
     if (message === null) return []
     const text = message.replace(/^R/, 'r')
-    return [{ sap_code: s.sap_code, column: null, message: s.city ? `${cityLabel(s.city)}: ${text}` : text }]
-  })
-}
-
-/** One warning per plan row whose weekly forecast puts a month's demand above 2x avg sales (see peakMessage). */
-export function peakWarnings(skus: SkuResult[]): ParseWarning[] {
-  return skus.flatMap((s) => {
-    const message = peakMessage(s)
-    if (message === null) return []
-    const text = message.replace(/^T/, 't')
     return [{ sap_code: s.sap_code, column: null, message: s.city ? `${cityLabel(s.city)}: ${text}` : text }]
   })
 }

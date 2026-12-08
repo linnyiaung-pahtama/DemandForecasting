@@ -1,5 +1,5 @@
 import type { RunListItem, RunRecord } from '../types'
-import { groupWarnings, peakWarnings, runOutWarnings } from './warnings'
+import { groupWarnings, runOutWarnings } from './warnings'
 
 /** The run's input files: label, file name, or why it has none (runs saved before that file was used). */
 export function runFiles(run: RunListItem): { label: string; name: string | null; missing: string }[] {
@@ -12,9 +12,9 @@ export function runFiles(run: RunListItem): { label: string; name: string | null
   ]
 }
 
-/** File and SKU warnings of a run, as the Inputs and warnings tab lists them (run-out and peak flags included). */
+/** File and SKU warnings of a run, as the Inputs and warnings tab lists them (run-out flags included). */
 export function runWarnings(run: RunRecord) {
-  return groupWarnings([...run.parsed.warnings, ...peakWarnings(run.result.skus)], run.actual.warnings, run.stock?.warnings ?? [], [
+  return groupWarnings(run.parsed.warnings, run.actual.warnings, run.stock?.warnings ?? [], [
     ...(run.stock?.sit_warnings ?? []),
     ...runOutWarnings(run.result.skus),
   ])
