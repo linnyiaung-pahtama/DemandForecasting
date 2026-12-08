@@ -29,7 +29,7 @@ const skus = [
   sku('5', 'A', 'NO_DEMAND_DATA', 0),
   sku('6', 'A', 'TO_ORDER', 50, { description: 'alpha' }),
 ]
-const none: SkuFilter = { suppliers: [], status: null, zeroForecastOnly: false, search: '' }
+const none: SkuFilter = { suppliers: [], status: null, zeroForecastOnly: false }
 const codes = (rows: SkuResult[]) => rows.map((s) => s.sap_code)
 
 describe('filterSkus', () => {
@@ -85,11 +85,6 @@ describe('filterSkus', () => {
     expect(codes(filterSkus(skus, { ...none, zeroForecastOnly: true }))).toEqual(['4'])
   })
 
-  it('searches SAP code and description, ignoring case and surrounding spaces', () => {
-    expect(codes(filterSkus(skus, { ...none, search: ' ALPHA ' }))).toEqual(['6'])
-    expect(codes(filterSkus(skus, { ...none, search: 'item 3' }))).toEqual(['3'])
-  })
-
   it('combines filters', () => {
     expect(codes(filterSkus(skus, { ...none, suppliers: ['A'], status: 'TO_ORDER' }))).toEqual(['6', '2'])
   })
@@ -125,7 +120,7 @@ describe('city filter', () => {
       sku('A', 'P', 'TO_ORDER', 3, { city: 'MDY' }),
       sku('B', 'P', 'TO_ORDER', 1, { city: 'YGN' }),
     ]
-    const base = { suppliers: [], status: null, zeroForecastOnly: false, search: '' }
+    const base = { suppliers: [], status: null, zeroForecastOnly: false }
     expect(filterSkus(rows, { ...base, city: 'MDY' }).map((s) => [s.sap_code, s.city])).toEqual([['A', 'MDY']])
     expect(filterSkus(rows, { ...base, city: null })).toHaveLength(3)
     expect(filterSkus(rows, base)).toHaveLength(3)

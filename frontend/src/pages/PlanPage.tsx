@@ -104,7 +104,6 @@ function PlanView({ run }: { run: RunRecord }) {
   const [pickedSkus, setPickedSkus] = useState<string[]>([]) // SAP codes; empty = every SKU
   const [zeroForecastOnly, setZeroForecastOnly] = useState(false)
   const [runOutOnly, setRunOutOnly] = useState(false)
-  const [search, setSearch] = useState('')
   const [city, setCity] = useState<City | null>(null)
   // The selected plan row's key (SAP code + city; see rowKey).
   const [selected, setSelected] = useState<string | null>(null)
@@ -179,10 +178,10 @@ function PlanView({ run }: { run: RunRecord }) {
     () =>
       filterSkus(
         result.skus,
-        { suppliers: pickedSuppliers, skus: pickedSkus, status: null, zeroForecastOnly, search, city, runOutOnly },
+        { suppliers: pickedSuppliers, skus: pickedSkus, status: null, zeroForecastOnly, city, runOutOnly },
         mode,
       ),
-    [result, pickedSuppliers, pickedSkus, zeroForecastOnly, search, city, runOutOnly, mode],
+    [result, pickedSuppliers, pickedSkus, zeroForecastOnly, city, runOutOnly, mode],
   )
 
   const groups = useMemo(() => groupByPrincipal(rows, mode, result.blocked_suppliers), [rows, mode, result])
@@ -206,12 +205,7 @@ function PlanView({ run }: { run: RunRecord }) {
   }, [run, selectedSku])
 
   const filtersActive =
-    pickedSuppliers.length > 0 ||
-    pickedSkus.length > 0 ||
-    zeroForecastOnly ||
-    runOutOnly ||
-    search !== '' ||
-    city !== null
+    pickedSuppliers.length > 0 || pickedSkus.length > 0 || zeroForecastOnly || runOutOnly || city !== null
 
   function clearFilters() {
     setCity(null)
@@ -219,7 +213,6 @@ function PlanView({ run }: { run: RunRecord }) {
     setPickedSkus([])
     setZeroForecastOnly(false)
     setRunOutOnly(false)
-    setSearch('')
   }
 
   function showRunOuts(on: boolean) {
@@ -262,16 +255,6 @@ function PlanView({ run }: { run: RunRecord }) {
             )}
           </div>
           <div className="op-filter-row">
-            <label className="search">
-              <span className="visually-hidden">Search</span>
-              <Icon name="search" color="var(--muted)" />
-              <input
-                type="text"
-                placeholder="Search SAP code or description"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
             <PrincipalPicker
               principals={suppliers}
               rowCounts={rowCountBySupplier}

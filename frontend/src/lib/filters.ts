@@ -6,7 +6,6 @@ export interface SkuFilter {
   skus?: string[] // the SAP codes to show (both regions' rows); empty or missing for every SKU
   status: SkuStatus | null
   zeroForecastOnly: boolean
-  search: string
   city?: City | null // one city's rows only; null or missing for every row
   runOutOnly?: boolean // only rows flagged as running out before their stock in transit arrives
 }
@@ -23,7 +22,6 @@ const STATUS_ORDER: Record<SkuStatus, number> = {
  * then supplier and description. Status and order qty are the chosen mode's.
  */
 export function filterSkus(skus: SkuResult[], f: SkuFilter, mode: PlanMode = 'forecast'): SkuResult[] {
-  const needle = f.search.trim().toLowerCase()
   const suppliers = new Set(f.suppliers)
   const codes = new Set(f.skus ?? [])
   const view = new Map(skus.map((s) => [s, skuView(s, mode)]))
@@ -36,12 +34,6 @@ export function filterSkus(skus: SkuResult[], f: SkuFilter, mode: PlanMode = 'fo
     .filter((s) => f.status === null || status(s) === f.status)
     .filter((s) => !f.zeroForecastOnly || s.zero_forecast)
     .filter((s) => !f.runOutOnly || !!s.runs_out_on)
-    .filter(
-      (s) =>
-        needle === '' ||
-        s.sap_code.toLowerCase().includes(needle) ||
-        s.description.toLowerCase().includes(needle),
-    )
     .sort((a, b) => {
       if (status(a) !== status(b)) return STATUS_ORDER[status(a)] - STATUS_ORDER[status(b)]
       const qa = qty(a)
