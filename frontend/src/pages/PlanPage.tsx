@@ -55,6 +55,7 @@ import {
   principalSettingsLine,
   type PrincipalGroup,
 } from '../lib/planView'
+import { popoverShift } from '../lib/popover'
 import { ROW_PARAM, useRun } from '../lib/runContext'
 import { runWarnings } from '../lib/runInfo'
 import { addDays, monthEnd, stockAtEnds } from '../lib/stockByWeek'
@@ -506,15 +507,16 @@ function usePopover<T extends HTMLElement = HTMLDivElement>() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const popRef = useRef<T>(null)
-  // A popover opens from its button's edge; slide it back inside the window if it would run off either side.
+  // A popover opens from its button's edge; slide it back if it would run off the window's right or under the sidebar
+  // on the left (the page column starts where the sidebar ends; at 0 on narrow screens, where the bar is on top).
   useLayoutEffect(() => {
     const el = popRef.current
     if (!open || !el) return
     el.style.translate = ''
-    const r = el.getBoundingClientRect()
     const margin = 8
-    const right = document.documentElement.clientWidth - margin
-    const dx = r.right > right ? Math.max(right - r.right, margin - r.left) : r.left < margin ? margin - r.left : 0
+    const pageLeft = document.querySelector('.shell-main')?.getBoundingClientRect().left ?? 0
+    const room = { left: pageLeft + margin, right: document.documentElement.clientWidth - margin }
+    const dx = popoverShift(el.getBoundingClientRect(), room)
     if (dx !== 0) el.style.translate = `${dx}px 0`
   }, [open])
   useEffect(() => {

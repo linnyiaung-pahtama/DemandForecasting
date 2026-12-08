@@ -21,8 +21,12 @@
   color: var(--text-2);
 }
 
-/* Settings table on the left, change log on the right; the log drops below when there is no room. */
+/*
+ * Settings table on the left, change log on the right; the log drops below when there is no room. The layout is a
+ * size container, so the log's rules below follow the room beside the sidebar rather than the window width.
+ */
 .st-layout {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -426,18 +430,18 @@ input.st-input.is-invalid,
   color: var(--muted);
 }
 
-/* Wide screens: the log keeps beside the table and scrolls on its own. */
-@media (min-width: 1180px) {
+/* Room for both (760px table + 24px gap + 320px log): the log keeps beside the table and scrolls on its own. */
+@container (min-width: 1104px) {
   .st-log {
     position: sticky;
-    top: 76px;
-    max-height: calc(100vh - 96px);
+    top: 20px;
+    max-height: calc(100vh - 40px);
     overflow-y: auto;
   }
 }
 
 /* Stacked below the table: use the full width. */
-@media (max-width: 1179px) {
+@container (max-width: 1103.98px) {
   .st-log {
     max-width: none;
   }

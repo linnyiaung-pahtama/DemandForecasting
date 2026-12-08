@@ -1,0 +1,115 @@
+import { useEffect, useRef, useState } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { foldedValue, readFolded, SIDEBAR_KEY } from '../lib/sidebar'
+import Icon, { BrandMark, type IconName } from './Icon'
+
+/** The pages, in order. New pages go here. */
+const PAGES: { to: string; name: string; icon: IconName; end?: boolean }[] = [
+  { to: '/', name: 'New plan', icon: 'plus', end: true },
+  { to: '/history', name: 'Runs', icon: 'list' },
+  { to: '/settings', name: 'Principal settings', icon: 'settings' },
+]
+
+function loadFolded(): boolean {
+  try {
+    return readFolded(localStorage.getItem(SIDEBAR_KEY))
+  } catch {
+    return false // storage blocked: start open
+  }
+}
+
+function saveFolded(folded: boolean) {
+  try {
+    localStorage.setItem(SIDEBAR_KEY, foldedValue(folded))
+  } catch {
+    // storage blocked: the choice lasts until the page reloads
+  }
+}
+
+/**
+ * The dark sidebar: the brand, a link per page and a button that folds it to icons (remembered in the browser).
+ * Folded, each link names its page on hover. On narrow screens (base.css) it is a slim bar whose menu button opens
+ * the links as a panel; picking a page closes it. "Runs" is also the active item on a run's pages.
+ */
+export default function Sidebar() {
+  const { pathname } = useLocation()
+  const onRun = pathname.startsWith('/runs/')
+  const [folded, setFolded] = useState(loadFolded)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const asideRef = useRef<HTMLElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+
+  // The narrow-screen menu closes on Esc (focus back on its button) and on a click outside the bar.
+  useEffect(() => {
+    if (!menuOpen) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault() // taken here, so the SKU drawer (which ignores a handled Esc) stays open
+        setMenuOpen(false)
+        menuButtonRef.current?.focus()
+      }
+    }
+    function onPointer(e: PointerEvent) {
+      if (!asideRef.current?.contains(e.target as Node)) setMenuOpen(false)
+    }
+    document.addEventListener('keydown', onKey, true)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [menuOpen])
+
+  function toggleFolded() {
+    saveFolded(!folded)
+    setFolded(!folded)
+  }
+
+  return (
+    <aside ref={asideRef} className="sidebar" data-folded={folded || undefined} data-menu-open={menuOpen || undefined}>
+      <div className="sidebar-head">
+        <span className="brand">
+          <BrandMark />
+          <span className="sidebar-label">Order Plan</span>
+        </span>
+        <button
+          ref={menuButtonRef}
+          type="button"
+          className="sidebar-menu"
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={menuOpen}
+          aria-controls="main-nav"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <Icon name={menuOpen ? 'close' : 'menu'} size={20} />
+        </button>
+      </div>
+      <nav id="main-nav" aria-label="Main">
+        {PAGES.map((p) => (
+          <NavLink
+            key={p.to}
+            to={p.to}
+            end={p.end}
+            title={folded ? p.name : undefined}
+            aria-label={folded ? p.name : undefined}
+            className={({ isActive }) => (isActive || (p.to === '/history' && onRun) ? 'active' : undefined)}
+            onClick={() => setMenuOpen(false)}
+          >
+            <Icon name={p.icon} size={18} />
+            <span className="sidebar-label">{p.name}</span>
+          </NavLink>
+        ))}
+      </nav>
+      <button
+        type="button"
+        className="sidebar-fold"
+        aria-label={folded ? 'Expand sidebar' : 'Collapse sidebar'}
+        title={folded ? 'Expand sidebar' : undefined}
+        onClick={toggleFolded}
+      >
+        <Icon name="chevronLeft" size={18} />
+        <span className="sidebar-label">Collapse</span>
+      </button>
+    </aside>
+  )
+}

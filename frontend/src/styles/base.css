@@ -125,21 +125,49 @@ p {
 
 /* ---- Shell -------------------------------------------------------------------------------- */
 
-.topbar {
+/* The sidebar, then the page. min-width: 0 keeps a wide table scrolling inside the page instead of widening it. */
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.shell-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The dark sidebar (components/Sidebar.tsx): 210px open, 60px folded to icons. */
+.sidebar {
   position: sticky;
   top: 0;
   z-index: 30;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 28px;
-  min-height: 56px;
-  padding: 0 32px;
+  flex: none;
+  flex-direction: column;
+  gap: 20px;
+  width: 210px;
+  height: 100vh;
+  height: 100dvh; /* the visible height on tablets whose address bar comes and goes */
+  padding: 16px 10px;
+  overflow: hidden;
   color: #fff;
   background: var(--ink);
+  transition: width 0.15s ease;
 }
 
-.topbar .brand {
+.sidebar[data-folded] {
+  width: 60px;
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 8px;
+}
+
+.sidebar .brand {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -150,35 +178,61 @@ p {
   white-space: nowrap;
 }
 
-.topbar nav {
+.sidebar nav {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 4px;
 }
 
-.topbar nav a {
+/* Icon at 11px in from a 40px-wide row, so it stays put when the sidebar folds. */
+.sidebar nav a,
+.sidebar-fold {
   display: flex;
   align-items: center;
+  gap: 12px;
+  width: 100%;
   min-height: 40px;
-  padding: 8px 12px;
+  padding: 8px 11px;
+  font: inherit;
   font-size: 14px;
   font-weight: 500;
   color: var(--on-dark-muted);
   text-decoration: none;
   white-space: nowrap;
+  background: transparent;
+  border: 0;
   border-radius: 6px;
 }
 
-.topbar nav a:hover {
+.sidebar nav a:hover,
+.sidebar-fold:hover {
   color: #fff;
 }
 
-.topbar nav a.active {
+.sidebar nav a.active {
   color: #fff;
   background: var(--ink-2);
 }
 
-.topbar :focus-visible {
+.sidebar-fold {
+  margin-top: auto;
+  cursor: pointer;
+}
+
+.sidebar[data-folded] .sidebar-label {
+  display: none;
+}
+
+.sidebar[data-folded] .sidebar-fold svg {
+  transform: rotate(180deg);
+}
+
+/* Narrow screens only (below). */
+.sidebar-menu {
+  display: none;
+}
+
+.sidebar :focus-visible {
   outline-color: #fff;
 }
 
@@ -892,8 +946,58 @@ tr.expanded-row:hover {
 /* ---- Small screens and motion ------------------------------------------------------------- */
 
 @media (max-width: 720px) {
-  .topbar {
+  /* No room for a sidebar: a slim bar on top whose menu button opens the links as a panel over the page. */
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebar,
+  .sidebar[data-folded] {
+    gap: 0;
+    width: auto;
+    height: auto;
     padding: 8px 16px;
+    overflow: visible;
+  }
+
+  .sidebar-head {
+    padding: 0;
+  }
+
+  .sidebar[data-folded] .sidebar-label {
+    display: inline;
+  }
+
+  .sidebar-menu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    color: #fff;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+  }
+
+  .sidebar nav {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: none;
+    padding: 4px 16px 12px;
+    background: var(--ink);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .sidebar[data-menu-open] nav {
+    display: flex;
+  }
+
+  .sidebar-fold {
+    display: none;
   }
 
   .page,

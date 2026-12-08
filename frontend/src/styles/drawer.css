@@ -1,10 +1,10 @@
 /*
- * SKU detail drawer (docs/redesign/README.md section 4, mockups/SkuDrawer.dc.html): 480px, fixed on the right under
- * the 56px top bar, sliding over the plan table. Classes are prefixed dr- so the older .detail rules don't apply.
+ * SKU detail drawer (docs/redesign/README.md section 4, mockups/SkuDrawer.dc.html): 480px, fixed on the right at full
+ * height, sliding over the plan table. Classes are prefixed dr- so the older .detail rules don't apply.
  */
 .dr {
   position: fixed;
-  top: 56px;
+  top: 0;
   right: 0;
   bottom: 0;
   z-index: 25;
@@ -702,7 +702,6 @@ button.link-button.dr-show-all {
 
 @media (max-width: 720px) {
   .dr {
-    top: 0;
     z-index: 40;
     width: 100%;
     border-left: none;

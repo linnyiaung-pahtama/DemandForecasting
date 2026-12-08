@@ -64,7 +64,7 @@ Replace the "stock-ledger" theme with these tokens and rebuild the base element 
 
 ## 2. App shell (`App.tsx`)
 
-- Dark top bar (`--ink`, 56px): brand mark (carton outline in `--brand-mark`) + "Order Plan", then nav: **New plan**, **Runs** (was History, route stays `/history`), **Principal settings**. Active item: `--ink-2` background, white text. "Runs" is also active on run pages.
+- Dark top bar (`--ink`, 56px), since replaced by a sidebar that folds to icons (`docs/superpowers/specs/2026-12-08-sidebar-nav-design.md`): brand mark (carton outline in `--brand-mark`) + "Order Plan", then nav: **New plan**, **Runs** (was History, route stays `/history`), **Principal settings**. Active item: `--ink-2` background, white text. "Runs" is also active on run pages.
 - **Run header** (new shared component, e.g. `components/RunHeader.tsx`, used by the plan and principal summary pages): white band with
   - breadcrumb "Runs › Run #N",
   - title "Plan for {plan date}" + "Latest run" badge when it is the newest run,

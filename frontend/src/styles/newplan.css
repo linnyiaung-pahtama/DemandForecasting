@@ -420,7 +420,7 @@
 
 .np-ready {
   position: sticky;
-  top: 80px;
+  top: 24px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -515,7 +515,12 @@ button.np-calculate {
 
 /* ---- Narrow screens ----------------------------------------------------------------------- */
 
-@media (max-width: 1000px) {
+/* The page is a size container, so the checklist moves under the steps by the room beside the sidebar. */
+.page.page-form {
+  container-type: inline-size;
+}
+
+@container (max-width: 936px) {
   .np-layout {
     grid-template-columns: minmax(0, 1fr);
   }
