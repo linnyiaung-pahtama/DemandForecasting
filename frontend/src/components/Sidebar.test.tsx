@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import Sidebar from './Sidebar'
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Sidebar />
+    </MemoryRouter>,
+  )
+}
+
+const sidebar = () => document.querySelector('aside.sidebar') as HTMLElement
+
+describe('Sidebar', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(cleanup)
+
+  it('links to each page', () => {
+    renderAt('/')
+    const hrefs = { 'New plan': '/', Runs: '/history', 'Principal settings': '/settings' }
+    for (const [name, href] of Object.entries(hrefs)) {
+      expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(href)
+    }
+  })
+
+  it("keeps Runs active on a run's pages", () => {
+    renderAt('/runs/12/commits')
+    expect(screen.getByRole('link', { name: 'Runs' }).classList.contains('active')).toBe(true)
+    expect(screen.getByRole('link', { name: 'New plan' }).classList.contains('active')).toBe(false)
+  })
+
+  it('folds and remembers it', () => {
+    renderAt('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(localStorage.getItem('orderplan.sidebar')).toBe('folded')
+    expect(sidebar().hasAttribute('data-folded')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    expect(localStorage.getItem('orderplan.sidebar')).toBe('open')
+    expect(sidebar().hasAttribute('data-folded')).toBe(false)
+  })
+
+  // jsdom doesn't load the CSS that hides the labels when folded, so check the names the links carry themselves.
+  it('starts folded when saved, naming each link on hover', () => {
+    localStorage.setItem('orderplan.sidebar', 'folded')
+    renderAt('/')
+    expect(sidebar().hasAttribute('data-folded')).toBe(true)
+    for (const name of ['New plan', 'Runs', 'Principal settings']) {
+      const link = screen.getByRole('link', { name })
+      expect(link.getAttribute('aria-label')).toBe(name)
+      expect(link.getAttribute('title')).toBe(name)
+    }
+  })
+
+  it('shows no hover names when open', () => {
+    renderAt('/')
+    expect(screen.getByRole('link', { name: 'Runs' }).hasAttribute('title')).toBe(false)
+  })
+
+  it('closes the narrow-screen menu after picking a page', () => {
+    renderAt('/')
+    const menu = screen.getByRole('button', { name: 'Open menu' })
+    fireEvent.click(menu)
+    expect(sidebar().hasAttribute('data-menu-open')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Close menu' }).getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(screen.getByRole('link', { name: 'Runs' }))
+    expect(sidebar().hasAttribute('data-menu-open')).toBe(false)
+  })
+
+  it('closes the menu on Esc, back on its button', () => {
+    renderAt('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(sidebar().hasAttribute('data-menu-open')).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open menu' }))
+  })
+
+  it('closes the menu on a click outside it', () => {
+    renderAt('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    fireEvent.pointerDown(document.body)
+    expect(sidebar().hasAttribute('data-menu-open')).toBe(false)
+  })
+})
