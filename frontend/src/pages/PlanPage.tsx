@@ -23,6 +23,7 @@ import {
 } from '../lib/format'
 import {
   addWeeks,
+  arrivalsByMonth,
   arrivalsByWeek,
   commitCartons,
   hasOrderPlan,
@@ -74,7 +75,7 @@ const COLUMN_GROUPS: { key: ColumnGroup; label: string; short: string }[] = [
   { key: 'actual', label: 'Actual sales', short: 'Actual' },
   { key: 'forecast', label: 'Sales forecast', short: 'Forecast' },
   // The stock group's label names its third column, which differs by mode (see ColumnsMenu).
-  { key: 'stock', label: 'Available, buffer, order-up-to', short: 'Available' },
+  { key: 'stock', label: 'Inventory, buffer, order-up-to', short: 'Inventory' },
   { key: 'settings', label: 'Principal settings', short: 'Settings' },
 ]
 
@@ -623,7 +624,7 @@ function ColumnsMenu({
               checked={shown[g.key]}
               onChange={(e) => onChange({ ...shown, [g.key]: e.target.checked })}
             />
-            {g.key === 'stock' ? `Available, buffer, ${LEVEL_LABEL[mode].toLowerCase()}` : g.label}
+            {g.key === 'stock' ? `Inventory, buffer, ${LEVEL_LABEL[mode].toLowerCase()}` : g.label}
           </label>
         ))}
         <p className="op-columns-note">With Actual sales or Sales forecast on, their monthly figures replace the mini chart.</p>
@@ -929,8 +930,13 @@ function PlanTable({
             )}
             {shown.stock && (
               <>
-                <th rowSpan={headRows} scope="col" className="num op-gs op-sec-stock">
-                  Available
+                <th
+                  rowSpan={headRows}
+                  scope="col"
+                  className="num op-gs op-sec-stock"
+                  title="On hand now (PG + PDG sellable) plus all stock in transit, commits included"
+                >
+                  Inventory
                 </th>
                 <th
                   rowSpan={headRows}
@@ -1158,9 +1164,19 @@ function PlanRow({
           q={q}
         />
       ) : (
-        (view.months ?? []).map((m, i) => (
-          <MonthCell key={m.month} month={m} groupStart={i === 0} stock={stockLines?.[i]} q={q} />
-        ))
+        (() => {
+          const byMonth = arrivalsByMonth(skuArrivals(s, plan.plan_date))
+          return (view.months ?? []).map((m, i) => (
+            <MonthCell
+              key={m.month}
+              month={m}
+              groupStart={i === 0}
+              arriving={byMonth.get(m.month)}
+              stock={stockLines?.[i]}
+              q={q}
+            />
+          ))
+        })()
       )}
       <td className="num op-gs op-total">{view.total === null ? '—' : <QtyText q={q} cartons={view.total} />}</td>
       <td className="op-gs">
@@ -1282,19 +1298,23 @@ function SalesCells({
 
 /**
  * One month's order: "—" when no order is calculated, a muted dot in a month without an order, else the month's
- * total as the order pill with its order dates on one line below ("12 · 26 Oct").
+ * total as the order pill with its order dates on one line below ("12 · 26 Oct"). Then the SIT and commits landing
+ * in the month ("+143 ctn arriving"), and the inventory left at its end.
  */
 function MonthCell({
   month,
   groupStart,
+  arriving,
   stock,
   q,
 }: {
   month: MonthPlan
   groupStart: boolean
+  arriving?: WeekArrivals
   stock?: ReactNode
   q: Qty
 }) {
+  const arrivalLines = arriving && <ArrivalLines arriving={arriving} when={`in ${monthLabel(month.month)}`} q={q} />
   const kind = orderCell(month)
   const gs = ` ${monthTone(month.month)}${groupStart ? ' op-gs' : ''}`
   if (kind === 'blocked') {
@@ -1302,6 +1322,7 @@ function MonthCell({
       <td className={`num op-muted${gs}`}>
         <span aria-hidden="true">—</span>
         <span className="visually-hidden">Not calculated</span>
+        {arrivalLines}
       </td>
     )
   }
@@ -1312,6 +1333,7 @@ function MonthCell({
           ·
         </span>
         <span className="visually-hidden">Not an order month</span>
+        {arrivalLines}
         {stock}
       </td>
     )
@@ -1324,6 +1346,7 @@ function MonthCell({
       {total > 0 ? <span className="order-pill op-month-pill"><QtyText q={q} cartons={total} /></span> : <span className="op-muted">0</span>}
       {moq && <MoqTag />}
       {dates && <div className="op-sub">{dates}</div>}
+      {arrivalLines}
       {stock}
     </td>
   )
@@ -1340,10 +1363,28 @@ function StockLine({ value, end, flagOut, q }: { value: number | null; end: stri
   return (
     <div
       className={`op-stock-line${out ? ' out' : ''}`}
-      title={out ? `Out of stock by ${fmtDate(end)}` : `Stock left at the end of ${fmtDate(end)}`}
+      title={out ? `Out of stock by ${fmtDate(end)}` : `Inventory expected on hand at the end of ${fmtDate(end)}`}
     >
-      {out ? 'Out of stock' : <>Stock <QtyText q={q} cartons={q.unit === 'pcs' ? value : rounded} /></>}
+      {out ? 'Out of stock' : <>Inventory: <QtyText q={q} cartons={q.unit === 'pcs' ? value : rounded} /></>}
     </div>
+  )
+}
+
+/** The SIT and commits landing in a month or week column: "+143 ctn arriving", "+50 ctn committed". */
+function ArrivalLines({ arriving, when, q }: { arriving: WeekArrivals; when: string; q: Qty }) {
+  return (
+    <>
+      {arriving.sit !== 0 && (
+        <div className="op-arrival" title={`Stock in transit arriving ${when}`}>
+          +<QtyText q={q} cartons={arriving.sit} /> arriving
+        </div>
+      )}
+      {arriving.commit !== 0 && (
+        <div className="op-arrival" title={`Commit arriving ${when}`}>
+          +<QtyText q={q} cartons={arriving.commit} /> committed
+        </div>
+      )}
+    </>
   )
 }
 
@@ -1376,20 +1417,7 @@ function WeekCells({
           const gs = ` ${monthTone(g.month)}${j === 0 ? ' op-gs' : ''}`
           const lines = byWeek.get(w) ?? []
           const arriving = arrivals.get(w) ?? { sit: 0, commit: 0 }
-          const arrivalLines = (
-            <>
-              {arriving.sit !== 0 && (
-                <div className="op-arrival" title={`Stock in transit arriving the week of ${fmtDate(w)}`}>
-                  +<QtyText q={q} cartons={arriving.sit} /> arriving
-                </div>
-              )}
-              {arriving.commit !== 0 && (
-                <div className="op-arrival" title={`Commit arriving the week of ${fmtDate(w)}`}>
-                  +<QtyText q={q} cartons={arriving.commit} /> committed
-                </div>
-              )}
-            </>
-          )
+          const arrivalLines = <ArrivalLines arriving={arriving} when={`the week of ${fmtDate(w)}`} q={q} />
           if (blocked) {
             return (
               <td key={w} className={`num${gs}`}>

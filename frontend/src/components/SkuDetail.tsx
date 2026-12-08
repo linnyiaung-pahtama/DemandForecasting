@@ -264,7 +264,7 @@ function KeyFigures({ sku, planDate, mode, q }: { sku: SkuResult; planDate: stri
     <dl className="dr-figs">
       {nextFigure}
       <Figure
-        label="Available"
+        label="Inventory"
         value={<QtyText q={q} cartons={sku.available} />}
         note={
           <>

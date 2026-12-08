@@ -11,6 +11,7 @@ import {
   orderDateLabel,
   ordersByWeek,
   arrivalsByWeek,
+  arrivalsByMonth,
   skuArrivals,
   placedOrders,
   planWeeks,
@@ -299,6 +300,24 @@ describe('arrivalsByWeek', () => {
       ['2026-10-12', { sit: 7, commit: 0 }],
       ['2026-10-26', { sit: 7, commit: 0 }],
     ])
+  })
+})
+
+describe('arrivalsByMonth', () => {
+  it('adds up the arrivals of each calendar month by arrival day, SIT and commits apart', () => {
+    const byMonth = arrivalsByMonth([
+      { date: '2026-10-12', cartons: 143, source: 'sit' },
+      { date: '2026-10-26', cartons: 7, source: 'commit' },
+      { date: '2026-11-02', cartons: 5, source: 'sit' },
+    ])
+    expect([...byMonth]).toEqual([
+      ['2026-10', { sit: 143, commit: 7 }],
+      ['2026-11', { sit: 5, commit: 0 }],
+    ])
+  })
+
+  it('goes by the arrival day, not its week: a week starting 30 Nov that lands on 1 Dec counts in December', () => {
+    expect([...arrivalsByMonth([{ date: '2026-12-01', cartons: 4 }])]).toEqual([['2026-12', { sit: 4, commit: 0 }]])
   })
 })
 describe('rowKey', () => {

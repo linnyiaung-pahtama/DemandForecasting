@@ -149,7 +149,7 @@ def test_sku_plan_keeps_sit_and_commits_apart(client):
                                 if r[1] == CODE and r[2] == "Yangon")))
     sku = _row(run, "YGN")
     assert row["Commit"] == 50 and row["SIT"] == pytest.approx(sku["sit"] - 50)
-    assert row["Available"] == pytest.approx(sku["available"])   # still sellable + SIT + commits
+    assert row["Inventory"] == pytest.approx(sku["available"])   # still sellable + SIT + commits
 
 # ---- changing a saved plan's commits ------------------------------------------------------------
 

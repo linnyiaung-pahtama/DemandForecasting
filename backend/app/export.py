@@ -84,12 +84,12 @@ def build_export(run: RunRecord) -> bytes:
             sku.order_cycle_weeks, sku.next_calc_date])
     ws = wb.active
     ws.title = "SKU Plan"
-    formats = {name: TWO_DECIMALS for name in ["Sellable", "PG Sellable", "PDG Sellable", "SIT", "Commit", "Available",
+    formats = {name: TWO_DECIMALS for name in ["Sellable", "PG Sellable", "PDG Sellable", "SIT", "Commit", "Inventory",
                                        "PG Non-Sellable", "PDG Non-Sellable", *month_headers, "Avg Sales", "Buffer",
                                        "Target"]}
     formats["Stock Cover (months)"] = ONE_DECIMAL
     _write_sheet(ws, ["Principal", "SAP Code", "Region", "Description", "Status", "Zero Forecast", "Sellable",
-                      "PG Sellable", "PDG Sellable", "SIT", "Commit", "Available", "PG Non-Sellable",
+                      "PG Sellable", "PDG Sellable", "SIT", "Commit", "Inventory", "PG Non-Sellable",
                       "PDG Non-Sellable", *month_headers, "Valid Values", "Avg Sales", "Holding (days)", "Buffer", "Target",
                       "Required", "MOQ", "MOQ Applied", "Order Qty", "Stock Cover (months)",
                       "Lead Time (days)", "Order Cycle (weeks)", "Next Calculation Date"], sku_rows, formats)
@@ -114,9 +114,9 @@ def build_export(run: RunRecord) -> bytes:
                          level_of(sku), *orders, total, status.value if status else None])
         _write_sheet(wb.create_sheet(title),
                      ["Principal", "SAP Code", "Region", "Description", "MOQ", "Holding (days)", "Lead Time (days)",
-                      "Order Cycle (weeks)", *month_headers, "Avg Sales", "Buffer", "Available", level,
+                      "Order Cycle (weeks)", *month_headers, "Avg Sales", "Buffer", "Inventory", level,
                       *[f"{h} {column}" for h in plan_headers], "12-Month Total", "Status"], rows,
-                     {name: TWO_DECIMALS for name in [*month_headers, "Avg Sales", "Buffer", "Available", level]})
+                     {name: TWO_DECIMALS for name in [*month_headers, "Avg Sales", "Buffer", "Inventory", level]})
 
     month_sheet("12-Month Plan", "Order Demand Forecast", lambda s: s.monthly, lambda s: s.status,
                 "Target", lambda s: s.target)

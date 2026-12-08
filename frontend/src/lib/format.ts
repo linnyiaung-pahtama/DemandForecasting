@@ -165,8 +165,8 @@ export function orderExplanation(r: SkuResult, planDate: string, mode: PlanMode 
   // Runs saved before the stock reports have no PG/PDG breakdown: they keep the single sellable figure.
   const available =
     r.pg_sellable !== null && r.pdg_sellable !== null
-      ? `Available = ${fmtExact(r.pg_sellable)} PG sellable + ${fmtExact(r.pdg_sellable)} PDG sellable + ${fmtExact(r.sit)} SIT = ${fmtExact(r.available)}`
-      : `Available = ${fmtExact(r.sellable)} sellable + ${fmtExact(r.sit)} SIT = ${fmtExact(r.available)}`
+      ? `Inventory = ${fmtExact(r.pg_sellable)} PG sellable + ${fmtExact(r.pdg_sellable)} PDG sellable + ${fmtExact(r.sit)} SIT = ${fmtExact(r.available)}`
+      : `Inventory = ${fmtExact(r.sellable)} sellable + ${fmtExact(r.sit)} SIT = ${fmtExact(r.available)}`
 
   // The order demand forecast tops stock up to the buffer (its target); the order plan tops it up to the
   // order-up-to level. The steps are otherwise the same.
@@ -190,7 +190,7 @@ export function orderExplanation(r: SkuResult, planDate: string, mode: PlanMode 
     }
     lines.push(available)
     if (required === 0) {
-      lines.push(`Required = 0 (available already covers the ${plan ? 'order-up-to level' : 'buffer'})`)
+      lines.push(`Required = 0 (inventory already covers the ${plan ? 'order-up-to level' : 'buffer'})`)
     } else {
       const gap = level - r.available
       const roundedUp = Math.abs(gap - required) > EPSILON

@@ -56,7 +56,7 @@ def test_export_v2_sheets_and_values(db):
     header = [cell.value for cell in ws[1]]
     assert header == [
         "Principal", "SAP Code", "Region", "Description", "Status", "Zero Forecast", "Sellable", "PG Sellable", "PDG Sellable",
-        "SIT", "Commit", "Available", "PG Non-Sellable", "PDG Non-Sellable",
+        "SIT", "Commit", "Inventory", "PG Non-Sellable", "PDG Non-Sellable",
         "Jul 2026 Actual", "Aug 2026 Actual", "Sep 2026 Actual",
         "Oct 2026 Sales Forecast", "Nov 2026 Sales Forecast", "Dec 2026 Sales Forecast",
         "Valid Values", "Avg Sales", "Holding (days)", "Buffer", "Target", "Required", "MOQ", "MOQ Applied",
@@ -166,7 +166,7 @@ def test_export_number_formats():
     header = [c.value for c in ws[1]]
     row = next(r for r in ws.iter_rows(min_row=2) if r[1].value == "3102111001")
     fmt = {h: c.number_format for h, c in zip(header, row)}
-    for name in ("Sellable", "SIT", "Available", "Jul 2026 Actual", "Aug 2026 Actual", "Sep 2026 Actual",
+    for name in ("Sellable", "SIT", "Inventory", "Jul 2026 Actual", "Aug 2026 Actual", "Sep 2026 Actual",
                  "Oct 2026 Sales Forecast", "Nov 2026 Sales Forecast", "Dec 2026 Sales Forecast", "Avg Sales", "Buffer", "Target"):
         assert fmt[name] == "0.00", name
     assert fmt["Stock Cover (months)"] == "0.0"
@@ -208,8 +208,8 @@ SALES_HEADERS = ["Jul 2026 Actual", "Aug 2026 Actual", "Sep 2026 Actual",
                  "Oct 2026 Sales Forecast", "Nov 2026 Sales Forecast", "Dec 2026 Sales Forecast"]
 PLAN_SETTINGS_HEADERS = ["Principal", "SAP Code", "Region", "Description", "MOQ", "Holding (days)", "Lead Time (days)",
                          "Order Cycle (weeks)"]
-STOCK_HEADERS = ["Avg Sales", "Buffer", "Available", "Target"]
-PLAN_STOCK_HEADERS = ["Avg Sales", "Buffer", "Available", "Order-Up-To"]   # the order plan tops up to the order-up-to level
+STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "Target"]
+PLAN_STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "Order-Up-To"]   # the order plan tops up to the order-up-to level
 SETTINGS_USED_HEADERS = ["Principal", "Holding (days)", "MOQ", "Lead Time (days)", "Order Cycle (weeks)"]
 SUMMARY_HEADERS = [
     "Principal", "Holding (days)", "Order Cycle (weeks)", "SKUs", "SKUs to Order", "Total Order Qty",

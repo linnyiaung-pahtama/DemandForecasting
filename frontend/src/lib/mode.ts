@@ -233,6 +233,19 @@ export function arrivalsByWeek(arrivals: SitArrival[]): Map<string, WeekArrivals
   return byWeek
 }
 
+/** Cartons arriving in each calendar month ("2026-10"), by arrival day, with the file's SIT and commits apart. */
+export function arrivalsByMonth(arrivals: SitArrival[]): Map<string, WeekArrivals> {
+  const byMonth = new Map<string, WeekArrivals>()
+  for (const a of arrivals) {
+    const key = a.date.slice(0, 7)
+    const month = byMonth.get(key) ?? { sit: 0, commit: 0 }
+    if (a.source === 'commit') month.commit += a.cartons
+    else month.sit += a.cartons
+    byMonth.set(key, month)
+  }
+  return byMonth
+}
+
 /** An order's day for the month cell, e.g. "7 Dec". */
 export function orderDateLabel(o: OrderLine): string {
   return fmtDate(o.date).replace(/ \d{4}$/, '')
