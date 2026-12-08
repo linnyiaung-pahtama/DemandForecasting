@@ -18,6 +18,7 @@ import {
   slotState,
   slotWarnings,
   splitInspectWarnings,
+  templateUrl,
   type Slot,
   type SlotKey,
   type SlotState,
@@ -108,6 +109,7 @@ function FileSlot({
 }) {
   const inputId = useId()
   const [dragging, setDragging] = useState(false)
+  const template = templateUrl(slot.key)
 
   function onDragOver(e: DragEvent) {
     if (disabled || !e.dataTransfer.types.includes('Files')) return
@@ -160,6 +162,13 @@ function FileSlot({
             {warnings[0].message}
             {warnings.length > 1 && ` (and ${plural(warnings.length - 1, 'more warning')} under Warnings)`}
           </span>
+        )}
+        {template && (
+          <a className="np-template" href={template} download>
+            <Icon name="download" size={14} />
+            Download template
+            <span className="visually-hidden"> for {slot.label}</span>
+          </a>
         )}
       </div>
       <label className={`np-choose${disabled ? ' disabled' : ''}`} htmlFor={inputId}>

@@ -18,6 +18,15 @@ export const SLOTS: Slot[] = [
   { key: 'sit', label: 'Stock in Transit', prefix: 'Stock in Transit file' },
 ]
 
+// The backend's template name per file; the Actual Sales file is a system export, so it has none.
+const TEMPLATES: Record<SlotKey, string | null> = { data: 'forecast', sales: null, pg: 'pg', pdg: 'pdg', sit: 'sit' }
+
+/** Where to download a blank template for the file, or null when it has none. */
+export function templateUrl(key: SlotKey): string | null {
+  const kind = TEMPLATES[key]
+  return kind === null ? null : `/api/templates/${kind}`
+}
+
 /**
  * A file slot's state: nothing chosen, chosen but not read yet (waiting for the other files, or for a file with a
  * problem to be replaced), being read, read cleanly, read with file-level warnings, or the file that could not be read.

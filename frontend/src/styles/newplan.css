@@ -195,6 +195,22 @@
   color: var(--danger);
 }
 
+/* A blank template of the file, laid out as the tool reads it. */
+.np-template {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--action);
+  text-decoration: none;
+}
+
+.np-template:hover {
+  text-decoration: underline;
+}
+
 /* Choose / Replace: a label for the visually hidden file input, styled as a secondary button. */
 .np-choose {
   display: inline-flex;

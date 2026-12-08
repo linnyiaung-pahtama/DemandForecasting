@@ -6,7 +6,9 @@ import {
   monthRange,
   planDateNote,
   plural,
+  SLOTS,
   slotFact,
+  templateUrl,
   slotState,
   slotWarnings,
   splitInspectWarnings,
@@ -197,5 +199,17 @@ describe('plural', () => {
     expect(plural(0, 'commit')).toBe('0 commits')
     expect(plural(1200, 'SKU')).toBe('1,200 SKUs')
     expect(plural(2, 'principal has', 'principals have')).toBe('2 principals have')
+  })
+})
+
+describe('templateUrl', () => {
+  it('offers a template for every file except the Actual Sales export', () => {
+    expect(SLOTS.map((s) => [s.key, templateUrl(s.key)])).toEqual([
+      ['data', '/api/templates/forecast'],
+      ['sales', null],
+      ['pg', '/api/templates/pg'],
+      ['pdg', '/api/templates/pdg'],
+      ['sit', '/api/templates/sit'],
+    ])
   })
 })

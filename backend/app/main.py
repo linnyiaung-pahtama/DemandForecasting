@@ -17,11 +17,12 @@ from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, Commit, InputFil
                         RunRecord, SettingsLogEntry, SkuOption, StockResult, SupplierSettings,
                         SupplierSettingView, SupplierSummary)
 from app.parsing import drop_unused_warnings, parse_input
-from app.repository import Repository
+from app.repository import Repository, now_myanmar
 from app.sales import actual_cartons, parse_sales
 from app.sit import SIT_NAME, apply_sit, parse_sit
 from app.stock import PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg
 from app.summary import summarize_suppliers
+from app.templates import build_template
 
 MIN_HOLDING, MAX_HOLDING = 15, 720  # days (half a month to 24 months)
 MAX_LEAD_TIME_DAYS = 365
@@ -225,6 +226,17 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     @app.get("/api/runs/{run_id}/suppliers", response_model=list[SupplierSummary])
     def run_suppliers(run_id: int) -> list[SupplierSummary]:
         return summarize_suppliers(get_run_or_404(run_id).result)
+
+    @app.get("/api/templates/{kind}")
+    def template(kind: str):
+        """A blank template for the Sales Forecast file ("forecast"), PG Expiry Check ("pg"), PDG Stock List ("pdg")
+        or Stock in Transit file ("sit"), dated today in Myanmar time."""
+        try:
+            filename, content = build_template(kind, now_myanmar().date())
+        except KeyError:
+            raise HTTPException(status_code=404, detail="No template for that file") from None
+        return Response(content=content, media_type=XLSX_MEDIA_TYPE,
+                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
     @app.get("/api/runs/{run_id}/export")
     def export_run(run_id: int) -> Response:

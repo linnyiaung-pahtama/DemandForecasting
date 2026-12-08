@@ -62,6 +62,13 @@ Then open http://localhost:5173. The frontend forwards `/api` requests to the ba
 
 Each cycle needs five files. All five are required, because a missing stock report or stock in transit file would make a whole group of SKUs look empty and over-order. In the API they are the multipart fields `data_file`, `sales_file`, `pg_file`, `pdg_file` and `sit_file`.
 
+**Templates.** New plan has a **Download template** link under every file except the Actual Sales file (a system export). Each template is a blank `.xlsx` with exactly the sheet layout and headers the tool reads, plus a "How to fill" sheet, dated from the day it is downloaded (Myanmar time); fill in one row per SKU (or stock line) and upload it. They come from `GET /api/templates/{forecast|pg|pdg|sit}`.
+
+- **Sales Forecast:** the `Data` sheet with `SAP Code`, `By Principal`, `Description`, `UOM`, this month's MTD column (MTD up to yesterday, so the default plan date is today) and the weekly forecast for this month and the 11 after it, under `YGN IMS` and `MDY IMS`. It has no monthly forecast columns: each month is the sum of its weeks (see [Weekly forecast](#weekly-forecast)).
+- **PG Expiry Check:** `Item Code`, `BranchName`, `Location` (a Sellable / Non-Sellable drop-down) and `Ctn`.
+- **PDG Stock List:** `StockCode`, `WH B` (Yangon / Mandalay drop-down), `Bin_Qty`, `U_Ratio` and `Sell or Non` (blank or Non).
+- **Stock in Transit:** `SAP Code`, `Description` (not read) and the `<Month> W<n> Arrival` columns for this month and the next 2, under `YGN` and `MDY`.
+
 ### Sales Forecast file
 
 Only the `Data` sheet is read; all other sheets are ignored. Layout: row 1 empty, row 2 column totals (ignored), row 3 headers, one SKU per row from row 4. The tool matches headers tolerantly (extra spaces are fine) and finds the forecast and month-to-date columns by pattern, so next month's file works unchanged.
