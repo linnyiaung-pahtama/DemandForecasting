@@ -5,6 +5,8 @@ import Icon from '../components/Icon'
 import ModeSwitch from '../components/ModeSwitch'
 import SkuDetail from '../components/SkuDetail'
 import StatusChip from '../components/StatusChip'
+import QtyText from '../components/QtyText'
+import UnitSwitch from '../components/UnitSwitch'
 import { filterSkus } from '../lib/filters'
 import {
   cityLabel,
@@ -13,7 +15,6 @@ import {
   fmtDate,
   fmtDayMonth,
   fmtHolding,
-  fmtQty,
   hasMonthly,
   monthLabel,
   monthTone,
@@ -57,6 +58,7 @@ import {
 import { ROW_PARAM, useRun } from '../lib/runContext'
 import { runWarnings } from '../lib/runInfo'
 import { addDays, monthEnd, stockAtEnds } from '../lib/stockByWeek'
+import { qtyFor, readUnit, UNIT_KEY, type Qty, type QtyUnit } from '../lib/units'
 import { usePlanMode } from '../lib/usePlanMode'
 import type { City, HoldingPlan, MonthPlan, RunRecord, SkuResult } from '../types'
 import '../styles/plan.css'
@@ -94,6 +96,22 @@ function saveColumns(shown: Record<ColumnGroup, boolean>) {
   }
 }
 
+function loadUnit(): QtyUnit {
+  try {
+    return readUnit(localStorage.getItem(UNIT_KEY))
+  } catch {
+    return 'ctn'
+  }
+}
+
+function saveUnit(unit: QtyUnit) {
+  try {
+    localStorage.setItem(UNIT_KEY, unit)
+  } catch {
+    // Storage blocked (private window): the choice just lasts until the page is left.
+  }
+}
+
 // The run layout loads the run and is keyed by run id, so switching runs starts this page afresh.
 export default function PlanPage() {
   const { run } = useRun()
@@ -114,6 +132,11 @@ function PlanView({ run }: { run: RunRecord }) {
   function setShown(next: Record<ColumnGroup, boolean>) {
     setShownState(next)
     saveColumns(next)
+  }
+  const [unit, setUnitState] = useState(loadUnit)
+  function setUnit(next: QtyUnit) {
+    setUnitState(next)
+    saveUnit(next)
   }
   const [params, setParams] = useSearchParams()
 
@@ -242,6 +265,7 @@ function PlanView({ run }: { run: RunRecord }) {
           <div className="op-filter-row">
             <ModeSwitch mode={mode} onChange={setMode} />
             {mode === 'plan' && <ColumnSwitch view={columns} onChange={setColumns} />}
+            <UnitSwitch unit={unit} onChange={setUnit} />
             <InfoButton mode={mode} />
             <ColumnsMenu shown={shown} mode={mode} onChange={setShown} />
             <span className="op-rowcount">
@@ -305,6 +329,7 @@ function PlanView({ run }: { run: RunRecord }) {
               stock={mode === 'plan'}
               byCity={byCity}
               shown={shown}
+              unit={unit}
               selected={selected}
               onToggle={toggleRow}
               skuButtons={skuButtons.current}
@@ -321,7 +346,8 @@ function PlanView({ run }: { run: RunRecord }) {
             />
             <div className="op-legend">
               <span>
-                <span className="order-pill op-legend-pill">400</span> Cartons to order, with order dates below
+                <span className="order-pill op-legend-pill">400</span>{' '}
+                {unit === 'pcs' ? 'Pieces' : 'Cartons'} to order, with order dates below
               </span>
               <span>
                 <span className="op-swatch op-bar-actual" /> Actual sales
@@ -349,6 +375,7 @@ function PlanView({ run }: { run: RunRecord }) {
           sku={selectedSku}
           planDate={result.plan_date}
           mode={mode}
+          unit={unit}
           warnings={selectedWarnings}
           onClose={closeDetail}
         />
@@ -804,6 +831,7 @@ function PlanTable({
   stock,
   byCity,
   shown,
+  unit,
   selected,
   onToggle,
   skuButtons,
@@ -816,6 +844,7 @@ function PlanTable({
   stock: boolean // period cells also show the stock left at each period's end (order plan only)
   byCity: boolean
   shown: Record<ColumnGroup, boolean>
+  unit: QtyUnit
   selected: string | null
   onToggle: (key: string) => void
   skuButtons: Map<string, HTMLButtonElement>
@@ -905,7 +934,7 @@ function PlanTable({
                   rowSpan={headRows}
                   scope="col"
                   className="num op-sec-stock"
-                  title="Avg sales ÷ 30 × holding days, in cartons"
+                  title={`Avg sales ÷ 30 × holding days, in ${unit === 'pcs' ? 'pieces' : 'cartons'}`}
                 >
                   Buffer
                 </th>
@@ -1002,6 +1031,7 @@ function PlanTable({
                     periodEnds={periodEnds}
                     byCity={byCity}
                     shown={shown}
+                    unit={unit}
                     principalStart={i === 0}
                     selected={key === selected}
                     onToggle={() => onToggle(key)}
@@ -1037,6 +1067,7 @@ function PlanRow({
   periodEnds,
   byCity,
   shown,
+  unit,
   principalStart,
   selected,
   onToggle,
@@ -1049,6 +1080,7 @@ function PlanRow({
   periodEnds: string[] | null // the period columns' last days, for the stock lines; null without them
   byCity: boolean
   shown: Record<ColumnGroup, boolean>
+  unit: QtyUnit
   principalStart: boolean // the principal's first row: a stronger line above it
   selected: boolean
   onToggle: () => void
@@ -1059,10 +1091,12 @@ function PlanRow({
   const numbers = shown.actual || shown.forecast
   const committed = commitCartons(s)
   const settings = principalSettingsLine(s)
+  // Every quantity in the row in the chosen unit (cartons when the SKU has no UOM).
+  const q = qtyFor(unit, s.packing_size)
   // The stock line under each period's orders, in period column order (order plan only).
   const stockLines = periodEnds
     ? stockAtEnds(s, plan.plan_date, mode, periodEnds).map((value, i) => (
-        <StockLine key={periodEnds[i]} value={value} end={periodEnds[i]} flagOut={(s.avg_sales ?? 0) > 0} />
+        <StockLine key={periodEnds[i]} value={value} end={periodEnds[i]} flagOut={(s.avg_sales ?? 0) > 0} q={q} />
       ))
     : null
   return (
@@ -1092,15 +1126,15 @@ function PlanRow({
         {s.supplier}
       </td>
       {byCity && <td className="op-region">{cityLabel(s.city)}</td>}
-      <NextOrderCell next={next} />
+      <NextOrderCell next={next} q={q} />
       {numbers ? (
-        <SalesCells sku={s} plan={plan} actual={shown.actual} forecast={shown.forecast} />
+        <SalesCells sku={s} plan={plan} actual={shown.actual} forecast={shown.forecast} q={q} />
       ) : (
-        <DemandCell sku={s} plan={plan} />
+        <DemandCell sku={s} plan={plan} q={q} />
       )}
       {shown.settings && (
         <>
-          <td className="num op-gs op-sec-settings">{fmtQty(s.moq)}</td>
+          <td className="num op-gs op-sec-settings">{<QtyText q={q} cartons={s.moq} />}</td>
           <td className="num op-sec-settings">{fmtHolding(s.holding_days)}</td>
           <td className="num op-sec-settings">{s.lead_time_days === null ? '—' : `${s.lead_time_days} days`}</td>
           <td className="num op-sec-settings">{fmtCycleShort(s.order_cycle_weeks)}</td>
@@ -1108,9 +1142,9 @@ function PlanRow({
       )}
       {shown.stock && (
         <>
-          <td className="num op-gs op-sec-stock">{fmtQty(s.available)}</td>
-          <td className="num op-sec-stock">{s.buffer === null ? '—' : fmtQty(s.buffer)}</td>
-          <td className="num op-sec-stock">{view.level === null ? '—' : fmtQty(view.level)}</td>
+          <td className="num op-gs op-sec-stock">{<QtyText q={q} cartons={s.available} />}</td>
+          <td className="num op-sec-stock">{s.buffer === null ? '—' : <QtyText q={q} cartons={s.buffer} />}</td>
+          <td className="num op-sec-stock">{view.level === null ? '—' : <QtyText q={q} cartons={view.level} />}</td>
         </>
       )}
       {weekGroups ? (
@@ -1119,13 +1153,14 @@ function PlanRow({
           groups={weekGroups}
           arrivals={arrivalsByWeek(skuArrivals(s, plan.plan_date))}
           stock={stockLines}
+          q={q}
         />
       ) : (
         (view.months ?? []).map((m, i) => (
-          <MonthCell key={m.month} month={m} groupStart={i === 0} stock={stockLines?.[i]} />
+          <MonthCell key={m.month} month={m} groupStart={i === 0} stock={stockLines?.[i]} q={q} />
         ))
       )}
-      <td className="num op-gs op-total">{view.total === null ? '—' : fmtQty(view.total)}</td>
+      <td className="num op-gs op-total">{view.total === null ? '—' : <QtyText q={q} cartons={view.total} />}</td>
       <td className="op-gs">
         <div className="op-status">
           <StatusChip status={view.status} zeroForecast={s.zero_forecast} />
@@ -1140,7 +1175,7 @@ function PlanRow({
             </span>
           )}
           {committed > 0 && (
-            <span className="chip chip-blue" title={`${fmtQty(committed)} cartons committed`}>
+            <span className="chip chip-blue" title={`${q.fmt(committed)} ${q.word} committed`}>
               Commit
             </span>
           )}
@@ -1150,11 +1185,11 @@ function PlanRow({
   )
 }
 
-function NextOrderCell({ next }: { next: ReturnType<typeof nextOrder> }) {
+function NextOrderCell({ next, q }: { next: ReturnType<typeof nextOrder>; q: Qty }) {
   if (next.kind === 'order') {
     return (
       <td className="num op-gs">
-        <span className="order-pill">{fmtQty(next.qty)}</span>
+        <span className="order-pill"><QtyText q={q} cartons={next.qty} /></span>
         {next.moqApplied && <MoqTag />}
         <div className="op-sub">{fmtDayMonth(next.date)}</div>
       </td>
@@ -1187,7 +1222,7 @@ function MoqTag() {
 }
 
 /** The demand mini chart: actual months grey, forecast months blue, values not counted as a flat bar. */
-function DemandCell({ sku: s, plan }: { sku: SkuResult; plan: HoldingPlan }) {
+function DemandCell({ sku: s, plan, q }: { sku: SkuResult; plan: HoldingPlan; q: Qty }) {
   const bars = demandBars(s, plan.actual_months, plan.forecast_months)
   const title = demandTitle(bars)
   return (
@@ -1201,7 +1236,7 @@ function DemandCell({ sku: s, plan }: { sku: SkuResult; plan: HoldingPlan }) {
           />
         ))}
       </div>
-      <div className="op-sub">avg {s.avg_sales === null ? '—' : fmtQty(s.avg_sales)}</div>
+      <div className="op-sub">avg {s.avg_sales === null ? '—' : <QtyText q={q} cartons={s.avg_sales} />}</div>
     </td>
   )
 }
@@ -1212,11 +1247,13 @@ function SalesCells({
   plan,
   actual,
   forecast,
+  q,
 }: {
   sku: SkuResult
   plan: HoldingPlan
   actual: boolean
   forecast: boolean
+  q: Qty
 }) {
   const values = demandColumns(s, plan.actual_months, plan.forecast_months)
   const nActual = plan.actual_months.length
@@ -1231,11 +1268,11 @@ function SalesCells({
           className={`num ${isActual ? 'op-sec-actual' : 'op-sec-forecast'}${j === 0 || (!isActual && i === nActual) ? ' op-gs' : ''}${d?.valid ? '' : ' op-skipped'}`}
           title={d?.valid ? undefined : 'Not counted in the buffer (zero, negative or missing)'}
         >
-          {d === null || d.value === null ? '—' : fmtQty(d.value)}
+          {d === null || d.value === null ? '—' : <QtyText q={q} cartons={d.value} />}
         </td>
       ))}
       <td className={`num ${forecast ? 'op-sec-forecast' : 'op-sec-actual'}`}>
-        {s.avg_sales === null ? '—' : fmtQty(s.avg_sales)}
+        {s.avg_sales === null ? '—' : <QtyText q={q} cartons={s.avg_sales} />}
       </td>
     </>
   )
@@ -1245,7 +1282,17 @@ function SalesCells({
  * One month's order: "—" when no order is calculated, a muted dot in a month without an order, else the month's
  * total as the order pill with its order dates on one line below ("12 · 26 Oct").
  */
-function MonthCell({ month, groupStart, stock }: { month: MonthPlan; groupStart: boolean; stock?: ReactNode }) {
+function MonthCell({
+  month,
+  groupStart,
+  stock,
+  q,
+}: {
+  month: MonthPlan
+  groupStart: boolean
+  stock?: ReactNode
+  q: Qty
+}) {
   const kind = orderCell(month)
   const gs = ` ${monthTone(month.month)}${groupStart ? ' op-gs' : ''}`
   if (kind === 'blocked') {
@@ -1272,7 +1319,7 @@ function MonthCell({ month, groupStart, stock }: { month: MonthPlan; groupStart:
   const moq = month.moq_applied || placedOrders(month).some((o) => o.moq_applied)
   return (
     <td className={`num${gs}`}>
-      {total > 0 ? <span className="order-pill op-month-pill">{fmtQty(total)}</span> : <span className="op-muted">0</span>}
+      {total > 0 ? <span className="order-pill op-month-pill"><QtyText q={q} cartons={total} /></span> : <span className="op-muted">0</span>}
       {moq && <MoqTag />}
       {dates && <div className="op-sub">{dates}</div>}
       {stock}
@@ -1284,16 +1331,16 @@ function MonthCell({ month, groupStart, stock }: { month: MonthPlan; groupStart:
  * The stock left at the end of a period, under its orders: red at 0 when the SKU has demand (a SKU with nothing to
  * sell and no stock is not short); nothing before the plan date or when no order is calculated.
  */
-function StockLine({ value, end, flagOut }: { value: number | null; end: string; flagOut: boolean }) {
+function StockLine({ value, end, flagOut, q }: { value: number | null; end: string; flagOut: boolean; q: Qty }) {
   if (value === null) return null
-  const rounded = Math.round(value)
+  const rounded = Math.round(value) // whole cartons: out of stock is judged in cartons, whatever the unit shown
   const out = flagOut && rounded <= 0
   return (
     <div
       className={`op-stock-line${out ? ' out' : ''}`}
       title={out ? `Out of stock by ${fmtDate(end)}` : `Stock left at the end of ${fmtDate(end)}`}
     >
-      {out ? 'Out of stock' : `Stock ${fmtQty(rounded)}`}
+      {out ? 'Out of stock' : <>Stock <QtyText q={q} cartons={q.unit === 'pcs' ? value : rounded} /></>}
     </div>
   )
 }
@@ -1308,11 +1355,13 @@ function WeekCells({
   groups,
   arrivals,
   stock,
+  q,
 }: {
   months: MonthPlan[]
   groups: { month: string; weeks: string[] }[]
   arrivals: Map<string, WeekArrivals>
   stock: ReactNode[] | null // a stock line per week column, in column order
+  q: Qty
 }) {
   const blocked = months.some((m) => m.order === null)
   const byWeek = ordersByWeek(months)
@@ -1329,12 +1378,12 @@ function WeekCells({
             <>
               {arriving.sit !== 0 && (
                 <div className="op-arrival" title={`Stock in transit arriving the week of ${fmtDate(w)}`}>
-                  +{fmtQty(arriving.sit)} arriving
+                  +<QtyText q={q} cartons={arriving.sit} /> arriving
                 </div>
               )}
               {arriving.commit !== 0 && (
                 <div className="op-arrival" title={`Commit arriving the week of ${fmtDate(w)}`}>
-                  +{fmtQty(arriving.commit)} committed
+                  +<QtyText q={q} cartons={arriving.commit} /> committed
                 </div>
               )}
             </>
@@ -1353,7 +1402,7 @@ function WeekCells({
             <td key={w} className={`num${gs}`} title={lines.length > 0 ? lines.map((o) => fmtDate(o.date)).join(', ') : undefined}>
               {lines.map((o) => (
                 <div key={o.date} className="op-week-line">
-                  {o.qty > 0 ? <span className="order-pill">{fmtQty(o.qty)}</span> : <span className="op-muted">0</span>}
+                  {o.qty > 0 ? <span className="order-pill"><QtyText q={q} cartons={o.qty} /></span> : <span className="op-muted">0</span>}
                   {o.moq_applied && <MoqTag />}
                 </div>
               ))}

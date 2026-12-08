@@ -77,7 +77,8 @@ def _sales_forecast(wb: Workbook, today: date) -> None:
     _notes(wb, [
         "Sales Forecast file: only the Data sheet is read. One SKU per row from row 4.",
         "SAP Code: the SKU's code. By Principal: its principal. Description: its name. "
-        "UOM: pieces per carton (converts the Actual Sales file to cartons).",
+        "UOM: pieces per carton. It converts the Actual Sales file to cartons, and shows the plan in pieces when "
+        "Pcs is picked; a SKU with no UOM stays in cartons.",
         f"{mtd}: sets the plan month and the default plan date (the day after); its value is not used. "
         "Change the dates in the header if needed.",
         "Weekly forecast in cartons, under YGN IMS (Yangon) and MDY IMS (Mandalay). Weeks run Sunday to Saturday "

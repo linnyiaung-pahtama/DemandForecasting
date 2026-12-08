@@ -6,7 +6,6 @@ import {
   fmtCycle,
   fmtDate,
   fmtDayMonth,
-  fmtExact,
   fmtHolding,
   fmtQty,
   monthLabel,
@@ -32,7 +31,9 @@ import {
   type StockProjection,
 } from '../lib/stockByWeek'
 import type { ParseWarning, SkuResult } from '../types'
+import { qtyFor, type Qty, type QtyUnit } from '../lib/units'
 import Icon from './Icon'
+import QtyText from './QtyText'
 import StatusChip from './StatusChip'
 import '../styles/drawer.css'
 
@@ -40,6 +41,7 @@ interface Props {
   sku: SkuResult
   planDate: string
   mode: PlanMode // the page's mode: the order, status, arithmetic and 12 months shown are that plan's
+  unit: QtyUnit // the unit quantities show in; the Arithmetic tab stays in cartons, as calculated
   warnings: ParseWarning[] // warnings for this SAP code only
   onClose: () => void
 }
@@ -56,7 +58,7 @@ type TabId = (typeof TABS)[number]['id']
 const FIRST_ORDERS = 3 // orders listed under "Coming in and going out" before "Show all"
 
 /** The SKU detail drawer: slides over the plan table from the right; Esc or the close button closes it. */
-export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Props) {
+export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose }: Props) {
   const id = useId()
   const headingId = `${id}-title`
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -81,12 +83,14 @@ export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Pr
 
   const view = skuView(sku, mode)
   const peak = peakMessage(sku)
+  const q = qtyFor(unit, sku.packing_size)
   // An older run has no order plan: say so rather than show blanks next to the forecast's status.
   const noPlan = mode === 'plan' && sku.order_plan === null
   const sub = [
     sku.supplier,
     sku.city !== null ? cityLabel(sku.city) : null,
     sku.packing_size !== null ? `${fmtQty(sku.packing_size)} pcs per carton` : null,
+    unit === 'pcs' && q.unit === 'ctn' ? 'no UOM, so shown in cartons' : null,
   ].filter(Boolean)
 
   return (
@@ -123,7 +127,7 @@ export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Pr
 
       <div className="dr-body">
         {noPlan && <div className="alert warn">Recalculate to see the order plan.</div>}
-        <RunOutAlert sku={sku} planDate={planDate} />
+        <RunOutAlert sku={sku} planDate={planDate} q={q} />
         {peak && (
           <div className="alert warn">
             {peak}. The year&apos;s demand (avg sales × 12) is shared out by the weekly forecast, so a forecast in only a
@@ -137,16 +141,16 @@ export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Pr
           </div>
         )}
 
-        <KeyFigures sku={sku} planDate={planDate} mode={mode} />
+        <KeyFigures sku={sku} planDate={planDate} mode={mode} q={q} />
 
         <Tabs id={id} tab={tab} onChange={setTab} warningCount={warnings.length}>
           {(t) =>
             t === 'overview' ? (
-              <Overview key={key} sku={sku} planDate={planDate} mode={mode} />
+              <Overview key={key} sku={sku} planDate={planDate} mode={mode} q={q} />
             ) : t === 'arithmetic' ? (
-              <Arithmetic sku={sku} planDate={planDate} mode={mode} />
+              <Arithmetic sku={sku} planDate={planDate} mode={mode} inPieces={q.unit === 'pcs'} />
             ) : t === 'months' ? (
-              <Months sku={sku} mode={mode} noPlan={noPlan} />
+              <Months sku={sku} mode={mode} noPlan={noPlan} q={q} />
             ) : (
               <Warnings warnings={warnings} />
             )
@@ -159,7 +163,7 @@ export default function SkuDetail({ sku, planDate, mode, warnings, onClose }: Pr
 
 /* ---- Run-out alert ------------------------------------------------------------------------- */
 
-function RunOutAlert({ sku, planDate }: { sku: SkuResult; planDate: string }) {
+function RunOutAlert({ sku, planDate, q }: { sku: SkuResult; planDate: string; q: Qty }) {
   if (!sku.runs_out_on || !sku.runs_out_arrival) return null
   const cartons = runOutArrivalCartons(sku, planDate)
   const lands = landsOn(planDate, sku.lead_time_days)
@@ -174,7 +178,7 @@ function RunOutAlert({ sku, planDate }: { sku: SkuResult; planDate: string }) {
       <div>
         <strong>Runs out about {fmtDayMonth(sku.runs_out_on)}</strong>
         <span>
-          {cartons > 0 ? `${fmtQty(cartons)} cartons of stock in transit arrive` : 'Its stock in transit arrives'} the
+          {cartons > 0 ? `${q.fmt(cartons)} ${q.word} of stock in transit arrive` : 'Its stock in transit arrives'} the
           week of {fmtDayMonth(sku.runs_out_arrival)}. {order}
         </span>
       </div>
@@ -196,7 +200,7 @@ function Figure({ label, value, note, tone }: { label: string; value: ReactNode;
   )
 }
 
-function KeyFigures({ sku, planDate, mode }: { sku: SkuResult; planDate: string; mode: PlanMode }) {
+function KeyFigures({ sku, planDate, mode, q }: { sku: SkuResult; planDate: string; mode: PlanMode; q: Qty }) {
   const view = skuView(sku, mode)
   const next = nextOrder(sku, planDate, mode)
   const lead = sku.lead_time_days
@@ -211,12 +215,12 @@ function KeyFigures({ sku, planDate, mode }: { sku: SkuResult; planDate: string;
         label={`Next order · ${fmtDayMonth(next.date)}`}
         value={
           <>
-            {fmtQty(next.qty)} <small>ctns</small>
+            <QtyText q={q} cartons={next.qty} />
           </>
         }
         note={
           next.moqApplied && sku.moq > 0
-            ? `Rounded up to MOQ ${fmtQty(sku.moq)}`
+            ? `Rounded up to MOQ ${q.fmt(sku.moq)} ${q.short}`
             : lands !== null
               ? `Lands about ${fmtDayMonth(lands)}`
               : 'Lead time not set'
@@ -239,11 +243,11 @@ function KeyFigures({ sku, planDate, mode }: { sku: SkuResult; planDate: string;
 
   const breakdown =
     sku.pg_sellable !== null && sku.pdg_sellable !== null
-      ? `PG ${fmtQty(sku.pg_sellable)} + PDG ${fmtQty(sku.pdg_sellable)} + SIT ${fmtQty(sku.sit)}`
-      : `Sellable ${fmtQty(sku.sellable)} + SIT ${fmtQty(sku.sit)}`
+      ? `PG ${q.fmt(sku.pg_sellable)} ${q.short} + PDG ${q.fmt(sku.pdg_sellable)} ${q.short} + SIT ${q.fmt(sku.sit)} ${q.short}`
+      : `Sellable ${q.fmt(sku.sellable)} ${q.short} + SIT ${q.fmt(sku.sit)} ${q.short}`
   const nonSellable =
     sku.pg_non_sellable !== null && sku.pdg_non_sellable !== null
-      ? `Not sellable: PG ${fmtQty(sku.pg_non_sellable)} · PDG ${fmtQty(sku.pdg_non_sellable)}`
+      ? `Not sellable: PG ${q.fmt(sku.pg_non_sellable)} ${q.short} · PDG ${q.fmt(sku.pdg_non_sellable)} ${q.short}`
       : null
 
   const bufferNote =
@@ -251,7 +255,7 @@ function KeyFigures({ sku, planDate, mode }: { sku: SkuResult; planDate: string;
       ? 'Holding not set'
       : sku.avg_sales === null
         ? 'No demand data'
-        : `avg ${fmtQty(sku.avg_sales)} ÷ ${DAYS_PER_MONTH} × ${fmtHolding(sku.holding_days)}`
+        : `avg ${q.fmt(sku.avg_sales)} ${q.short} ÷ ${DAYS_PER_MONTH} × ${fmtHolding(sku.holding_days)}`
 
   const levelNote =
     mode === 'plan' ? `${capitalise(fmtCycle(sku.order_cycle_weeks))} · ${leadText}` : `Every month · ${leadText}`
@@ -261,7 +265,7 @@ function KeyFigures({ sku, planDate, mode }: { sku: SkuResult; planDate: string;
       {nextFigure}
       <Figure
         label="Available"
-        value={fmtQty(sku.available)}
+        value={<QtyText q={q} cartons={sku.available} />}
         note={
           <>
             {breakdown}
@@ -274,10 +278,10 @@ function KeyFigures({ sku, planDate, mode }: { sku: SkuResult; planDate: string;
           </>
         }
       />
-      <Figure label="Buffer" value={sku.buffer === null ? '—' : fmtQty(sku.buffer)} note={bufferNote} />
+      <Figure label="Buffer" value={sku.buffer === null ? '—' : <QtyText q={q} cartons={sku.buffer} />} note={bufferNote} />
       <Figure
         label={LEVEL_LABEL[mode]}
-        value={view.level === null ? '—' : fmtQty(view.level)}
+        value={view.level === null ? '—' : <QtyText q={q} cartons={view.level} />}
         note={levelNote}
       />
     </dl>
@@ -359,13 +363,13 @@ function Tabs({
 
 /* ---- Overview ------------------------------------------------------------------------------ */
 
-function Overview({ sku, planDate, mode }: { sku: SkuResult; planDate: string; mode: PlanMode }) {
+function Overview({ sku, planDate, mode, q }: { sku: SkuResult; planDate: string; mode: PlanMode; q: Qty }) {
   return (
     <>
-      <StockChart projection={stockByWeek(sku, planDate, mode)} mode={mode} note={projectionNote(sku)} />
-      <DemandInputs sku={sku} />
-      <ComingAndGoing sku={sku} planDate={planDate} mode={mode} />
-      <SettingsUsed sku={sku} />
+      <StockChart projection={stockByWeek(sku, planDate, mode)} mode={mode} note={projectionNote(sku)} q={q} />
+      <DemandInputs sku={sku} q={q} />
+      <ComingAndGoing sku={sku} planDate={planDate} mode={mode} q={q} />
+      <SettingsUsed sku={sku} q={q} />
     </>
   )
 }
@@ -374,7 +378,17 @@ const TAG_TEXT: Record<ArrivalKind, string> = { sit: 'SIT', commit: 'commit', or
 const TAG_LANE = 19 // px per row of tags above the bars
 const PLOT_HEIGHT = 140 // px for the tallest bar
 
-function StockChart({ projection, mode, note }: { projection: StockProjection; mode: PlanMode; note: string }) {
+function StockChart({
+  projection,
+  mode,
+  note,
+  q,
+}: {
+  projection: StockProjection
+  mode: PlanMode
+  note: string
+  q: Qty
+}) {
   const headingId = `${useId()}-stock`
   let body: ReactNode
   if (projection.kind === 'none') {
@@ -392,7 +406,11 @@ function StockChart({ projection, mode, note }: { projection: StockProjection; m
     // Each week's tags; a week right after one with tags starts its tags one row higher so they don't overlap.
     const tags = weeks.map((w) => [
       ...(w.runsOut ? [{ key: 'out', text: 'Runs out', tone: 'out' }] : []),
-      ...landingTotals(w).map((t) => ({ key: t.kind, text: `+${fmtCompact(t.cartons)} ${TAG_TEXT[t.kind]}`, tone: t.kind })),
+      ...landingTotals(w).map((t) => ({
+        key: t.kind,
+        text: `+${fmtCompact(q.of(t.cartons))} ${TAG_TEXT[t.kind]}`,
+        tone: t.kind,
+      })),
     ])
     const lanes: number[] = []
     for (let i = 0; i < tags.length; i++) {
@@ -415,7 +433,7 @@ function StockChart({ projection, mode, note }: { projection: StockProjection; m
           >
             {buffer !== null && (
               <div className="dr-buffer" style={{ bottom: buffer * scale }}>
-                <span>Buffer {fmtQty(buffer)}</span>
+                <span>Buffer <QtyText q={q} cartons={buffer} /></span>
               </div>
             )}
             {weeks.map((w, i) => (
@@ -429,7 +447,7 @@ function StockChart({ projection, mode, note }: { projection: StockProjection; m
                     {t.text}
                   </span>
                 ))}
-                <span className="dr-bar-label">{fmtCompact(w.stock)}</span>
+                <span className="dr-bar-label">{fmtCompact(q.of(w.stock))}</span>
                 <span className={`dr-bar${w.low ? ' low' : ''}`} style={{ height: Math.max(3, w.stock * scale) }} />
               </div>
             ))}
@@ -441,7 +459,7 @@ function StockChart({ projection, mode, note }: { projection: StockProjection; m
           </div>
         </div>
         <table className="visually-hidden">
-          <caption>Projected stock at the start of each week, in cartons</caption>
+          <caption>Projected stock at the start of each week, in {q.word}</caption>
           <thead>
             <tr>
               <th scope="col">Week starting</th>
@@ -454,10 +472,10 @@ function StockChart({ projection, mode, note }: { projection: StockProjection; m
             {weeks.map((w) => (
               <tr key={w.start}>
                 <td>{fmtDate(w.start)}</td>
-                <td>{fmtQty(w.stock)}</td>
+                <td><QtyText q={q} cartons={w.stock} /></td>
                 <td>
                   {landingTotals(w)
-                    .map((t) => `${fmtQty(t.cartons)} ${TAG_TEXT[t.kind]}`)
+                    .map((t) => `${q.fmt(t.cartons)} ${q.short} ${TAG_TEXT[t.kind]}`)
                     .join(', ') || 'Nothing'}
                 </td>
                 <td>
@@ -492,21 +510,21 @@ function StockChart({ projection, mode, note }: { projection: StockProjection; m
     <section className="dr-section" aria-labelledby={headingId}>
       <div className="dr-section-head">
         <h3 id={headingId}>Stock by week</h3>
-        {projection.kind === 'chart' && <span>projected cartons at the start of each week</span>}
+        {projection.kind === 'chart' && <span>projected {q.word} at the start of each week</span>}
       </div>
       {body}
     </section>
   )
 }
 
-function DemandInputs({ sku }: { sku: SkuResult }) {
+function DemandInputs({ sku, q }: { sku: SkuResult; q: Qty }) {
   const headingId = `${useId()}-demand`
   return (
     <section className="dr-section" aria-labelledby={headingId}>
       <div className="dr-section-head">
         <h3 id={headingId}>Demand inputs</h3>
         <span>
-          {sku.avg_sales === null ? 'no values above zero' : `avg of values above zero = ${fmtQty(sku.avg_sales)}`}
+          {sku.avg_sales === null ? 'no values above zero' : `avg of values above zero = ${q.fmt(sku.avg_sales)} ${q.short}`}
         </span>
       </div>
       <ul className="dr-demand">
@@ -515,11 +533,11 @@ function DemandInputs({ sku }: { sku: SkuResult }) {
             key={`${d.source}-${d.month}`}
             className={`dr-demand-tile ${d.source}${d.valid ? '' : ' skipped'}`}
             title={`${monthLabel(d.month)}, ${d.source === 'actual' ? 'actual sales' : 'sales forecast'}: ${
-              d.value === null ? 'no value' : fmtExact(d.value)
+              d.value === null ? 'no value' : `${q.exact(d.value)} ${q.word}`
             }${d.valid ? '' : ' (not counted)'}`}
           >
             <span className="dr-demand-month">{monthLabel(d.month).slice(0, 3)}</span>
-            <span className="dr-demand-value">{d.value === null ? '—' : fmtQty(d.value)}</span>
+            <span className="dr-demand-value">{d.value === null ? '—' : q.fmt(d.value)}</span>
             <span className="dr-demand-source">{d.source === 'actual' ? 'Actual' : 'Fcst'}</span>
             {!d.valid && <span className="visually-hidden">, not counted</span>}
           </li>
@@ -544,7 +562,7 @@ function eventText(e: FlowEvent): string {
   return e.landsOn ? `${place} · lands about ${fmtDayMonth(e.landsOn)}` : `${place} · lead time not set`
 }
 
-function ComingAndGoing({ sku, planDate, mode }: { sku: SkuResult; planDate: string; mode: PlanMode }) {
+function ComingAndGoing({ sku, planDate, mode, q }: { sku: SkuResult; planDate: string; mode: PlanMode; q: Qty }) {
   const headingId = `${useId()}-flow`
   const [showAll, setShowAll] = useState(false)
   const events = flowEvents(sku, planDate, mode)
@@ -565,7 +583,8 @@ function ComingAndGoing({ sku, planDate, mode }: { sku: SkuResult; planDate: str
                 <span className="dr-flow-text">{eventText(e)}</span>
               </span>
               <span className={`dr-flow-qty ${e.kind === 'order' ? 'order' : 'in'}`}>
-                {e.kind === 'order' ? fmtQty(e.cartons) : `+${fmtQty(e.cartons)}`}
+                {e.kind === 'order' ? '' : '+'}
+                <QtyText q={q} cartons={e.cartons} />
               </span>
             </li>
           ))}
@@ -592,7 +611,7 @@ function ComingAndGoing({ sku, planDate, mode }: { sku: SkuResult; planDate: str
   )
 }
 
-function SettingsUsed({ sku }: { sku: SkuResult }) {
+function SettingsUsed({ sku, q }: { sku: SkuResult; q: Qty }) {
   const headingId = `${useId()}-settings`
   return (
     <section className="dr-section" aria-labelledby={headingId}>
@@ -610,7 +629,13 @@ function SettingsUsed({ sku }: { sku: SkuResult }) {
         </div>
         <div>
           <dt>MOQ</dt>
-          <dd>{sku.moq > 0 ? `${fmtQty(sku.moq)} ctns` : 'None'}</dd>
+          <dd>
+            {sku.moq <= 0
+              ? 'None'
+              : q.unit === 'pcs'
+                ? `${fmtQty(sku.moq)} ctn (${q.fmt(sku.moq)} pcs)` // set in cartons
+                : `${fmtQty(sku.moq)} ctn`}
+          </dd>
         </div>
         <div>
           <dt>Lead time</dt>
@@ -627,9 +652,20 @@ function SettingsUsed({ sku }: { sku: SkuResult }) {
 
 /* ---- Arithmetic, 12 months, warnings ------------------------------------------------------- */
 
-function Arithmetic({ sku, planDate, mode }: { sku: SkuResult; planDate: string; mode: PlanMode }) {
+function Arithmetic({
+  sku,
+  planDate,
+  mode,
+  inPieces,
+}: {
+  sku: SkuResult
+  planDate: string
+  mode: PlanMode
+  inPieces: boolean
+}) {
   return (
     <section className="dr-section" aria-label="How this is worked out">
+      {inPieces && <p className="dr-note">In cartons, as the plan is calculated.</p>}
       <ol className="dr-steps">
         {orderExplanation(sku, planDate, mode).map((line, i) => (
           <li key={i}>{line}</li>
@@ -639,7 +675,7 @@ function Arithmetic({ sku, planDate, mode }: { sku: SkuResult; planDate: string;
   )
 }
 
-function Months({ sku, mode, noPlan }: { sku: SkuResult; mode: PlanMode; noPlan: boolean }) {
+function Months({ sku, mode, noPlan, q }: { sku: SkuResult; mode: PlanMode; noPlan: boolean; q: Qty }) {
   const id = useId()
   const view = skuView(sku, mode)
   const cycle = sku.order_cycle_weeks
@@ -667,21 +703,21 @@ function Months({ sku, mode, noPlan }: { sku: SkuResult; mode: PlanMode; noPlan:
               <tr>
                 <th scope="col">Month</th>
                 <th scope="col" className="num">
-                  Opening
+                  Opening ({q.short})
                 </th>
                 {mode === 'plan' && (
                   <th scope="col" className="num">
-                    Arrivals
+                    Arrivals ({q.short})
                   </th>
                 )}
                 <th scope="col" className="num">
-                  Demand
+                  Demand ({q.short})
                 </th>
                 <th scope="col" className="num">
                   Order
                 </th>
                 <th scope="col" className="num">
-                  Closing
+                  Closing ({q.short})
                 </th>
               </tr>
             </thead>
@@ -691,22 +727,22 @@ function Months({ sku, mode, noPlan }: { sku: SkuResult; mode: PlanMode; noPlan:
                 return (
                   <tr key={m.month} className={kind === 'not-order-month' ? 'muted' : undefined}>
                     <td>{monthLabel(m.month)}</td>
-                    <td className="num">{fmtExact(m.opening)}</td>
-                    {mode === 'plan' && <td className="num">{m.arrivals == null ? '—' : fmtExact(m.arrivals)}</td>}
-                    <td className="num">{fmtExact(m.demand)}</td>
+                    <td className="num">{q.exact(m.opening)}</td>
+                    {mode === 'plan' && <td className="num">{m.arrivals == null ? '—' : q.exact(m.arrivals)}</td>}
+                    <td className="num">{q.exact(m.demand)}</td>
                     <td className="num" title={kind === 'not-order-month' ? 'Not an order month' : undefined}>
                       {kind === 'blocked' ? (
                         '—'
                       ) : kind === 'not-order-month' ? (
                         '·'
                       ) : (m.order ?? 0) > 0 ? (
-                        <span className="order-pill">{fmtQty(m.order ?? 0)}</span>
+                        <span className="order-pill"><QtyText q={q} cartons={m.order ?? 0} /></span>
                       ) : (
                         '0'
                       )}
                       {m.moq_applied && <span className="chip chip-grey tag">MOQ</span>}
                     </td>
-                    <td className="num">{fmtExact(m.closing)}</td>
+                    <td className="num">{q.exact(m.closing)}</td>
                   </tr>
                 )
               })}
@@ -733,7 +769,7 @@ function Months({ sku, mode, noPlan }: { sku: SkuResult; mode: PlanMode; noPlan:
                   <tr key={o.date} className={o.qty === 0 ? 'muted' : undefined}>
                     <td>{fmtDate(o.date)}</td>
                     <td className="num">
-                      {o.qty > 0 ? <span className="order-pill">{fmtQty(o.qty)}</span> : '0'}
+                      {o.qty > 0 ? <span className="order-pill"><QtyText q={q} cartons={o.qty} /></span> : '0'}
                       {o.moq_applied && <span className="chip chip-grey tag">MOQ</span>}
                     </td>
                   </tr>
