@@ -70,7 +70,8 @@ const REGIONS: { city: City | null; label: string }[] = [
 const COLUMN_GROUPS: { key: ColumnGroup; label: string; short: string }[] = [
   { key: 'actual', label: 'Actual sales', short: 'Actual' },
   { key: 'forecast', label: 'Sales forecast', short: 'Forecast' },
-  { key: 'stock', label: 'Stock', short: 'Stock' },
+  // The stock group's label names its third column, which differs by mode (see ColumnsMenu).
+  { key: 'stock', label: 'Available, buffer, order-up-to', short: 'Available' },
   { key: 'settings', label: 'Principal settings', short: 'Settings' },
 ]
 
@@ -242,7 +243,7 @@ function PlanView({ run }: { run: RunRecord }) {
             <ModeSwitch mode={mode} onChange={setMode} />
             {mode === 'plan' && <ColumnSwitch view={columns} onChange={setColumns} />}
             <InfoButton mode={mode} />
-            <ColumnsMenu shown={shown} onChange={setShown} />
+            <ColumnsMenu shown={shown} mode={mode} onChange={setShown} />
             <span className="op-rowcount">
               Sorted by principal ·{' '}
               {rows.length === result.skus.length ? rows.length : `${rows.length} of ${result.skus.length}`}{' '}
@@ -562,9 +563,11 @@ function InfoButton({ mode }: { mode: PlanMode }) {
 
 function ColumnsMenu({
   shown,
+  mode,
   onChange,
 }: {
   shown: Record<ColumnGroup, boolean>
+  mode: PlanMode
   onChange: (shown: Record<ColumnGroup, boolean>) => void
 }) {
   const { open, setOpen, wrapRef, buttonRef, popRef } = usePopover<HTMLFieldSetElement>()
@@ -591,7 +594,7 @@ function ColumnsMenu({
               checked={shown[g.key]}
               onChange={(e) => onChange({ ...shown, [g.key]: e.target.checked })}
             />
-            {g.label}
+            {g.key === 'stock' ? `Available, buffer, ${LEVEL_LABEL[mode].toLowerCase()}` : g.label}
           </label>
         ))}
         <p className="op-columns-note">With Actual sales or Sales forecast on, their monthly figures replace the mini chart.</p>
