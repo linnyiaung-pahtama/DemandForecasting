@@ -152,6 +152,11 @@ export default function HistoryPage() {
                           <span className="rn-plan">
                             <strong>{fmtDate(r.plan_date)}</strong>
                             {r.id === latest && <span className="chip chip-green">Latest</span>}
+                            {r.submitted_at && (
+                              <span className="chip chip-blue" title={`Submitted ${calculatedAt(r.submitted_at)}`}>
+                                Submitted
+                              </span>
+                            )}
                           </span>
                         </td>
                         <td className="rn-created">{calculatedAt(r.created_at)}</td>

@@ -105,9 +105,13 @@ export default function CommitsPanel({ run, selected, onSelect, onSaved }: Props
           ) : (
             <p className="muted">This plan has no commits.</p>
           )}
-          <button type="button" onClick={() => setLines(fromCommits(commits))}>
-            {commits.length > 0 ? 'Edit commits' : 'Add commits'}
-          </button>
+          {run.submitted_at ? (
+            <p className="muted">This plan is submitted, so its commits can&apos;t be changed. Make a new plan to change them.</p>
+          ) : (
+            <button type="button" onClick={() => setLines(fromCommits(commits))}>
+              {commits.length > 0 ? 'Edit commits' : 'Add commits'}
+            </button>
+          )}
         </>
       ) : (
         <>

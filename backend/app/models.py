@@ -365,6 +365,7 @@ class RunListItem(BaseModel):
     sit_file_name: str | None = None  # None for runs saved before the Stock in Transit file
     plan_date: date
     sku_count: int
+    submitted_at: datetime | None = None  # when the plan was submitted; None until then (and for older runs)
 
 
 class RunRecord(RunListItem):

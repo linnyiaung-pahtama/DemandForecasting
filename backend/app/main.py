@@ -1,6 +1,6 @@
 """HTTP API: wires parsing, planning and storage to FastAPI routes."""
 import json
-from datetime import date
+from datetime import date, datetime
 
 from typing import Any
 
@@ -82,6 +82,11 @@ def _parse_commits(text: str | None) -> list[Commit]:
     except (ValueError, ValidationError):
         raise ValueError("Commits could not be read: each needs a SAP code, cartons, an arrival week (its Monday, "
                          "YYYY-MM-DD) and a region (YGN or MDY).") from None
+
+
+def _when(t: datetime) -> str:
+    """A submission time for messages, e.g. "8 Dec 2026, 09:40"."""
+    return f"{t.day} {t:%b %Y, %H:%M}"
 
 
 def _is_number(value: Any) -> bool:
@@ -196,9 +201,26 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     def get_run(run_id: int) -> RunRecord:
         return get_run_or_404(run_id)
 
+    def ensure_not_submitted(run: RunRecord, action: str) -> None:
+        """A submitted plan is frozen: its numbers stay as submitted, and changes go in a new plan."""
+        if run.submitted_at is not None:
+            raise HTTPException(status_code=409, detail=(
+                f"Plan {run.id} was submitted on {_when(run.submitted_at)}, so it can't be {action}. "
+                "Make a new plan to change it."))
+
+    @app.post("/api/runs/{run_id}/submit", response_model=RunRecord)
+    def submit(run_id: int) -> RunRecord:
+        get_run_or_404(run_id)
+        if not repo.submit_run(run_id):   # the plan exists, so it was submitted already
+            submitted = get_run_or_404(run_id).submitted_at
+            raise HTTPException(status_code=409,
+                                detail=f"Plan {run_id} was already submitted on {_when(submitted)}.")
+        return get_run_or_404(run_id)
+
     @app.post("/api/runs/{run_id}/recalculate", response_model=RunRecord)
     def recalculate(run_id: int) -> RunRecord:
         run = get_run_or_404(run_id)
+        ensure_not_submitted(run, "recalculated")
         result = plan_all(run.parsed, run.actual, repo.get_settings(), run.result.plan_date)
         repo.update_run_result(run_id, result)
         return get_run_or_404(run_id)
@@ -207,6 +229,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     def replace_commits(run_id: int, items: list[Any]) -> RunRecord:
         """Replace a saved plan's commits and recalculate it in place with the current settings."""
         run = get_run_or_404(run_id)
+        ensure_not_submitted(run, "changed")
         try:
             commits = [Commit.model_validate(item) for item in items]
         except ValidationError as exc:

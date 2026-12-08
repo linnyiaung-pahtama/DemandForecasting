@@ -57,6 +57,7 @@ Then open http://localhost:5173. The frontend forwards `/api` requests to the ba
 4. **Principal settings**: Holding (days), MOQ (cartons), Lead time (days) and Order cycle (weeks) per principal, plus the change log (the newest 200 entries, newest first, one line per changed setting). Saving recalculates the latest run.
 5. **History**: reopen a past run exactly as it was calculated. Each run lists its file names (runs saved before the stock uploads show "—" for the two stock files, and runs saved before the Stock in Transit file show "—" for it).
 6. **Export**: Excel download with seven sheets: SKU Plan (the order demand forecast's this-month figures, with PG Sellable, PDG Sellable, PG Non-Sellable and PDG Non-Sellable columns next to Available), 12-Month Plan and Order Plan (the plan page's columns, one sheet per mode), Order Dates (one row per planned order above 0: principal, SAP code, description, order date, quantity and MOQ applied), Principal Summary (both modes' this-month totals and monthly totals), Settings Used and Warnings. Every sheet with principal settings has an "Order Cycle (weeks)" column.
+7. **Submit**: when a plan is final, click **Submit** on the run page and confirm. The plan is marked "Submitted" with the time (Myanmar time), on the run page and in the runs list, and is frozen from then on: Recalculate is turned off, its commits can't be edited, and saving Principal settings no longer recalculates it (the next plan uses the new settings). There is no undo; to change a submitted plan, make a new one. Submitting does nothing else yet: nothing is sent anywhere, and there is no user name, because the tool has no logins.
 
 ## The five uploads
 
@@ -298,7 +299,7 @@ Each SKU is planned **separately for Yangon and Mandalay**: the order demand for
 - **Lead time (days)** per principal: a whole number from 0 to 365, or blank. It only sets the next calculation date; a blank lead time shows "Lead time not set — no next calculation date" and does not block anything.
 - **Order cycle (weeks)** per principal: a whole number from 1 to 52 (default 4 = order every four weeks). It cannot be blank. Cycles set in months before the move to weeks were not converted, so re-enter each principal's cycle. See [Order plan and order cycle](#order-plan-and-order-cycle).
 - Every change is recorded in the change log, one line per changed setting: principal, setting, old value, new value and time (newest first). There is no user name, because the tool is single-user.
-- Saving sends only the changed rows and recalculates the latest run. The Order plan page also has a Recalculate button. Recalculating any plan, including an older one, uses the current settings.
+- Saving sends only the changed rows and recalculates the latest run, unless that run is submitted. The Order plan page also has a Recalculate button (off for a submitted plan). Recalculating any plan, including an older one, uses the current settings.
 
 ## Database
 
@@ -315,6 +316,8 @@ DATABASE_PASSWORD=<the login's password>
 The tables mirror the SQLite layout the tool used up to version 8, in the same storage types: plans stay JSON text and dates ISO text, and the unused columns `holding_months` and `order_cycle_months` are kept so old change-log lines still make sense.
 
 **Run IDs** are the time the run was calculated, in Myanmar time (UTC+6:30, whatever the server's clock is set to), written as `yymmddhhmmss`: run #261207143205 was calculated on 7 Dec 2026 at 14:32:05. Two runs calculated in the same second get the next free second (…06, …07). Recalculating a run keeps its ID. Runs saved before this change were numbered 1, 2, 3 …; the first start after the update renumbers them once from their own calculated time (`created_at`) and widens `runs.id` to `bigint`, so links such as `/runs/30` stop working. Those older runs kept their calculated time in the server's own clock, so on a server set to UTC (usual on AWS) their IDs are 6½ hours behind Myanmar time.
+
+**Submitted plans** have their submission time in `runs.submitted_at` (Myanmar time, ISO text like `created_at`; empty until submitted). The first start after the update adds the column; existing runs start as not submitted.
 
 **Moving from the old SQLite file.** Up to version 8 the tool kept everything in `backend/data/orderplan.db`. To move it into PostgreSQL once, stop the backend, set the settings above, and from `backend/` run:
 

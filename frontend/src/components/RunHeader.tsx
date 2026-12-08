@@ -12,15 +12,20 @@ interface Props {
   isLatest: boolean
   mode: PlanMode // kept on the tab links, so the plan mode carries over between tabs
   busy: boolean // recalculating
+  submitting: boolean
   onRecalculate: () => void
+  onSubmit: () => void
 }
 
 /**
  * The white band on every run page: breadcrumb, title, what the run holds, its input files, the run actions and
  * the tabs (Order plan, Principal summary, Commits, Inputs and warnings).
  */
-export default function RunHeader({ run, isLatest, mode, busy, onRecalculate }: Props) {
+export default function RunHeader({ run, isLatest, mode, busy, submitting, onRecalculate, onSubmit }: Props) {
   const [showFiles, setShowFiles] = useState(false)
+  // Submit asks once more first: a submitted plan can't be recalculated or have its commits changed.
+  const [confirming, setConfirming] = useState(false)
+  const submitted = run.submitted_at ?? null
   const result = run.result
   const principals = new Set(result.skus.map((s) => s.supplier)).size
   const byCity = result.skus.some((s) => s.city !== null)
@@ -46,6 +51,12 @@ export default function RunHeader({ run, isLatest, mode, busy, onRecalculate }: 
             <div className="run-title">
               <h1>Plan for {fmtDate(result.plan_date)}</h1>
               {isLatest && <span className="chip chip-green">Latest run</span>}
+              {submitted && (
+                <span className="chip chip-blue">
+                  <Icon name="check" size={14} /> Submitted {fmtDayMonth(submitted)}
+                  {fmtTime(submitted) && `, ${fmtTime(submitted)}`}
+                </span>
+              )}
             </div>
             <div className="run-meta">
               <span>
@@ -76,21 +87,55 @@ export default function RunHeader({ run, isLatest, mode, busy, onRecalculate }: 
                 ))}
               </ul>
             )}
-            {isLegacyRun(result) && (
+            {isLegacyRun(result) && !submitted && (
               <div className="muted">
                 Saved before MOQ and lead time moved to Principal settings. Recalculate to use the current settings.
               </div>
             )}
           </div>
           <div className="run-actions">
-            <button type="button" className="large" onClick={onRecalculate} disabled={busy}>
-              <Icon name="refresh" />
-              {busy ? 'Recalculating…' : 'Recalculate'}
-            </button>
-            <a className="btn primary large" href={exportUrl(run.id)}>
-              <Icon name="download" />
-              Export to Excel
-            </a>
+            {confirming && !submitted ? (
+              <div className="run-confirm" role="group" aria-label="Submit this plan">
+                <span>Submit this plan? It can&apos;t be recalculated or have its commits changed afterwards.</span>
+                <button
+                  type="button"
+                  className="primary large"
+                  onClick={() => {
+                    setConfirming(false)
+                    onSubmit()
+                  }}
+                >
+                  <Icon name="check" />
+                  Submit plan
+                </button>
+                <button type="button" className="large" onClick={() => setConfirming(false)}>
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="large"
+                  onClick={onRecalculate}
+                  disabled={busy || submitting || submitted !== null}
+                  title={submitted ? 'A submitted plan can’t be recalculated. Make a new plan to change it.' : undefined}
+                >
+                  <Icon name="refresh" />
+                  {busy ? 'Recalculating…' : 'Recalculate'}
+                </button>
+                {!submitted && (
+                  <button type="button" className="large" onClick={() => setConfirming(true)} disabled={busy || submitting}>
+                    <Icon name="check" />
+                    {submitting ? 'Submitting…' : 'Submit'}
+                  </button>
+                )}
+                <a className="btn primary large" href={exportUrl(run.id)}>
+                  <Icon name="download" />
+                  Export to Excel
+                </a>
+              </>
+            )}
           </div>
         </div>
         <nav className="run-tabs" aria-label="Run sections">

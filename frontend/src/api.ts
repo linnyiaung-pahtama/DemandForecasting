@@ -119,6 +119,11 @@ export function recalculate(id: number): Promise<RunRecord> {
   return request<RunRecord>(`/api/runs/${id}/recalculate`, { method: 'POST' })
 }
 
+/** Mark a plan as submitted. A submitted plan is frozen: it can't be recalculated or have its commits changed. */
+export function submitRun(id: number): Promise<RunRecord> {
+  return request<RunRecord>(`/api/runs/${id}/submit`, { method: 'POST' })
+}
+
 export function getSupplierSummary(id: number): Promise<SupplierSummary[]> {
   return request<SupplierSummary[]>(`/api/runs/${id}/suppliers`)
 }

@@ -254,6 +254,7 @@ export interface RunListItem {
   sit_file_name: string | null // null for runs saved before the Stock in Transit file
   plan_date: string
   sku_count: number
+  submitted_at?: string | null // when the plan was submitted (Myanmar time); null until then
 }
 
 export interface RunRecord extends RunListItem {

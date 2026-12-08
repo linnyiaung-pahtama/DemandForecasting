@@ -8,6 +8,8 @@ ALTER TABLE ... ADD COLUMN IF NOT EXISTS.
 
 Plan (run) IDs are the time the plan was calculated, as yymmddhhmmss (261207143205 for 7 Dec 2026 14:32:05), in
 a bigint column; plans saved under the old 1, 2, 3 ... numbers are renumbered from their created_at on startup.
+
+runs.submitted_at is when the planner submitted the plan (Myanmar time, like created_at), or NULL if not yet.
 """
 from datetime import datetime, timedelta
 
@@ -53,6 +55,7 @@ CREATE TABLE IF NOT EXISTS runs (
     stock_json text NULL,
     sit_file_name text NULL
 );
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS submitted_at text NULL;
 """
 
 

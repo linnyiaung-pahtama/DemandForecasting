@@ -29,6 +29,7 @@ import '../styles/settings.css'
 interface Saved {
   runId: number
   file: string
+  submitted: boolean // the latest plan was submitted, so it was left as it is
 }
 
 interface Draft {
@@ -249,9 +250,14 @@ export default function SettingsPage() {
         setSaved('plain')
         return
       }
+      // A submitted plan is frozen; the new settings apply to the next plan.
+      if (newest.submitted_at) {
+        setSaved({ runId: newest.id, file: newest.file_name, submitted: true })
+        return
+      }
       try {
         await recalculate(newest.id)
-        setSaved({ runId: newest.id, file: newest.file_name })
+        setSaved({ runId: newest.id, file: newest.file_name, submitted: false })
       } catch (err) {
         setSaveError(`Saved, but recalculating the plan for ${newest.file_name} failed: ${errorText(err)}`)
       }
@@ -268,10 +274,12 @@ export default function SettingsPage() {
       ? 'Holding, MOQ, lead time and order cycle per principal.'
       : latest === undefined
         ? 'Holding, MOQ, lead time and order cycle per principal. Saving recalculates the latest run.'
-        : `Holding, MOQ, lead time and order cycle per principal. Saving recalculates the latest run, #${latest.id}.`
+        : latest.submitted_at
+          ? `Holding, MOQ, lead time and order cycle per principal. The latest run, #${latest.id}, is submitted, so saving doesn't recalculate it; the next plan uses the new settings.`
+          : `Holding, MOQ, lead time and order cycle per principal. Saving recalculates the latest run, #${latest.id}.`
   const saveLabel = saving
     ? 'Saving…'
-    : latest === null
+    : latest === null || latest?.submitted_at
       ? 'Save'
       : latest === undefined
         ? 'Save and recalculate'
@@ -469,6 +477,10 @@ export default function SettingsPage() {
                     </span>
                   ) : saved === 'plain' ? (
                     <span role="status">Saved.</span>
+                  ) : saved?.submitted ? (
+                    <span role="status">
+                      Saved. The plan for {saved.file} is submitted, so it wasn&apos;t recalculated.
+                    </span>
                   ) : saved ? (
                     <span role="status">
                       Saved. Plan for {saved.file} recalculated.{' '}

@@ -321,6 +321,25 @@ p {
   gap: 8px;
 }
 
+/* Submit asks once more in place of the run actions. */
+.run-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 10px;
+  max-width: 560px;
+}
+
+.run-confirm > span {
+  flex: 1 1 240px;
+  color: var(--text-2);
+}
+
+.run-title .chip svg {
+  vertical-align: -3px;
+}
+
 .run-tabs {
   display: flex;
   flex-wrap: wrap;

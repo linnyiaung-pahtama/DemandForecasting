@@ -168,6 +168,7 @@ class Repository:
             sit_file_name=row["sit_file_name"],
             plan_date=row["plan_date"],
             sku_count=row["sku_count"],
+            submitted_at=row["submitted_at"],
             parsed=ParsedInput.model_validate_json(row["parsed_json"]),
             actual=ActualSales.model_validate_json(row["actual_json"]),
             stock=StockResult.model_validate_json(row["stock_json"]) if row["stock_json"] else None,
@@ -178,10 +179,17 @@ class Repository:
         with self._conn() as conn:
             rows = conn.execute(
                 "SELECT id, created_at, file_name, sales_file_name, pg_file_name, pdg_file_name, sit_file_name,"
-                " plan_date, sku_count"
+                " plan_date, sku_count, submitted_at"
                 " FROM runs ORDER BY id DESC"
             ).fetchall()
         return [RunListItem(**r) for r in rows]
+
+    def submit_run(self, run_id: int) -> bool:
+        """Mark a plan as submitted now (Myanmar time). False if it is missing or was already submitted."""
+        with self._conn() as conn:
+            cur = conn.execute("UPDATE runs SET submitted_at = %s WHERE id = %s AND submitted_at IS NULL",
+                               (_now(), run_id))
+            return cur.rowcount == 1
 
     def latest_run_id(self) -> int | None:
         with self._conn() as conn:
