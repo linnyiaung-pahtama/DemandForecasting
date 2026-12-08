@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ColumnSwitch, { type ColumnView } from '../components/ColumnSwitch'
 import Icon from '../components/Icon'
@@ -243,58 +243,72 @@ function PlanView({ run }: { run: RunRecord }) {
   return (
     <>
       <section className="op-card" aria-label="Plan table">
+        {/* Two rows: what the table shows (and how many rows), then the filters. */}
         <div className="op-toolbar op-filters">
-          <ModeSwitch mode={mode} onChange={setMode} />
-          {mode === 'plan' && <ColumnSwitch view={columns} onChange={setColumns} />}
-          <InfoButton mode={mode} />
-          <label className="search">
-            <span className="visually-hidden">Search</span>
-            <Icon name="search" color="var(--muted)" />
-            <input
-              type="text"
-              placeholder="Search SAP code or description"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+          <div className="op-filter-row">
+            <ModeSwitch mode={mode} onChange={setMode} />
+            {mode === 'plan' && <ColumnSwitch view={columns} onChange={setColumns} />}
+            <InfoButton mode={mode} />
+            <ColumnsMenu shown={shown} onChange={setShown} />
+            <span className="op-rowcount">
+              Sorted by principal ·{' '}
+              {rows.length === result.skus.length ? rows.length : `${rows.length} of ${result.skus.length}`}{' '}
+              {byCity ? 'rows (a row per SKU per region)' : 'SKUs'}
+            </span>
+            {filtersActive && (
+              <button type="button" className="link-button op-clear" onClick={clearFilters}>
+                Clear filters
+              </button>
+            )}
+          </div>
+          <div className="op-filter-row">
+            <label className="search">
+              <span className="visually-hidden">Search</span>
+              <Icon name="search" color="var(--muted)" />
+              <input
+                type="text"
+                placeholder="Search SAP code or description"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            <PrincipalPicker
+              principals={suppliers}
+              rowCounts={rowCountBySupplier}
+              picked={pickedSuppliers}
+              onChange={pickSuppliers}
             />
-          </label>
-          <PrincipalPicker
-            principals={suppliers}
-            rowCounts={rowCountBySupplier}
-            picked={pickedSuppliers}
-            onChange={pickSuppliers}
-          />
-          <SkuPicker choices={skuList} picked={pickedSkus} onChange={setPickedSkus} narrowed={pickedSuppliers.length > 0} />
-          {byCity && (
-            <div role="group" aria-label="Region" className="toggle-group">
-              {REGIONS.map((r) => (
-                <button key={r.label} type="button" aria-pressed={city === r.city} onClick={() => setCity(r.city)}>
-                  {r.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <label className="check-box">
-            <input type="checkbox" checked={zeroForecastOnly} onChange={(e) => setZeroForecastOnly(e.target.checked)} />
-            Zero forecast only
-          </label>
-          <ColumnsMenu shown={shown} onChange={setShown} />
-          {runOutOnly && (
-            <button type="button" className="op-filter-chip" onClick={() => setRunOutOnly(false)}>
-              Runs out before SIT only
-              <Icon name="close" size={14} />
-              <span className="visually-hidden">(remove this filter)</span>
-            </button>
-          )}
-          <span className="op-rowcount">
-            Sorted by principal ·{' '}
-            {rows.length === result.skus.length ? rows.length : `${rows.length} of ${result.skus.length}`}{' '}
-            {byCity ? 'rows (a row per SKU per region)' : 'SKUs'}
-          </span>
-          {filtersActive && (
-            <button type="button" className="link-button op-clear" onClick={clearFilters}>
-              Clear filters
-            </button>
-          )}
+            <SkuPicker
+              choices={skuList}
+              picked={pickedSkus}
+              onChange={setPickedSkus}
+              narrowed={pickedSuppliers.length > 0}
+            />
+            {byCity && (
+              <div role="group" aria-label="Region" className="toggle-group">
+                {REGIONS.map((r) => (
+                  <button key={r.label} type="button" aria-pressed={city === r.city} onClick={() => setCity(r.city)}>
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <label className="check-box">
+              <input
+                type="checkbox"
+                checked={zeroForecastOnly}
+                onChange={(e) => setZeroForecastOnly(e.target.checked)}
+              />
+              Zero forecast only
+            </label>
+            {runOutOnly && (
+              <button type="button" className="op-filter-chip" onClick={() => setRunOutOnly(false)}>
+                Runs out before SIT only
+                <Icon name="close" size={14} />
+                <span className="visually-hidden">(remove this filter)</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {showTable ? (
@@ -476,10 +490,22 @@ function WarningsCell({
 // ---- Popovers: the explanation and the Columns menu -------------------------------------------------------------
 
 /** Open state for a popover anchored to a button: Esc closes it (focus back on the button), so does a click outside. */
-function usePopover() {
+function usePopover<T extends HTMLElement = HTMLDivElement>() {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const popRef = useRef<T>(null)
+  // A popover opens from its button's edge; slide it back inside the window if it would run off either side.
+  useLayoutEffect(() => {
+    const el = popRef.current
+    if (!open || !el) return
+    el.style.translate = ''
+    const r = el.getBoundingClientRect()
+    const margin = 8
+    const right = document.documentElement.clientWidth - margin
+    const dx = r.right > right ? Math.max(right - r.right, margin - r.left) : r.left < margin ? margin - r.left : 0
+    if (dx !== 0) el.style.translate = `${dx}px 0`
+  }, [open])
   useEffect(() => {
     if (!open) return
     // Capture phase + preventDefault: an open popover takes the Esc first, so the SKU drawer (which ignores an Esc
@@ -501,11 +527,11 @@ function usePopover() {
       document.removeEventListener('pointerdown', onPointer)
     }
   }, [open])
-  return { open, setOpen, wrapRef, buttonRef }
+  return { open, setOpen, wrapRef, buttonRef, popRef }
 }
 
 function InfoButton({ mode }: { mode: PlanMode }) {
-  const { open, setOpen, wrapRef, buttonRef } = usePopover()
+  const { open, setOpen, wrapRef, buttonRef, popRef } = usePopover()
   const id = useId()
   const title = mode === 'plan' ? 'How the order plan is calculated' : 'How the order demand forecast is calculated'
   return (
@@ -521,7 +547,7 @@ function InfoButton({ mode }: { mode: PlanMode }) {
       >
         <Icon name="info" size={17} />
       </button>
-      <div id={id} className="op-pop op-pop-end op-info" role="region" aria-label={title} hidden={!open}>
+      <div ref={popRef} id={id} className="op-pop op-pop-end op-info" role="region" aria-label={title} hidden={!open}>
         <h3>{title}</h3>
         <p>
           Avg sales is the average of the sales months above zero (months not counted are skipped); buffer = avg sales
@@ -558,7 +584,7 @@ function ColumnsMenu({
   shown: Record<ColumnGroup, boolean>
   onChange: (shown: Record<ColumnGroup, boolean>) => void
 }) {
-  const { open, setOpen, wrapRef, buttonRef } = usePopover()
+  const { open, setOpen, wrapRef, buttonRef, popRef } = usePopover<HTMLFieldSetElement>()
   const id = useId()
   const on = COLUMN_GROUPS.filter((g) => shown[g.key]).map((g) => g.short)
   return (
@@ -573,7 +599,7 @@ function ColumnsMenu({
         <Icon name="columns" />
         Columns{on.length > 0 ? `: ${on.join(', ')}` : ''}
       </button>
-      <fieldset id={id} className="op-pop op-columns" hidden={!open}>
+      <fieldset ref={popRef} id={id} className="op-pop op-columns" hidden={!open}>
         <legend>Show column groups</legend>
         {COLUMN_GROUPS.map((g) => (
           <label key={g.key}>
@@ -606,7 +632,7 @@ function PrincipalPicker({
   picked: string[]
   onChange: (picked: string[]) => void
 }) {
-  const { open, setOpen, wrapRef, buttonRef } = usePopover()
+  const { open, setOpen, wrapRef, buttonRef, popRef } = usePopover()
   const [query, setQuery] = useState('')
   const id = useId()
   const pickedSet = new Set(picked)
@@ -639,7 +665,7 @@ function PrincipalPicker({
         <span className="muted">Principal</span> {principalsLabel(picked)}
         <Icon name="chevronDown" size={14} />
       </button>
-      <div id={id} className="op-pop op-principals" hidden={!open}>
+      <div ref={popRef} id={id} className="op-pop op-principals" hidden={!open}>
         <label className="search op-principals-search">
           <span className="visually-hidden">Find a principal</span>
           <Icon name="search" color="var(--muted)" />
@@ -688,7 +714,7 @@ function SkuPicker({
   onChange: (picked: string[]) => void
   narrowed: boolean // only the picked principals' SKUs are listed
 }) {
-  const { open, setOpen, wrapRef, buttonRef } = usePopover()
+  const { open, setOpen, wrapRef, buttonRef, popRef } = usePopover()
   const [query, setQuery] = useState('')
   const id = useId()
   const pickedSet = new Set(picked)
@@ -724,7 +750,7 @@ function SkuPicker({
         <span className="muted">SKU</span> {skusLabel(picked)}
         <Icon name="chevronDown" size={14} />
       </button>
-      <div id={id} className="op-pop op-principals op-skus" hidden={!open}>
+      <div ref={popRef} id={id} className="op-pop op-principals op-skus" hidden={!open}>
         <label className="search op-principals-search">
           <span className="visually-hidden">Find a SKU</span>
           <Icon name="search" color="var(--muted)" />

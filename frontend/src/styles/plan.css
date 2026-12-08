@@ -113,6 +113,14 @@
   background: #fcfcfd;
 }
 
+.op-filter-row {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .op-select {
   display: inline-flex;
   align-items: center;
