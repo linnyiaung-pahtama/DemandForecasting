@@ -1,9 +1,10 @@
-# Deploys to the AWS test server on every push to main (and from the Actions tab: "Run workflow").
+# Deploys to the AWS test server on every push to test (and from the Actions tab: "Run workflow").
+# The server deploys the test branch; main is for production.
 # The server key in AWS_DEPLOY_KEY can only run "deploy demandforecasting" there (/usr/local/bin/pg-deploy), nothing else.
 name: Deploy to AWS
 on:
   push:
-    branches: [main]
+    branches: [test]
   workflow_dispatch:
 concurrency: deploy-aws
 jobs:
