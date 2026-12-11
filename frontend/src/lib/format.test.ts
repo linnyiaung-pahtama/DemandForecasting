@@ -135,10 +135,11 @@ describe('orderExplanation', () => {
     expect(orderExplanation(worked, '2026-10-14')).toEqual([
       'Avg sales = (100 + 120 + 110 + 130 + 140 + 120) ÷ 6 = 120 a month',
       'Buffer = 120 ÷ 30 × 90 days = 360',
-      'Inventory = 200 sellable + 60 SIT = 260',
-      'Required = 360 − 260 = 100',
+      'Inventory = 200 sellable',
+      'In transit = 60 SIT',
+      'Required = 360 − (200 + 60) = 100',
       'MOQ check: 100 is below the MOQ of 150, so the order is 150',
-      'Stock cover = 260 ÷ 120 = 2.2 months',
+      'Stock cover = (200 + 60) ÷ 120 = 2.2 months',
       'Next calculation date = 14 Oct 2026 + 61 days lead time = 14 Dec 2026',
     ])
   })
@@ -159,11 +160,12 @@ describe('orderExplanation', () => {
       plan_status: 'TO_ORDER',
     }
     const lines = orderExplanation(r, '2026-10-14', 'plan')
-    expect(lines.slice(1, 6)).toEqual([
+    expect(lines.slice(1, 7)).toEqual([
       'Buffer = 120 ÷ 30 × 90 days = 360',
       'Order-up-to = 360 + 120 × (4 × 12 ÷ 52 − 1) = 350.7692',
-      'Inventory = 200 sellable + 60 SIT = 260',
-      'Required = 350.7692 − 260 = 90.7692, rounded up to 91',
+      'Inventory = 200 sellable',
+      'In transit = 60 SIT',
+      'Required = 350.7692 − (200 + 60) = 90.7692, rounded up to 91',
       'This is the order on 14 Oct 2026; the next orders are listed under Orders.',
     ])
     expect(lines.some((l) => l.startsWith('MOQ check'))).toBe(false)
@@ -223,7 +225,7 @@ describe('orderExplanation', () => {
 
   it('splits the available line into PG and PDG sellable when the breakdown is stored', () => {
     const r: SkuResult = { ...worked, pg_sellable: 150, pdg_sellable: 50 }
-    expect(orderExplanation(r, '2026-10-14')).toContain('Inventory = 150 PG sellable + 50 PDG sellable + 60 SIT = 260')
+    expect(orderExplanation(r, '2026-10-14')).toContain('Inventory = 150 PG sellable + 50 PDG sellable = 200')
   })
 
   it('leaves skipped values out of the sum and divides by the valid count', () => {
@@ -257,8 +259,9 @@ describe('orderExplanation', () => {
     expect(orderExplanation(r, '2026-10-14')).toEqual([
       'Avg sales = (100 + 120 + 110 + 130 + 140 + 120) ÷ 6 = 120 a month',
       'Holding not set for Acme — no order calculated',
-      'Inventory = 200 sellable + 60 SIT = 260',
-      'Stock cover = 260 ÷ 120 = 2.2 months',
+      'Inventory = 200 sellable',
+      'In transit = 60 SIT',
+      'Stock cover = (200 + 60) ÷ 120 = 2.2 months',
       'Next calculation date = 14 Oct 2026 + 61 days lead time = 14 Dec 2026',
     ])
   })
@@ -282,6 +285,14 @@ describe('orderExplanation', () => {
     ])
   })
 
+  it('leaves stock in transit out when there is none', () => {
+    const r: SkuResult = { ...worked, sit: 0, sit_arrivals: [], available: 200, stock_cover_months: 200 / 120 }
+    const lines = orderExplanation(r, '2026-10-14')
+    expect(lines).toContain('Inventory = 200 sellable')
+    expect(lines.some((l) => l.startsWith('In transit'))).toBe(false)
+    expect(lines).toContain('Stock cover = 200 ÷ 120 = 1.7 months')
+  })
+
   it('says so when available already covers the target', () => {
     const r: SkuResult = {
       ...worked,
@@ -294,7 +305,7 @@ describe('orderExplanation', () => {
       status: 'NO_ORDER_NEEDED',
     }
     const lines = orderExplanation(r, '2026-10-14')
-    expect(lines).toContain('Required = 0 (inventory already covers the buffer)')
+    expect(lines).toContain('Required = 0 (inventory and stock in transit already cover the buffer)')
     expect(lines.some((l) => l.startsWith('MOQ check'))).toBe(false)
   })
 
@@ -324,9 +335,10 @@ describe('orderExplanation', () => {
     expect(lines).toEqual([
       'Avg sales = (52.825 + 36.275 + 41.175 + 55 + 55 + 55) ÷ 6 = 49.2125 a month',
       'Buffer = 49.2125 ÷ 30 × 90 days = 147.6375',
-      'Inventory = 22.15 sellable + 16 SIT = 38.15',
-      'Required = 147.6375 − 38.15 = 109.4875, rounded up to 110',
-      'Stock cover = 38.15 ÷ 49.2125 = 0.8 months',
+      'Inventory = 22.15 sellable',
+      'In transit = 16 SIT',
+      'Required = 147.6375 − (22.15 + 16) = 109.4875, rounded up to 110',
+      'Stock cover = (22.15 + 16) ÷ 49.2125 = 0.8 months',
       'Next calculation date = 12 Oct 2026 + 7 days lead time = 19 Oct 2026',
     ])
   })

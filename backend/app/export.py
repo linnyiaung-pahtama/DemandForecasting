@@ -84,12 +84,13 @@ def build_export(run: RunRecord) -> bytes:
             sku.order_cycle_weeks, sku.next_calc_date])
     ws = wb.active
     ws.title = "SKU Plan"
-    formats = {name: TWO_DECIMALS for name in ["Sellable", "PG Sellable", "PDG Sellable", "SIT", "Commit", "Inventory",
+    formats = {name: TWO_DECIMALS for name in ["Sellable", "PG Sellable", "PDG Sellable", "SIT", "Commit",
+                                       "Inventory + In Transit",
                                        "PG Non-Sellable", "PDG Non-Sellable", *month_headers, "Avg Sales", "Buffer",
                                        "Target"]}
     formats["Stock Cover (months)"] = ONE_DECIMAL
     _write_sheet(ws, ["Principal", "SAP Code", "Region", "Description", "Status", "Zero Forecast", "Sellable",
-                      "PG Sellable", "PDG Sellable", "SIT", "Commit", "Inventory", "PG Non-Sellable",
+                      "PG Sellable", "PDG Sellable", "SIT", "Commit", "Inventory + In Transit", "PG Non-Sellable",
                       "PDG Non-Sellable", *month_headers, "Valid Values", "Avg Sales", "Holding (days)", "Buffer", "Target",
                       "Required", "MOQ", "MOQ Applied", "Order Qty", "Stock Cover (months)",
                       "Lead Time (days)", "Order Cycle (weeks)", "Next Calculation Date"], sku_rows, formats)
@@ -97,8 +98,8 @@ def build_export(run: RunRecord) -> bytes:
     # The 12-month sheets, laid out like the plan page: settings, the 6 demand months, stock, then one order
     # column per plan month (none for runs saved before it), the total and the status. A blocked SKU's order
     # cells stay blank, and so do the order plan's months without an order. The stock group is the average monthly
-    # sales, the buffer (cartons), available, and the level the orders top up to: the target, or the order plan's
-    # order-up-to.
+    # sales, the buffer (cartons), the inventory on hand (sellable), the stock in transit (commits included), and the
+    # level the orders top up to: the target, or the order plan's order-up-to.
     plan_headers = [month_label(m) for m in result.plan_months]
 
     def month_sheet(title: str, column: str, months_of, status_of, level: str, level_of) -> None:
@@ -110,13 +111,14 @@ def build_export(run: RunRecord) -> bytes:
             total = None if months is None or sku.holding_days is None else sum(o or 0 for o in orders)
             status = status_of(sku)
             rows.append([sku.supplier, sku.sap_code, _city(sku), sku.description, sku.moq, sku.holding_days,
-                         sku.lead_time_days, sku.order_cycle_weeks, *demand_row(sku), sku.avg_sales, sku.buffer, sku.available,
+                         sku.lead_time_days, sku.order_cycle_weeks, *demand_row(sku), sku.avg_sales, sku.buffer, sku.sellable, sku.sit,
                          level_of(sku), *orders, total, status.value if status else None])
         _write_sheet(wb.create_sheet(title),
                      ["Principal", "SAP Code", "Region", "Description", "MOQ", "Holding (days)", "Lead Time (days)",
-                      "Order Cycle (weeks)", *month_headers, "Avg Sales", "Buffer", "Inventory", level,
+                      "Order Cycle (weeks)", *month_headers, "Avg Sales", "Buffer", "Inventory", "In Transit", level,
                       *[f"{h} {column}" for h in plan_headers], "12-Month Total", "Status"], rows,
-                     {name: TWO_DECIMALS for name in [*month_headers, "Avg Sales", "Buffer", "Inventory", level]})
+                     {name: TWO_DECIMALS for name in [*month_headers, "Avg Sales", "Buffer", "Inventory", "In Transit",
+                                                       level]})
 
     month_sheet("12-Month Plan", "Order Demand Forecast", lambda s: s.monthly, lambda s: s.status,
                 "Target", lambda s: s.target)

@@ -232,10 +232,12 @@ function KeyFigures({ sku, planDate, mode, q }: { sku: SkuResult; planDate: stri
     nextFigure = <Figure label="Next order" value="—" note="Recalculate to see the order plan" />
   }
 
+  // Inventory is on hand only; stock in transit (commits included) is noted under it.
   const breakdown =
-    sku.pg_sellable !== null && sku.pdg_sellable !== null
-      ? `PG ${q.fmt(sku.pg_sellable)} ${q.short} + PDG ${q.fmt(sku.pdg_sellable)} ${q.short} + SIT ${q.fmt(sku.sit)} ${q.short}`
-      : `Sellable ${q.fmt(sku.sellable)} ${q.short} + SIT ${q.fmt(sku.sit)} ${q.short}`
+    (sku.pg_sellable !== null && sku.pdg_sellable !== null
+      ? `PG ${q.fmt(sku.pg_sellable)} ${q.short} + PDG ${q.fmt(sku.pdg_sellable)} ${q.short}`
+      : `Sellable ${q.fmt(sku.sellable)} ${q.short}`) +
+    (sku.sit !== 0 ? ` · +${q.fmt(sku.sit)} ${q.short} in transit` : '')
   const nonSellable =
     sku.pg_non_sellable !== null && sku.pdg_non_sellable !== null
       ? `Not sellable: PG ${q.fmt(sku.pg_non_sellable)} ${q.short} · PDG ${q.fmt(sku.pdg_non_sellable)} ${q.short}`
@@ -256,7 +258,7 @@ function KeyFigures({ sku, planDate, mode, q }: { sku: SkuResult; planDate: stri
       {nextFigure}
       <Figure
         label="Inventory"
-        value={<QtyText q={q} cartons={sku.available} />}
+        value={<QtyText q={q} cartons={sku.sellable} />}
         note={
           <>
             {breakdown}

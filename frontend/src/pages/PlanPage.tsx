@@ -36,6 +36,7 @@ import {
   rowKey,
   skuArrivals,
   skuView,
+  weekRangeLabel,
   type PlanMode,
   type WeekArrivals,
 } from '../lib/mode'
@@ -58,7 +59,15 @@ import {
 import { popoverShift } from '../lib/popover'
 import { ROW_PARAM, useRun } from '../lib/runContext'
 import { runWarnings } from '../lib/runInfo'
-import { addDays, monthEnd, stockAtEnds } from '../lib/stockByWeek'
+import {
+  addDays,
+  monthEnd,
+  orderLandingsByMonth,
+  orderLandingsByWeek,
+  stockAtEnds,
+  stockAtPeriodStarts,
+  type OrderLanding,
+} from '../lib/stockByWeek'
 import { qtyFor, readUnit, UNIT_KEY, type Qty, type QtyUnit } from '../lib/units'
 import { usePlanMode } from '../lib/usePlanMode'
 import type { City, HoldingPlan, MonthPlan, RunRecord, SkuResult } from '../types'
@@ -933,7 +942,7 @@ function PlanTable({
                   rowSpan={headRows}
                   scope="col"
                   className="num op-gs op-sec-stock"
-                  title="On hand now (PG + PDG sellable) plus all stock in transit, commits included"
+                  title="On hand now (PG + PDG sellable). Stock in transit, commits included, is shown under it and counted in the order"
                 >
                   Inventory
                 </th>
@@ -1015,7 +1024,7 @@ function PlanTable({
                 weekGroups.flatMap((g) =>
                   g.weeks.map((w, j) => (
                     <th key={w} scope="col" className={`num ${monthTone(g.month)}${j === 0 ? ' op-gs' : ''}`} title={weekRange(w)}>
-                      {fmtDayMonth(w)}
+                      {weekRangeLabel(w)}
                     </th>
                   )),
                 )}
@@ -1100,11 +1109,25 @@ function PlanRow({
   const settings = principalSettingsLine(s)
   // Every quantity in the row in the chosen unit (cartons when the SKU has no UOM).
   const q = qtyFor(unit, s.packing_size)
-  // The stock line under each period's orders, in period column order (order plan only).
-  const stockLines = periodEnds
-    ? stockAtEnds(s, plan.plan_date, mode, periodEnds).map((value, i) => (
-        <StockLine key={periodEnds[i]} value={value} end={periodEnds[i]} flagOut={(s.avg_sales ?? 0) > 0} q={q} />
-      ))
+  // Each period column's opening and closing inventory, in column order (order plan only).
+  const flagOut = (s.avg_sales ?? 0) > 0
+  const periodStarts = weekGroups ? weekGroups.flatMap((g) => g.weeks) : plan.plan_months.map((m) => `${m}-01`)
+  const periodStock = periodEnds
+    ? (() => {
+        const ends = stockAtEnds(s, plan.plan_date, mode, periodEnds)
+        const periods = periodStarts.map((start, i) => ({ start, end: periodEnds[i] }))
+        return stockAtPeriodStarts(s, plan.plan_date, mode, periods).map((opening, i) => ({
+          start: (
+            <StartLine
+              key="start"
+              value={opening}
+              start={periodStarts[i] < plan.plan_date ? plan.plan_date : periodStarts[i]}
+              q={q}
+            />
+          ),
+          end: <StockLine key="end" value={ends[i]} end={periodEnds[i]} flagOut={flagOut} q={q} />,
+        }))
+      })()
     : null
   return (
     <tr
@@ -1149,7 +1172,14 @@ function PlanRow({
       )}
       {shown.stock && (
         <>
-          <td className="num op-gs op-sec-stock">{<QtyText q={q} cartons={s.available} />}</td>
+          <td className="num op-gs op-sec-stock">
+            <QtyText q={q} cartons={s.sellable} />
+            {s.sit !== 0 && (
+              <div className="op-arrival" title="Stock in transit, commits included: counted in the order with the inventory">
+                +<QtyText q={q} cartons={s.sit} /> in transit
+              </div>
+            )}
+          </td>
           <td className="num op-sec-stock">{s.buffer === null ? '—' : <QtyText q={q} cartons={s.buffer} />}</td>
           <td className="num op-sec-stock">{view.level === null ? '—' : <QtyText q={q} cartons={view.level} />}</td>
         </>
@@ -1159,19 +1189,22 @@ function PlanRow({
           months={view.months ?? []}
           groups={weekGroups}
           arrivals={arrivalsByWeek(skuArrivals(s, plan.plan_date))}
-          stock={stockLines}
+          landings={orderLandingsByWeek(s, mode)}
+          stock={periodStock}
           q={q}
         />
       ) : (
         (() => {
           const byMonth = arrivalsByMonth(skuArrivals(s, plan.plan_date))
+          const landsByMonth = orderLandingsByMonth(s, mode)
           return (view.months ?? []).map((m, i) => (
             <MonthCell
               key={m.month}
               month={m}
               groupStart={i === 0}
               arriving={byMonth.get(m.month)}
-              stock={stockLines?.[i]}
+              landings={landsByMonth.get(m.month)}
+              stock={periodStock?.[i]}
               q={q}
             />
           ))
@@ -1292,23 +1325,31 @@ function SalesCells({
 
 /**
  * One month's order: "—" when no order is calculated, a muted dot in a month without an order, else the month's
- * total as the order pill with its order dates on one line below ("12 · 26 Oct"). Then the SIT and commits landing
- * in the month ("+143 ctn arriving"), and the inventory left at its end.
+ * total as the order pill with its order dates on one line below ("12 · 26 Oct"). Above it the inventory the month
+ * opens with; below, the SIT and commits landing in the month ("+143 ctn in transit"), the planned orders landing
+ * ("+640 ctn order lands") and the inventory it closes with.
  */
 function MonthCell({
   month,
   groupStart,
   arriving,
+  landings,
   stock,
   q,
 }: {
   month: MonthPlan
   groupStart: boolean
   arriving?: WeekArrivals
-  stock?: ReactNode
+  landings?: OrderLanding[]
+  stock?: { start: ReactNode; end: ReactNode }
   q: Qty
 }) {
-  const arrivalLines = arriving && <ArrivalLines arriving={arriving} when={`in ${monthLabel(month.month)}`} q={q} />
+  const arrivalLines = (
+    <>
+      {arriving && <ArrivalLines arriving={arriving} when={`in ${monthLabel(month.month)}`} q={q} />}
+      <OrderLandingLines landings={landings ?? []} q={q} />
+    </>
+  )
   const kind = orderCell(month)
   const gs = ` ${monthTone(month.month)}${groupStart ? ' op-gs' : ''}`
   if (kind === 'blocked') {
@@ -1327,8 +1368,9 @@ function MonthCell({
           ·
         </span>
         <span className="visually-hidden">Not an order month</span>
+        {stock?.start}
         {arrivalLines}
-        {stock}
+        {stock?.end}
       </td>
     )
   }
@@ -1337,11 +1379,12 @@ function MonthCell({
   const moq = month.moq_applied || placedOrders(month).some((o) => o.moq_applied)
   return (
     <td className={`num${gs}`}>
+      {stock?.start}
       {total > 0 ? <span className="order-pill op-month-pill"><QtyText q={q} cartons={total} /></span> : <span className="op-muted">0</span>}
       {moq && <MoqTag />}
       {dates && <div className="op-sub">{dates}</div>}
       {arrivalLines}
-      {stock}
+      {stock?.end}
     </td>
   )
 }
@@ -1350,7 +1393,17 @@ function MonthCell({
  * The stock left at the end of a period, under its orders: red at 0 when the SKU has demand (a SKU with nothing to
  * sell and no stock is not short); nothing before the plan date or when no order is calculated.
  */
-function StockLine({ value, end, flagOut, q }: { value: number | null; end: string; flagOut: boolean; q: Qty }) {
+function StockLine({
+  value,
+  end,
+  flagOut,
+  q,
+}: {
+  value: number | null
+  end: string
+  flagOut: boolean
+  q: Qty
+}) {
   if (value === null) return null
   const rounded = Math.round(value) // whole cartons: out of stock is judged in cartons, whatever the unit shown
   const out = flagOut && rounded <= 0
@@ -1359,18 +1412,41 @@ function StockLine({ value, end, flagOut, q }: { value: number | null; end: stri
       className={`op-stock-line${out ? ' out' : ''}`}
       title={out ? `Out of stock by ${fmtDate(end)}` : `Inventory expected on hand at the end of ${fmtDate(end)}`}
     >
-      {out ? 'Out of stock' : <>Inventory: <QtyText q={q} cartons={q.unit === 'pcs' ? value : rounded} /></>}
+      {out ? 'Out of stock' : <>Closing inventory: <QtyText q={q} cartons={q.unit === 'pcs' ? value : rounded} /></>}
     </div>
   )
 }
 
-/** The SIT and commits landing in a month or week column: "+143 ctn arriving", "+50 ctn committed". */
+/** The planned orders landing in a week or month column: "+640 ctn order lands". */
+function OrderLandingLines({ landings, q }: { landings: OrderLanding[]; q: Qty }) {
+  return (
+    <>
+      {landings.map((l) => (
+        <div key={l.ordered} className="op-arrival" title={`Order placed ${fmtDate(l.ordered)} lands ${fmtDate(l.lands)}`}>
+          +<QtyText q={q} cartons={l.cartons} /> order lands
+        </div>
+      ))}
+    </>
+  )
+}
+
+/** A period's stock at its start, before that day's landings and sales: the previous period's end. */
+function StartLine({ value, start, q }: { value: number | null; start: string; q: Qty }) {
+  if (value === null) return null
+  return (
+    <div className="op-stock-line op-stock-start" title={`Inventory on hand at the start of ${fmtDate(start)}`}>
+      Opening inventory: <QtyText q={q} cartons={q.unit === 'pcs' ? value : Math.round(value)} />
+    </div>
+  )
+}
+
+/** The SIT and commits landing in a month or week column: "+143 ctn in transit", "+50 ctn committed". */
 function ArrivalLines({ arriving, when, q }: { arriving: WeekArrivals; when: string; q: Qty }) {
   return (
     <>
       {arriving.sit !== 0 && (
         <div className="op-arrival" title={`Stock in transit arriving ${when}`}>
-          +<QtyText q={q} cartons={arriving.sit} /> arriving
+          +<QtyText q={q} cartons={arriving.sit} /> in transit
         </div>
       )}
       {arriving.commit !== 0 && (
@@ -1384,20 +1460,22 @@ function ArrivalLines({ arriving, when, q }: { arriving: WeekArrivals; when: str
 
 /**
  * The week columns of one SKU's order plan: the orders placed in each Monday-to-Sunday week ("—" in every week when
- * no order is calculated, blank in a week without an order), then the SIT arriving that week ("+5,250 arriving").
+ * no order is calculated, blank in a week without an order), then the SIT arriving that week ("+5,250 ctn in transit").
  * Each month's first week starts a column group.
  */
 function WeekCells({
   months,
   groups,
   arrivals,
+  landings,
   stock,
   q,
 }: {
   months: MonthPlan[]
   groups: { month: string; weeks: string[] }[]
   arrivals: Map<string, WeekArrivals>
-  stock: ReactNode[] | null // a stock line per week column, in column order
+  landings: Map<string, OrderLanding[]> // planned orders by the week they land
+  stock: { start: ReactNode; end: ReactNode }[] | null // opening and closing stock lines per week column, in column order
   q: Qty
 }) {
   const blocked = months.some((m) => m.order === null)
@@ -1407,7 +1485,7 @@ function WeekCells({
     <>
       {groups.flatMap((g) =>
         g.weeks.map((w, j) => {
-          const stockLine = stock?.[starts.indexOf(w)]
+          const weekStock = stock?.[starts.indexOf(w)]
           const gs = ` ${monthTone(g.month)}${j === 0 ? ' op-gs' : ''}`
           const lines = byWeek.get(w) ?? []
           const arriving = arrivals.get(w) ?? { sit: 0, commit: 0 }
@@ -1424,14 +1502,22 @@ function WeekCells({
           }
           return (
             <td key={w} className={`num${gs}`} title={lines.length > 0 ? lines.map((o) => fmtDate(o.date)).join(', ') : undefined}>
+              {weekStock?.start}
               {lines.map((o) => (
                 <div key={o.date} className="op-week-line">
-                  {o.qty > 0 ? <span className="order-pill"><QtyText q={q} cartons={o.qty} /></span> : <span className="op-muted">0</span>}
+                  {o.qty > 0 ? (
+                    <span className="order-pill">
+                      <QtyText q={q} cartons={o.qty} /> order
+                    </span>
+                  ) : (
+                    <span className="op-muted">0 order</span>
+                  )}
                   {o.moq_applied && <MoqTag />}
                 </div>
               ))}
               {arrivalLines}
-              {stockLine}
+              <OrderLandingLines landings={landings.get(w) ?? []} q={q} />
+              {weekStock?.end}
             </td>
           )
         }),

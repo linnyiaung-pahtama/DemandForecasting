@@ -16,6 +16,7 @@ import {
   placedOrders,
   planWeeks,
   weekStart,
+  weekRangeLabel,
   poLines,
   readMode,
   rowKey,
@@ -381,5 +382,12 @@ describe('commitCartons', () => {
     expect(commitCartons(s)).toBe(12.5)
     expect(commitCartons(sku('A', 'P', { sit_arrivals: [{ date: '2026-10-19', cartons: 5 }] }))).toBe(0)
     expect(commitCartons(sku('A', 'P', { sit_arrivals: null }))).toBe(0)
+  })
+})
+describe('weekRangeLabel', () => {
+  it('names a week by its Monday and Sunday', () => {
+    expect(weekRangeLabel('2026-10-12')).toBe('12–18 Oct')
+    expect(weekRangeLabel('2026-10-26')).toBe('26 Oct – 1 Nov')
+    expect(weekRangeLabel('2026-12-28')).toBe('28 Dec – 3 Jan')
   })
 })

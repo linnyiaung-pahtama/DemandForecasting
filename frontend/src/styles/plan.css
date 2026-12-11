@@ -540,6 +540,11 @@ button.op-picker-on {
   white-space: nowrap;
 }
 
+/* A week's start stock sits above its orders, the end stock below. */
+.op-stock-line.op-stock-start {
+  margin: 0 0 2px;
+}
+
 .op-stock-line.out {
   display: inline-block;
   padding: 0 6px;

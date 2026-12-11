@@ -1,5 +1,5 @@
 import { fmtQty } from './format'
-import { skuArrivals, type PlanMode } from './mode'
+import { skuArrivals, weekStart, type PlanMode } from './mode'
 import type { SkuResult } from '../types'
 
 /**
@@ -137,6 +137,59 @@ export function stockAtEnds(sku: SkuResult, planDate: string, mode: PlanMode, en
     atEnd.set(day, stock)
   }
   return ends.map((end) => atEnd.get(end) ?? null)
+}
+
+/**
+ * The stock at the start of each week (Mondays, ascending), before that day's landings and sales: the end of the
+ * Sunday before, by stockAtEnds' rules. The week holding the plan date starts on the plan date with sellable stock;
+ * a week ending before the plan date, and every week when holding is not set, has none.
+ */
+export function stockAtWeekStarts(sku: SkuResult, planDate: string, mode: PlanMode, mondays: string[]): (number | null)[] {
+  return stockAtPeriodStarts(sku, planDate, mode, mondays.map((m) => ({ start: m, end: addDays(m, 6) })))
+}
+
+/**
+ * The opening stock of each period (ascending first and last days, e.g. weeks or months): the stock before its first
+ * day's landings and sales, so the end of the period before. The period holding the plan date opens on the plan date
+ * with sellable stock; a period ending before the plan date, and every period when holding is not set, has none.
+ */
+export function stockAtPeriodStarts(
+  sku: SkuResult,
+  planDate: string,
+  mode: PlanMode,
+  periods: { start: string; end: string }[],
+): (number | null)[] {
+  const ends = stockAtEnds(sku, planDate, mode, periods.map((p) => addDays(p.start, -1)))
+  return periods.map((p, i) => {
+    if (sku.holding_days === null || p.end < planDate) return null
+    return p.start <= planDate ? Math.max(0, sku.sellable) : ends[i]
+  })
+}
+
+/** A planned order landing: placed on `ordered`, on hand from `lands` (the order date + the lead time). */
+export interface OrderLanding {
+  ordered: string
+  lands: string
+  cartons: number
+}
+
+/** The planned orders above 0 by the Monday of the week they land in (order plan only; none in the forecast). */
+export function orderLandingsByWeek(sku: SkuResult, mode: PlanMode): Map<string, OrderLanding[]> {
+  return orderLandingsBy(sku, mode, weekStart)
+}
+
+/** The planned orders above 0 by the month ("YYYY-MM") they land in (order plan only). */
+export function orderLandingsByMonth(sku: SkuResult, mode: PlanMode): Map<string, OrderLanding[]> {
+  return orderLandingsBy(sku, mode, (date) => date.slice(0, 7))
+}
+
+function orderLandingsBy(sku: SkuResult, mode: PlanMode, period: (date: string) => string): Map<string, OrderLanding[]> {
+  const byPeriod = new Map<string, OrderLanding[]>()
+  for (const l of orderLandings(sku, mode)) {
+    const key = period(l.date)
+    byPeriod.set(key, [...(byPeriod.get(key) ?? []), { ordered: l.orderedOn ?? l.date, lands: l.date, cartons: l.cartons }])
+  }
+  return byPeriod
 }
 
 /** Projected stock for the next `weeks` weeks from the plan date; 'none' when holding is not set or there is no demand. */

@@ -1,4 +1,4 @@
-import { fmtDate } from './format'
+import { fmtDate, fmtDayMonth } from './format'
 import type { HoldingPlan, MonthPlan, OrderLine, SitArrival, SkuResult, SkuStatus, SupplierSummary } from '../types'
 
 /** Which plan the order figures come from: the order plan (ordering every order cycle) or the order demand forecast. */
@@ -139,6 +139,13 @@ export function weekStart(date: string): string {
 /** The Monday of the week `n` weeks after the one starting on `monday`. */
 export function addWeeks(monday: string, n: number): string {
   return toIso(toUtc(monday) + n * 7 * DAY_MS)
+}
+
+/** A week column's name, Monday to Sunday: "12–18 Oct", or "26 Oct – 1 Nov" across a month end. */
+export function weekRangeLabel(monday: string): string {
+  const sunday = toIso(toUtc(monday) + 6 * DAY_MS)
+  if (monday.slice(0, 7) === sunday.slice(0, 7)) return `${Number(monday.slice(8, 10))}–${fmtDayMonth(sunday)}`
+  return `${fmtDayMonth(monday)} – ${fmtDayMonth(sunday)}`
 }
 
 /**

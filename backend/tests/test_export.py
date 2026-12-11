@@ -56,7 +56,7 @@ def test_export_v2_sheets_and_values(db):
     header = [cell.value for cell in ws[1]]
     assert header == [
         "Principal", "SAP Code", "Region", "Description", "Status", "Zero Forecast", "Sellable", "PG Sellable", "PDG Sellable",
-        "SIT", "Commit", "Inventory", "PG Non-Sellable", "PDG Non-Sellable",
+        "SIT", "Commit", "Inventory + In Transit", "PG Non-Sellable", "PDG Non-Sellable",
         "Jul 2026 Actual", "Aug 2026 Actual", "Sep 2026 Actual",
         "Oct 2026 Sales Forecast", "Nov 2026 Sales Forecast", "Dec 2026 Sales Forecast",
         "Valid Values", "Avg Sales", "Holding (days)", "Buffer", "Target", "Required", "MOQ", "MOQ Applied",
@@ -166,7 +166,7 @@ def test_export_number_formats():
     header = [c.value for c in ws[1]]
     row = next(r for r in ws.iter_rows(min_row=2) if r[1].value == "3102111001")
     fmt = {h: c.number_format for h, c in zip(header, row)}
-    for name in ("Sellable", "SIT", "Inventory", "Jul 2026 Actual", "Aug 2026 Actual", "Sep 2026 Actual",
+    for name in ("Sellable", "SIT", "Inventory + In Transit", "Jul 2026 Actual", "Aug 2026 Actual", "Sep 2026 Actual",
                  "Oct 2026 Sales Forecast", "Nov 2026 Sales Forecast", "Dec 2026 Sales Forecast", "Avg Sales", "Buffer", "Target"):
         assert fmt[name] == "0.00", name
     assert fmt["Stock Cover (months)"] == "0.0"
@@ -208,8 +208,8 @@ SALES_HEADERS = ["Jul 2026 Actual", "Aug 2026 Actual", "Sep 2026 Actual",
                  "Oct 2026 Sales Forecast", "Nov 2026 Sales Forecast", "Dec 2026 Sales Forecast"]
 PLAN_SETTINGS_HEADERS = ["Principal", "SAP Code", "Region", "Description", "MOQ", "Holding (days)", "Lead Time (days)",
                          "Order Cycle (weeks)"]
-STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "Target"]
-PLAN_STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "Order-Up-To"]   # the order plan tops up to the order-up-to level
+STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "In Transit", "Target"]
+PLAN_STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "In Transit", "Order-Up-To"]   # the order plan tops up to the order-up-to level
 SETTINGS_USED_HEADERS = ["Principal", "Holding (days)", "MOQ", "Lead Time (days)", "Order Cycle (weeks)"]
 SUMMARY_HEADERS = [
     "Principal", "Holding (days)", "Order Cycle (weeks)", "SKUs", "SKUs to Order", "Total Order Qty",
@@ -230,13 +230,13 @@ def test_twelve_month_sheet():
     row = rows["3102111001"]
     assert list(row[:8]) == [sku.supplier, sku.sap_code, None, sku.description, sku.moq, 90, 7, 4]
     assert list(row[8:14]) == [d.value for d in sku.demand_values]
-    assert list(row[14:18]) == pytest.approx([sku.avg_sales, sku.buffer, sku.available, sku.target])
-    assert list(row[18:30]) == [p.order for p in sku.monthly] and row[30] == sum(p.order for p in sku.monthly)
-    assert row[31] == sku.status.value
+    assert list(row[14:19]) == pytest.approx([sku.avg_sales, sku.buffer, sku.sellable, sku.sit, sku.target])
+    assert list(row[19:31]) == [p.order for p in sku.monthly] and row[31] == sum(p.order for p in sku.monthly)
+    assert row[32] == sku.status.value
     assert ws.cell(row=2, column=9).number_format == "0.00"   # sales and stock columns show 2 decimals
     blocked = next(s for s in run.result.skus if s.supplier != "CFC")
     brow = rows[blocked.sap_code]
-    assert brow[5] is None and brow[15] is None and brow[17] is None and all(v is None for v in brow[18:31])
+    assert brow[5] is None and brow[15] is None and brow[18] is None and all(v is None for v in brow[19:32])
     summary = wb["Principal Summary"]
     sheader = [c.value for c in summary[1]]
     assert sheader == SUMMARY_HEADERS
@@ -258,21 +258,21 @@ def test_order_plan_sheet():
     sku = next(s for s in run.result.skus if s.sap_code == "3102111001")
     row = rows["3102111001"]
     assert sku.plan_order_up_to == pytest.approx(sku.avg_sales * (3 - 1 + 26 * 12 / 52))
-    assert row[7] == 26 and list(row[14:18]) == pytest.approx(
-        [sku.avg_sales, sku.buffer, sku.available, sku.plan_order_up_to])   # Excel may drop the last binary digit
+    assert row[7] == 26 and list(row[14:19]) == pytest.approx(
+        [sku.avg_sales, sku.buffer, sku.sellable, sku.sit, sku.plan_order_up_to])   # Excel may drop the last binary digit
     assert ws.cell(row=2, column=18).number_format == "0.00"
-    assert list(row[18:30]) == [p.order if p.order_month else None for p in sku.order_plan]
-    assert [v is not None for v in row[18:30]] == [True] + [False] * 5 + [True] + [False] * 5
-    assert row[30] == sum(p.order for p in sku.order_plan) and row[31] == sku.plan_status.value
+    assert list(row[19:31]) == [p.order if p.order_month else None for p in sku.order_plan]
+    assert [v is not None for v in row[19:31]] == [True] + [False] * 5 + [True] + [False] * 5
+    assert row[31] == sum(p.order for p in sku.order_plan) and row[32] == sku.plan_status.value
     blocked = next(s for s in run.result.skus if s.supplier != "CFC")
-    assert all(v is None for v in rows[blocked.sap_code][18:31])
+    assert all(v is None for v in rows[blocked.sap_code][19:32])
     srow = dict(zip([c.value for c in wb["Principal Summary"][1]],
                     next(r for r in wb["Principal Summary"].iter_rows(min_row=2, values_only=True) if r[0] == "CFC")))
     cfc_skus = [s for s in run.result.skus if s.supplier == "CFC"]
     assert srow["Order Cycle (weeks)"] == 26
     assert srow["Order Plan Total Order Qty"] == sum(s.plan_order_qty for s in cfc_skus)
     assert srow["Oct 2026 Order Plan"] == srow["Order Plan Total Order Qty"] and srow["Nov 2026 Order Plan"] is None
-    assert srow["12-Month Order Plan Total"] == sum(row[30] for code, row in rows.items()
+    assert srow["12-Month Order Plan Total"] == sum(row[31] for code, row in rows.items()
                                                     if code in {s.sap_code for s in cfc_skus})
 
 
@@ -284,7 +284,7 @@ def test_export_old_run_has_blank_order_plan():
     wb = load(build_export(run))
     ws = wb["Order Plan"]
     row = next(r for r in ws.iter_rows(min_row=2, values_only=True) if r[1] == "3102111001")
-    assert row[7] is None and all(v is None for v in row[17:32])
+    assert row[7] is None and all(v is None for v in row[18:33])
     srow = dict(zip([c.value for c in wb["Principal Summary"][1]],
                     next(r for r in wb["Principal Summary"].iter_rows(min_row=2, values_only=True) if r[0] == "CFC")))
     assert srow["Order Plan Total Order Qty"] is None and srow["12-Month Order Plan Total"] is None

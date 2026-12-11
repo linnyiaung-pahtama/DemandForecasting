@@ -139,11 +139,17 @@ export function orderExplanation(r: SkuResult, planDate: string, mode: PlanMode 
   if (r.demand_weeks) {
     lines.push("Demand follows the weekly forecast: avg sales × 12 shared out by each week's forecast")
   }
-  // Runs saved before the stock reports have no PG/PDG breakdown: they keep the single sellable figure.
-  const available =
+  // Inventory is what is on hand; stock in transit (commits included) is counted next to it. Runs saved before the
+  // stock reports have no PG/PDG breakdown: they keep the single sellable figure.
+  const inTransit = r.sit !== 0
+  const available = [
     r.pg_sellable !== null && r.pdg_sellable !== null
-      ? `Inventory = ${fmtExact(r.pg_sellable)} PG sellable + ${fmtExact(r.pdg_sellable)} PDG sellable + ${fmtExact(r.sit)} SIT = ${fmtExact(r.available)}`
-      : `Inventory = ${fmtExact(r.sellable)} sellable + ${fmtExact(r.sit)} SIT = ${fmtExact(r.available)}`
+      ? `Inventory = ${fmtExact(r.pg_sellable)} PG sellable + ${fmtExact(r.pdg_sellable)} PDG sellable = ${fmtExact(r.sellable)}`
+      : `Inventory = ${fmtExact(r.sellable)} sellable`,
+    ...(inTransit ? [`In transit = ${fmtExact(r.sit)} SIT`] : []),
+  ]
+  // Inventory plus stock in transit, as the order counts it: "(200 + 60)", or "200" with nothing in transit.
+  const counted = inTransit ? `(${fmtExact(r.sellable)} + ${fmtExact(r.sit)})` : fmtExact(r.sellable)
 
   // The order demand forecast tops stock up to the buffer (its target); the order plan tops it up to the
   // order-up-to level. The steps are otherwise the same.
@@ -154,7 +160,7 @@ export function orderExplanation(r: SkuResult, planDate: string, mode: PlanMode 
   const moqApplied = plan ? r.plan_moq_applied : r.moq_applied
 
   if (r.holding_days === null || r.buffer === null || level === null || required === null) {
-    lines.push(holdingNotSet, available)
+    lines.push(holdingNotSet, ...available)
   } else {
     if (plan) {
       // The weekly order-up-to is never below one cycle's sales, which only bites for a holding under 30 days.
@@ -165,14 +171,16 @@ export function orderExplanation(r: SkuResult, planDate: string, mode: PlanMode 
           : `Order-up-to = ${fmtExact(r.buffer)} + ${fmtExact(avg)} × (${weeks} × 12 ÷ 52 − 1) = ${fmtExact(level)}`,
       )
     }
-    lines.push(available)
+    lines.push(...available)
     if (required === 0) {
-      lines.push(`Required = 0 (inventory already covers the ${plan ? 'order-up-to level' : 'buffer'})`)
+      lines.push(
+        `Required = 0 (${inTransit ? 'inventory and stock in transit already cover' : 'inventory already covers'} the ${plan ? 'order-up-to level' : 'buffer'})`,
+      )
     } else {
       const gap = level - r.available
       const roundedUp = Math.abs(gap - required) > EPSILON
       lines.push(
-        `Required = ${fmtExact(level)} − ${fmtExact(r.available)} = ` +
+        `Required = ${fmtExact(level)} − ${counted} = ` +
           (roundedUp ? `${fmtExact(gap)}, rounded up to ${fmtQty(required)}` : fmtQty(required)),
       )
     }
@@ -185,7 +193,7 @@ export function orderExplanation(r: SkuResult, planDate: string, mode: PlanMode 
   }
 
   if (r.stock_cover_months !== null) {
-    lines.push(`Stock cover = ${fmtExact(r.available)} ÷ ${fmtExact(avg)} = ${fmtCover(r.stock_cover_months)} months`)
+    lines.push(`Stock cover = ${counted} ÷ ${fmtExact(avg)} = ${fmtCover(r.stock_cover_months)} months`)
   }
 
   if (r.next_calc_date !== null && r.lead_time_days !== null) {

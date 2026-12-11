@@ -4,8 +4,12 @@ import {
   fmtCompact,
   landingTotals,
   monthEnd,
+  orderLandingsByMonth,
+  orderLandingsByWeek,
   projectionNote,
   stockAtEnds,
+  stockAtPeriodStarts,
+  stockAtWeekStarts,
   stockByWeek,
   type StockProjection,
 } from './stockByWeek'
@@ -115,6 +119,69 @@ describe('stockAtEnds', () => {
       null,
       null,
     ])
+  })
+})
+
+describe('stockAtWeekStarts', () => {
+  it('is the stock before the Monday’s landings and sales, so the previous week’s end', () => {
+    const s = sku({ sit: 100, available: 800, sit_arrivals: [{ date: '2026-10-19', cartons: 100, source: 'sit' }] })
+    const [first, second] = stockAtWeekStarts(s, PLAN_DATE, 'plan', ['2026-10-12', '2026-10-19'])
+    expect(first).toBeCloseTo(700) // sellable on the plan date
+    expect(second).toBeCloseTo(stockAtEnds(s, PLAN_DATE, 'plan', ['2026-10-18'])[0]!) // 630, before the SIT lands
+  })
+
+  it('starts a week holding the plan date on the plan date, and has none for a week before it', () => {
+    expect(stockAtWeekStarts(sku(), '2026-10-14', 'plan', ['2026-10-05', '2026-10-12'])).toEqual([null, 700])
+  })
+
+  it('has no figures when holding is not set', () => {
+    expect(stockAtWeekStarts(sku({ holding_days: null }), PLAN_DATE, 'plan', ['2026-10-12'])).toEqual([null])
+  })
+})
+
+describe('stockAtPeriodStarts', () => {
+  it('gives each month’s opening stock: the plan date’s sellable in the first, then the month before’s end', () => {
+    const starts = stockAtPeriodStarts(sku(), PLAN_DATE, 'plan', [
+      { start: '2026-09-01', end: '2026-09-30' },
+      { start: '2026-10-01', end: '2026-10-31' },
+      { start: '2026-11-01', end: '2026-11-30' },
+    ])
+    expect(starts[0]).toBeNull() // all before the plan date
+    expect(starts[1]).toBeCloseTo(700)
+    expect(starts[2]).toBeCloseTo(500) // 20 October days at 10
+  })
+})
+
+describe('orderLandingsByMonth', () => {
+  it('puts each planned order in the month it lands', () => {
+    const s = sku({
+      lead_time_days: 30,
+      order_plan: [planMonth('2026-10', [{ date: '2026-10-12', qty: 640, moq_applied: false }])],
+    })
+    expect(orderLandingsByMonth(s, 'plan').get('2026-11')).toEqual([
+      { ordered: '2026-10-12', lands: '2026-11-11', cartons: 640 },
+    ])
+    expect(orderLandingsByMonth(s, 'plan').has('2026-10')).toBe(false)
+  })
+})
+
+describe('orderLandingsByWeek', () => {
+  it('puts each planned order in the week it lands (order date + lead time), order plan only', () => {
+    const s = sku({
+      lead_time_days: 14,
+      order_plan: [
+        planMonth('2026-10', [{ date: '2026-10-12', qty: 640, moq_applied: false }]),
+        planMonth('2026-11', [
+          { date: '2026-11-09', qty: 0, moq_applied: false },
+          { date: '2026-11-10', qty: 50, moq_applied: false },
+        ]),
+      ],
+    })
+    const weeks = orderLandingsByWeek(s, 'plan')
+    expect(weeks.get('2026-10-26')).toEqual([{ ordered: '2026-10-12', lands: '2026-10-26', cartons: 640 }])
+    expect(weeks.get('2026-11-23')).toEqual([{ ordered: '2026-11-10', lands: '2026-11-24', cartons: 50 }])
+    expect(weeks.size).toBe(2) // an order of 0 lands nothing
+    expect(orderLandingsByWeek(s, 'forecast').size).toBe(0)
   })
 })
 
