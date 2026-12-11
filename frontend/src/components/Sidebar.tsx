@@ -6,7 +6,7 @@ import Icon, { BrandMark, type IconName } from './Icon'
 /** The pages, in order. New pages go here. */
 const PAGES: { to: string; name: string; icon: IconName; end?: boolean }[] = [
   { to: '/', name: 'New plan', icon: 'plus', end: true },
-  { to: '/history', name: 'Runs', icon: 'list' },
+  { to: '/history', name: 'Plans', icon: 'list' },
   { to: '/settings', name: 'Principal settings', icon: 'settings' },
 ]
 
@@ -29,7 +29,7 @@ function saveFolded(folded: boolean) {
 /**
  * The dark sidebar: the brand, a link per page and a button that folds it to icons (remembered in the browser).
  * Folded, each link names its page on hover. On narrow screens (base.css) it is a slim bar whose menu button opens
- * the links as a panel; picking a page closes it. "Runs" is also the active item on a run's pages.
+ * the links as a panel; picking a page closes it. "Plans" is also the active item on a run's pages.
  */
 export default function Sidebar() {
   const { pathname } = useLocation()

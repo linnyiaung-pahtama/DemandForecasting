@@ -273,17 +273,17 @@ export default function SettingsPage() {
     latest === null
       ? 'Holding, MOQ, lead time and order cycle per principal.'
       : latest === undefined
-        ? 'Holding, MOQ, lead time and order cycle per principal. Saving recalculates the latest run.'
+        ? 'Holding, MOQ, lead time and order cycle per principal. Saving recalculates the latest plan.'
         : latest.submitted_at
-          ? `Holding, MOQ, lead time and order cycle per principal. The latest run, #${latest.id}, is submitted, so saving doesn't recalculate it; the next plan uses the new settings.`
-          : `Holding, MOQ, lead time and order cycle per principal. Saving recalculates the latest run, #${latest.id}.`
+          ? `Holding, MOQ, lead time and order cycle per principal. The latest plan, #${latest.id}, is submitted, so saving doesn't recalculate it; the next plan uses the new settings.`
+          : `Holding, MOQ, lead time and order cycle per principal. Saving recalculates the latest plan, #${latest.id}.`
   const saveLabel = saving
     ? 'Saving…'
     : latest === null || latest?.submitted_at
       ? 'Save'
       : latest === undefined
         ? 'Save and recalculate'
-        : `Save and recalculate run #${latest.id}`
+        : `Save and recalculate plan #${latest.id}`
 
   return (
     <>

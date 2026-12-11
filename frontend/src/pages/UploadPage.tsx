@@ -619,7 +619,7 @@ export default function UploadPage() {
           >
             {calculating ? 'Calculating…' : 'Calculate plan'}
           </button>
-          <p className="np-ready-note">Saved as a new run you can reopen from Runs.</p>
+          <p className="np-ready-note">Saved as a new plan you can reopen from Plans.</p>
         </aside>
       </div>
     </>

@@ -68,7 +68,7 @@ export default function HistoryPage() {
     <>
       <div className="page-title-row">
         <div className="page-title">
-          <h1>Runs</h1>
+          <h1>Plans</h1>
           <p>Every plan you've calculated, exactly as it was. Open one to see its plan, summary and files.</p>
         </div>
         <Link to="/" className="btn primary large">
@@ -84,28 +84,28 @@ export default function HistoryPage() {
       )}
 
       {!runs ? (
-        !error && <p className="muted">Loading runs…</p>
+        !error && <p className="muted">Loading plans…</p>
       ) : runs.length === 0 ? (
-        <section className="panel" aria-label="Runs">
+        <section className="panel" aria-label="Plans">
           <p className="rn-empty muted">
             No runs yet. <Link to="/">Upload files</Link> to create one.
           </p>
         </section>
       ) : (
-        <section className="panel" aria-label="Runs">
+        <section className="panel" aria-label="Plans">
           <div className="rn-toolbar">
             <label className="search">
-              <span className="visually-hidden">Search runs</span>
+              <span className="visually-hidden">Search plans</span>
               <Icon name="search" color="var(--muted)" />
               <input
                 type="search"
-                placeholder="Search by file name or run number"
+                placeholder="Search by file name or plan number"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
             <span className="rn-count" aria-live="polite">
-              {searching ? `${found.length} of ${plural(runs.length, 'run', 'runs')}` : plural(runs.length, 'run', 'runs')}
+              {searching ? `${found.length} of ${plural(runs.length, 'plan', 'plans')}` : plural(runs.length, 'plan', 'plans')}
             </span>
           </div>
 
@@ -113,7 +113,7 @@ export default function HistoryPage() {
             <table className="rn-table">
               <thead>
                 <tr>
-                  <th scope="col">Run</th>
+                  <th scope="col">Plan</th>
                   <th scope="col">Plan date</th>
                   <th scope="col">Calculated</th>
                   <th scope="col">Input files</th>
@@ -166,13 +166,13 @@ export default function HistoryPage() {
                         <td className="num">{r.sku_count.toLocaleString('en-US')}</td>
                         <td>
                           <span className="rn-actions">
-                            <Link to={`/runs/${r.id}`} className="btn rn-open" aria-label={`Open plan of run ${r.id}`}>
+                            <Link to={`/runs/${r.id}`} className="btn rn-open" aria-label={`Open plan ${r.id}`}>
                               Open plan
                             </Link>
                             <Link
                               to={`/runs/${r.id}/suppliers`}
                               className="btn rn-summary"
-                              aria-label={`Summary of run ${r.id}`}
+                              aria-label={`Summary of plan ${r.id}`}
                             >
                               Summary
                             </Link>

@@ -20,15 +20,15 @@ describe('Sidebar', () => {
 
   it('links to each page', () => {
     renderAt('/')
-    const hrefs = { 'New plan': '/', Runs: '/history', 'Principal settings': '/settings' }
+    const hrefs = { 'New plan': '/', Plans: '/history', 'Principal settings': '/settings' }
     for (const [name, href] of Object.entries(hrefs)) {
       expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(href)
     }
   })
 
-  it("keeps Runs active on a run's pages", () => {
+  it("keeps Plans active on a plan's pages", () => {
     renderAt('/runs/12/commits')
-    expect(screen.getByRole('link', { name: 'Runs' }).classList.contains('active')).toBe(true)
+    expect(screen.getByRole('link', { name: 'Plans' }).classList.contains('active')).toBe(true)
     expect(screen.getByRole('link', { name: 'New plan' }).classList.contains('active')).toBe(false)
   })
 
@@ -47,7 +47,7 @@ describe('Sidebar', () => {
     localStorage.setItem('orderplan.sidebar', 'folded')
     renderAt('/')
     expect(sidebar().hasAttribute('data-folded')).toBe(true)
-    for (const name of ['New plan', 'Runs', 'Principal settings']) {
+    for (const name of ['New plan', 'Plans', 'Principal settings']) {
       const link = screen.getByRole('link', { name })
       expect(link.getAttribute('aria-label')).toBe(name)
       expect(link.getAttribute('title')).toBe(name)
@@ -56,7 +56,7 @@ describe('Sidebar', () => {
 
   it('shows no hover names when open', () => {
     renderAt('/')
-    expect(screen.getByRole('link', { name: 'Runs' }).hasAttribute('title')).toBe(false)
+    expect(screen.getByRole('link', { name: 'Plans' }).hasAttribute('title')).toBe(false)
   })
 
   it('closes the narrow-screen menu after picking a page', () => {
@@ -65,7 +65,7 @@ describe('Sidebar', () => {
     fireEvent.click(menu)
     expect(sidebar().hasAttribute('data-menu-open')).toBe(true)
     expect(screen.getByRole('button', { name: 'Close menu' }).getAttribute('aria-expanded')).toBe('true')
-    fireEvent.click(screen.getByRole('link', { name: 'Runs' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Plans' }))
     expect(sidebar().hasAttribute('data-menu-open')).toBe(false)
   })
 

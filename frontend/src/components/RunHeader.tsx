@@ -39,18 +39,18 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
   const time = fmtTime(run.created_at)
 
   return (
-    <section className="run-header" aria-label={`Run ${run.id}`}>
+    <section className="run-header" aria-label={`Plan ${run.id}`}>
       <div className="run-header-inner">
         <div className="run-header-top">
           <div className="run-header-text">
             <nav className="breadcrumb" aria-label="Breadcrumb">
-              <Link to="/history">Runs</Link>
+              <Link to="/history">Plans</Link>
               <Icon name="chevronRight" size={14} color="#98A2B3" />
-              <span aria-current="page">Run #{run.id}</span>
+              <span aria-current="page">Plan #{run.id}</span>
             </nav>
             <div className="run-title">
               <h1>Plan for {fmtDate(result.plan_date)}</h1>
-              {isLatest && <span className="chip chip-green">Latest run</span>}
+              {isLatest && <span className="chip chip-green">Latest plan</span>}
               {submitted && (
                 <span className="chip chip-blue">
                   <Icon name="check" size={14} /> Submitted {fmtDayMonth(submitted)}
@@ -138,7 +138,7 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
             )}
           </div>
         </div>
-        <nav className="run-tabs" aria-label="Run sections">
+        <nav className="run-tabs" aria-label="Plan sections">
           <NavLink to={`${base}${q}`} end>
             Order plan
           </NavLink>
