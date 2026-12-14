@@ -77,6 +77,13 @@ class ParseWarning(BaseModel):
     message: str
 
 
+class SkuOption(BaseModel):
+    """A Sales Forecast SKU: for the New plan page's SKU and commit pickers, and as a SKU left out of a plan."""
+    sap_code: str
+    description: str
+    supplier: str
+
+
 class ParsedInput(BaseModel):
     skus: list[SkuInput]
     forecast_months: list[str]
@@ -87,6 +94,8 @@ class ParsedInput(BaseModel):
     warnings: list[ParseWarning]
     commits: list[Commit] = []  # entered on New plan; already added to the SKUs' stock in transit
     weekly_months: list[str] = []  # plan months with a complete weekly forecast for both regions
+    # The SKUs left out on New plan: not in `skus`, so not planned (and not recalculated). Empty in older runs.
+    excluded_skus: list[SkuOption] = []
 
 
 class SalesExport(BaseModel):
@@ -167,13 +176,6 @@ class SitFileSummary(BaseModel):
 
 
 StockResult.model_rebuild()  # its `sit` field refers to SitFileSummary, defined after it
-
-
-class SkuOption(BaseModel):
-    """A Sales Forecast SKU for the New plan page's commit picker."""
-    sap_code: str
-    description: str
-    supplier: str
 
 
 class InspectResponse(BaseModel):

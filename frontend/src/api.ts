@@ -91,10 +91,16 @@ export function inspectFiles(files: UploadFiles): Promise<InspectResponse> {
   return request<InspectResponse>('/api/inspect', { method: 'POST', body: filesForm(files) })
 }
 
-export function createRun(files: UploadFiles, planDate?: string, commits: Commit[] = []): Promise<RunRecord> {
+export function createRun(
+  files: UploadFiles,
+  planDate?: string,
+  commits: Commit[] = [],
+  excludedSkus: string[] = [],
+): Promise<RunRecord> {
   const form = filesForm(files)
   if (planDate) form.append('plan_date', planDate)
   if (commits.length > 0) form.append('commits', JSON.stringify(commits))
+  if (excludedSkus.length > 0) form.append('excluded_skus', JSON.stringify(excludedSkus))
   return request<RunRecord>('/api/runs', { method: 'POST', body: form })
 }
 

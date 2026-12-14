@@ -36,6 +36,7 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
   const warningCount = fileLevel.length + perSku.length
   const q = modeQuery(mode)
   const base = `/runs/${run.id}`
+  const leftOut = run.parsed.excluded_skus ?? []
   const time = fmtTime(run.created_at)
 
   return (
@@ -62,6 +63,17 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
               <span>
                 {run.sku_count} SKUs · {principals} {principals === 1 ? 'principal' : 'principals'}
                 {byCity && ' · Yangon and Mandalay'}
+                {leftOut.length > 0 && (
+                  <>
+                    {' · '}
+                    <span
+                      className="run-left-out"
+                      title={`Left out on New plan:\n${leftOut.map((s) => `${s.sap_code} ${s.description}`).join('\n')}`}
+                    >
+                      {leftOut.length} {leftOut.length === 1 ? 'SKU' : 'SKUs'} left out
+                    </span>
+                  </>
+                )}
               </span>
               <span>
                 Calculated {fmtDayMonth(run.created_at)}

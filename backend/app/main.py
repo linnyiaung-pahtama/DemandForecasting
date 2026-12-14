@@ -10,6 +10,7 @@ from fastapi.responses import Response
 from pydantic import ValidationError
 
 from app.commits import apply_commits, remove_commits
+from app.selection import exclude_skus
 from app.holding import drop_monthly_order_plan, forecast_window, plan_all, plan_date_bounds, validate_plan_date
 from app.export import XLSX_MEDIA_TYPE, build_export
 from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, Commit, InputFileError, InspectResponse, ParsedInput,
@@ -82,6 +83,19 @@ def _parse_commits(text: str | None) -> list[Commit]:
     except (ValueError, ValidationError):
         raise ValueError("Commits could not be read: each needs a SAP code, cartons, an arrival week (its Monday, "
                          "YYYY-MM-DD) and a region (YGN or MDY).") from None
+
+
+def _parse_excluded(text: str | None) -> list[str]:
+    """The excluded_skus form field: a JSON list of SAP codes; blank means none. ValueError when unreadable."""
+    if text is None or not text.strip():
+        return []
+    try:
+        codes = json.loads(text)
+    except ValueError:
+        codes = None
+    if not isinstance(codes, list) or not all(isinstance(c, str) for c in codes):
+        raise ValueError("The SKUs left out could not be read: send a list of SAP codes.")
+    return codes
 
 
 def _when(t: datetime) -> str:
@@ -178,11 +192,13 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     def create_run(data_file: UploadFile = File(...), sales_file: UploadFile = File(...),
                    pg_file: UploadFile = File(...), pdg_file: UploadFile = File(...),
                    sit_file: UploadFile = File(...), plan_date: str | None = Form(None),
-                   commits: str | None = Form(None)) -> RunRecord:
+                   commits: str | None = Form(None), excluded_skus: str | None = Form(None)) -> RunRecord:
         parsed, actual, stock = _parse_uploads(data_file, sales_file, pg_file, pdg_file, sit_file)
         chosen = _parse_plan_date(plan_date) or parsed.default_plan_date
         try:
             validate_plan_date(parsed, chosen)
+            # excluded_skus: a JSON list of the SAP codes unticked on New plan
+            parsed = exclude_skus(parsed, _parse_excluded(excluded_skus))
             # commits: a JSON list of {sap_code, cartons, arrival_week (its Monday), region}, entered on New plan
             parsed = apply_commits(parsed, _parse_commits(commits), chosen)
         except ValueError as exc:

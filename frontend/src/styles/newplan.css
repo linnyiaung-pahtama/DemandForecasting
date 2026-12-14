@@ -403,7 +403,117 @@
   white-space: nowrap;
 }
 
-/* ---- Step 4: commits ---------------------------------------------------------------------- */
+/* ---- Step 4: SKUs ------------------------------------------------------------------------- */
+
+.np-skus {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.np-skus-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.np-skus-search {
+  flex: 1 1 260px;
+}
+
+.np-skus-search input {
+  width: 100%;
+}
+
+.np-skus-count {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.np-skus-list {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.np-skus-group {
+  margin: 0;
+  padding: 0 0 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.np-skus-group:last-child {
+  border-bottom: 0;
+}
+
+.np-skus-group legend {
+  float: left; /* keeps the legend inside the scrolling box, as the first row */
+  width: 100%;
+  padding: 8px 12px 4px;
+  background: var(--bg-subtle, transparent);
+}
+
+.np-skus-group legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.np-skus-group legend label {
+  flex: 1;
+}
+
+.np-skus-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--text-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.np-skus-toggle:hover {
+  background: var(--line);
+}
+
+.np-skus-group legend label,
+.np-skus-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.np-skus-n {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.np-skus-row {
+  clear: both;
+  padding: 3px 12px 3px 34px;
+}
+
+.np-skus-row .mono {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.np-skus-row.out span {
+  color: var(--muted);
+}
+
+/* ---- Step 5: commits ---------------------------------------------------------------------- */
 
 .np-commits {
   padding-top: 12px;

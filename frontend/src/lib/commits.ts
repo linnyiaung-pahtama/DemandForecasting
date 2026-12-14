@@ -19,9 +19,17 @@ function cartons(text: string): number {
 }
 
 /** What stops the commits being sent, for the first line that is incomplete; null when all are ready. */
-export function commitProblem(lines: CommitLine[], codes: Set<string>, weeks: Set<string>): string | null {
+export function commitProblem(
+  lines: CommitLine[],
+  codes: Set<string>,
+  weeks: Set<string>,
+  leftOut: Set<string> = new Set(),
+): string | null {
   for (const [i, l] of lines.entries()) {
     const where = `Commit ${i + 1}: `
+    if (leftOut.has(commitCode(l.sap_code))) {
+      return `${where}${commitCode(l.sap_code)} is left out of the plan. Tick it under SKUs, or remove this commit.`
+    }
     if (!codes.has(commitCode(l.sap_code))) return `${where}choose a SAP code from the Sales Forecast file.`
     if (!(cartons(l.cartons) > 0)) return `${where}enter cartons above 0.`
     if (!weeks.has(l.arrival_week)) return `${where}choose an arrival week.`

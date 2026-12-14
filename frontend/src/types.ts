@@ -57,6 +57,7 @@ export interface ParsedInput {
   default_plan_date: string
   warnings: ParseWarning[]
   commits?: Commit[] // entered on New plan; missing in older runs
+  excluded_skus?: SkuOption[] // unticked on New plan, so not in the plan; missing in older runs
 }
 
 export interface ActualSales {

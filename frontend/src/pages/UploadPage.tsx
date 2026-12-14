@@ -4,6 +4,7 @@ import { createRun, errorText, getSettings, inspectFiles, type UploadFiles } fro
 import CommitEditor from '../components/CommitEditor'
 import Icon from '../components/Icon'
 import { commitProblem, toCommits, type CommitLine } from '../lib/commits'
+import SkuPicker from '../components/SkuPicker'
 import { fmtDate, fmtDayMonth, fmtQty } from '../lib/format'
 import { commitWeeks } from '../lib/mode'
 import {
@@ -276,6 +277,8 @@ export default function UploadPage() {
   const [error, setError] = useState<{ text: string; from: 'inspect' | 'calculate' } | null>(null)
   // Commits: stock agreed with a principal that isn't in the Stock in Transit file yet (entered fresh each plan).
   const [commits, setCommits] = useState<CommitLine[]>([])
+  // The SAP codes unticked in the SKU step, left out of the plan (every SKU is in by default, fresh each plan).
+  const [leftOut, setLeftOut] = useState<Set<string>>(new Set())
   // The principal settings, to tell which principals have no holding; null until loaded (or when they can't be).
   const [settings, setSettings] = useState<SupplierSettingView[] | null>(null)
 
@@ -283,8 +286,14 @@ export default function UploadPage() {
     () => (info && planDate ? commitWeeks(planDate, info.forecast_months) : []),
     [info, planDate],
   )
+  const planSkus = useMemo(() => (info ? info.skus.filter((s) => !leftOut.has(s.sap_code)) : []), [info, leftOut])
   const commitIssue = info
-    ? commitProblem(commits, new Set(info.skus.map((s) => s.sap_code)), new Set(weeks.map((w) => w.monday)))
+    ? commitProblem(
+        commits,
+        new Set(info.skus.map((s) => s.sap_code)),
+        new Set(weeks.map((w) => w.monday)),
+        leftOut,
+      )
     : null
 
   // Inspect whenever all five files are chosen or any changes. The cleanup flag drops a
@@ -292,6 +301,7 @@ export default function UploadPage() {
   useEffect(() => {
     setInfo(null)
     setError(null)
+    setLeftOut(new Set())
     const all = uploadFiles(files)
     if (!all) {
       setInspecting(false)
@@ -337,11 +347,11 @@ export default function UploadPage() {
 
   async function onCalculate() {
     const all = uploadFiles(files)
-    if (!all || !info || commitIssue) return
+    if (!all || !info || commitIssue || planSkus.length === 0) return
     setCalculating(true)
     setError(null)
     try {
-      const run = await createRun(all, planDate || undefined, toCommits(commits))
+      const run = await createRun(all, planDate || undefined, toCommits(commits), [...leftOut])
       navigate(`/runs/${run.id}`)
     } catch (err) {
       setError({ text: errorText(err), from: 'calculate' })
@@ -354,10 +364,11 @@ export default function UploadPage() {
   const grouped = split ? groupWarnings(split.data, split.sales, split.stock, split.sit) : null
   const inspectError = error?.from === 'inspect' ? error.text : null
   const failedSlot = inspectError ? errorSlot(inspectError) : null
-  const blocked = info && settings ? blockedPrincipals(info.skus, settings) : null
+  const blocked = info && settings ? blockedPrincipals(planSkus, settings) : null
   const chosen = SLOTS.filter((s) => files[s.key] !== null).length
   const allChosen = chosen === SLOTS.length
-  const canCalculate = info !== null && !calculating && planDate !== '' && commitIssue === null
+  const canCalculate =
+    info !== null && !calculating && planDate !== '' && commitIssue === null && planSkus.length > 0
 
   function slotDetail(slot: Slot, state: SlotState): string {
     if (info && (state === 'read' || state === 'warning')) return slotFact(slot.key, info)
@@ -514,7 +525,21 @@ export default function UploadPage() {
             )}
           </Step>
 
-          <Step n={4} title="Commits" optional>
+          <Step n={4} title="SKUs" optional>
+            <div className="np-step-body">
+              <p className="np-intro">
+                Every SKU from the files is in the plan. Untick the ones to leave out: they won&apos;t be in the
+                plan, its totals or the Excel export.
+              </p>
+              {info ? (
+                <SkuPicker skus={info.skus} leftOut={leftOut} onChange={setLeftOut} disabled={calculating} />
+              ) : (
+                <p className="np-not-yet inline">SKUs can be chosen once the five files are read.</p>
+              )}
+            </div>
+          </Step>
+
+          <Step n={5} title="Commits" optional>
             <div className="np-step-body np-commits">
               <p className="np-intro">
                 Stock already agreed with a principal that isn&apos;t in the Stock in Transit file yet. Each commit
@@ -525,7 +550,7 @@ export default function UploadPage() {
                 <CommitEditor
                   lines={commits}
                   onChange={setCommits}
-                  skus={info.skus}
+                  skus={planSkus}
                   weeks={weeks}
                   disabled={calculating}
                   issue={commitIssue}
@@ -594,6 +619,18 @@ export default function UploadPage() {
                   </Link>
                 </CheckItem>
               ))}
+
+            {!info ? (
+              <CheckItem state="todo">SKUs, once the files are read</CheckItem>
+            ) : planSkus.length === 0 ? (
+              <CheckItem state="error">Every SKU is unticked: tick at least one</CheckItem>
+            ) : leftOut.size === 0 ? (
+              <CheckItem state="ok">All {plural(info.skus.length, 'SKU')}</CheckItem>
+            ) : (
+              <CheckItem state="ok">
+                {planSkus.length} of {plural(info.skus.length, 'SKU')} ({leftOut.size} left out)
+              </CheckItem>
+            )}
 
             {!info ? (
               <CheckItem state="todo">Commits (optional), once the files are read</CheckItem>

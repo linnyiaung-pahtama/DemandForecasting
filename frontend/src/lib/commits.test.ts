@@ -17,6 +17,12 @@ describe('commitProblem', () => {
     expect(commitProblem([], codes, weeks)).toBeNull()
   })
 
+  it('names a line whose SKU is left out of the plan', () => {
+    expect(commitProblem([line({ sap_code: 'B2' })], codes, weeks, new Set(['B2']))).toBe(
+      'Commit 1: B2 is left out of the plan. Tick it under SKUs, or remove this commit.',
+    )
+  })
+
   it('names the first incomplete line', () => {
     expect(commitProblem([line(), line({ sap_code: 'ZZ' })], codes, weeks)).toBe(
       'Commit 2: choose a SAP code from the Sales Forecast file.',

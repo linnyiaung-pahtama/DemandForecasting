@@ -12,8 +12,10 @@ def _day_text(d: date) -> str:
     return f"{d.day} {MONTHS[d.month - 1]} {d.year}"
 
 
-def _check(i: int, commit: Commit, codes: set[str], plan_week: date) -> None:
+def _check(i: int, commit: Commit, codes: set[str], left_out: set[str], plan_week: date) -> None:
     where = f"Commit {i}: "
+    if commit.sap_code in left_out:
+        raise ValueError(f"{where}SAP code '{commit.sap_code}' is left out of the plan.")
     if commit.sap_code not in codes:
         raise ValueError(f"{where}SAP code '{commit.sap_code}' is not in the Sales Forecast file.")
     if not commit.cartons > 0:
@@ -33,8 +35,9 @@ def apply_commits(parsed: ParsedInput, commits: list[Commit], plan_date: date) -
         return parsed
     plan_week = plan_date - timedelta(days=plan_date.weekday())
     codes = {s.sap_code for s in parsed.skus}
+    left_out = {s.sap_code for s in parsed.excluded_skus}
     for i, commit in enumerate(commits, start=1):
-        _check(i, commit, codes, plan_week)
+        _check(i, commit, codes, left_out, plan_week)
 
     skus = []
     for sku in parsed.skus:
