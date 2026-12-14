@@ -196,7 +196,7 @@ describe('orderExplanation', () => {
   it('says when demand follows the weekly forecast', () => {
     const shaped: SkuResult = { ...worked, demand_weeks: [{ start: '2026-10-01', end: '2026-10-03', cartons: 12 }] }
     expect(orderExplanation(shaped, '2026-10-14')[2]).toBe(
-      "Demand follows the weekly forecast: avg sales × 12 shared out by each week's forecast",
+      "Demand follows the weekly forecast: each week sells the file's forecast for it",
     )
     expect(orderExplanation(worked, '2026-10-14').some((l) => l.includes('weekly forecast'))).toBe(false)
   })

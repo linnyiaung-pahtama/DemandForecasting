@@ -194,7 +194,7 @@ The SKU detail page writes out this arithmetic for every SKU, with the six value
 
 Besides this cycle's order, each plan shows how much to order in each of the next 12 months: the MTD month and the 11 after it (Oct 2026 – Sep 2027 for the current file).
 
-- **Demand each month** is the SKU's avg sales, the same every month. The weekly forecast doesn't change this (see [Weekly forecast](#weekly-forecast)). The monthly forecast columns beyond the next 3 months are not used.
+- **Demand each month** is the sum of the file's weekly forecast for that month (see [Weekly forecast](#weekly-forecast)); a month without a weekly forecast sells avg sales. The monthly forecast columns beyond the next 3 months are not used.
 - **Month 1** is this cycle's order. Opening stock is the inventory (sellable + SIT), and closing = opening + order − demand.
 - **Each later month** opens with last month's closing stock. Its order = buffer − opening, never below 0, rounded up and raised to the principal's MOQ. Its closing = opening + order − demand.
 - **Orders arrive within the month they are placed**; lead time does not move them.
@@ -212,7 +212,7 @@ Plans saved before the 12-month plan existed show "Recalculate to see the 12-mon
 
 ## Weekly forecast
 
-The Sales Forecast file's weekly forecast only makes each month's forecast (the sum of its weeks), which feeds avg sales for the next 3 months. It does **not** decide when demand happens: every row's demand is avg sales, spread evenly over each month's days, Sundays included. (From 1 to 8 Dec 2026 the weekly forecast shaped demand week by week; that was turned off because using avg sales directly is simpler to follow. Runs calculated in that week keep their shaped numbers until recalculated.)
+The Sales Forecast file's weekly forecast does two things. Each month's forecast is the sum of its weeks, which feeds avg sales for the next 3 months. And it **is the demand** in the plan: each week sells exactly the file's number for it (not scaled to avg sales), used on its Monday-to-Saturday days (Sundays sell nothing), so the plan's weekly and monthly "sold" figures match the file. Avg sales still sets the buffer and the order-up-to level, so when the file forecasts more than avg sales, stock runs lower between orders. A row with no weekly forecast, an all-zero one or no avg sales sells avg sales spread evenly over each month's days, and so does a plan month the file has no complete weeks for. (Before 14 Dec 2026 the weekly numbers were scaled so the year totalled avg sales × 12, and from 8 to 13 Dec shaping was off; plans keep the numbers they were calculated with until recalculated.)
 
 - **Weekly forecast only:** the Data sheet may leave out the YGN IMS / MDY IMS month columns ("Oct'26" …) and carry just the weekly ones. Each region's month forecast is then the sum of its weeks, for a month with a column for every week; a month missing a week, or with no weeks, has no forecast and gets a warning (one of the next 3 months missing is counted as missing in avg sales, as for a missing month column). SAP Code, By Principal, Description, UOM and the MTD sales column are still needed.
 - **New plan** names the weekly forecast months on the Sales Forecast row ("weekly forecast for Yangon and Mandalay, Oct 2026 – Sep 2027").

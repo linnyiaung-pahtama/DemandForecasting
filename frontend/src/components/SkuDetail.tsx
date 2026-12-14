@@ -684,7 +684,7 @@ function Months({ sku, mode, noPlan, q }: { sku: SkuResult; mode: PlanMode; noPl
       <section className="dr-section" aria-label={MODE_LABEL[mode]}>
         <p className="dr-note">
           {sku.demand_weeks
-            ? "Demand follows the weekly forecast (avg sales × 12, shared out by each week's forecast)."
+            ? "Demand follows the weekly forecast: each week sells the Sales Forecast file's number for it."
             : 'Demand each month = avg sales (the average of the values above zero).'}
           {mode === 'plan' &&
             cycle !== null &&

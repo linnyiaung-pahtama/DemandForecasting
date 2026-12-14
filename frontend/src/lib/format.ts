@@ -137,7 +137,7 @@ export function orderExplanation(r: SkuResult, planDate: string, mode: PlanMode 
     )
   }
   if (r.demand_weeks) {
-    lines.push("Demand follows the weekly forecast: avg sales × 12 shared out by each week's forecast")
+    lines.push("Demand follows the weekly forecast: each week sells the file's forecast for it")
   }
   // Inventory is what is on hand; stock in transit (commits included) is counted next to it. Runs saved before the
   // stock reports have no PG/PDG breakdown: they keep the single sellable figure.
