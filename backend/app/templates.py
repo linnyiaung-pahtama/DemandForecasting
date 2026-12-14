@@ -60,9 +60,9 @@ def _notes(wb: Workbook, lines: list[str]) -> None:
 
 
 def _sales_forecast(wb: Workbook, today: date) -> None:
-    """The Data sheet as parse_input reads it, with the weekly forecast by region: row 1 empty, row 2 the YGN IMS /
-    MDY IMS labels, row 3 the headers. The MTD month is this month (MTD up to yesterday), and the weeks cover it and
-    the 11 months after it."""
+    """The Data sheet as parse_input reads it, with the weekly forecast by region: row 1 the YGN IMS / MDY IMS
+    labels, row 2 the headers, SKUs from row 3. The MTD month is this month (MTD up to yesterday), and the weeks cover
+    it and the 11 months after it."""
     ws = wb.active
     ws.title = "Data"
     month = f"{today.year:04d}-{today.month:02d}"
@@ -71,11 +71,11 @@ def _sales_forecast(wb: Workbook, today: date) -> None:
     weeks = [f"{m[:4]} {_mon(m)} IMS week {n}" for m in next_months(month, PLAN_MONTHS)
              for n in range(1, len(forecast_weeks(m)) + 1)]
     fixed = ["SAP Code", "By Principal", "Description", "UOM", mtd]
-    _header(ws, 3, fixed + weeks + weeks, {"Description": 40, mtd: 26, **{w: 20 for w in weeks}})
-    _labels(ws, 2, {len(fixed) + 1: "YGN IMS", len(fixed) + len(weeks) + 1: "MDY IMS"})
-    ws.freeze_panes = ws.cell(row=4, column=len(fixed) + 1)
+    _header(ws, 2, fixed + weeks + weeks, {"Description": 40, mtd: 26, **{w: 20 for w in weeks}})
+    _labels(ws, 1, {len(fixed) + 1: "YGN IMS", len(fixed) + len(weeks) + 1: "MDY IMS"})
+    ws.freeze_panes = ws.cell(row=3, column=len(fixed) + 1)
     _notes(wb, [
-        "Sales Forecast file: only the Data sheet is read. One SKU per row from row 4.",
+        "Sales Forecast file: only the Data sheet is read. One SKU per row from row 3.",
         "SAP Code: the SKU's code. By Principal: its principal. Description: its name. "
         "UOM: pieces per carton. It converts the Actual Sales file to cartons, and shows the plan in pieces when "
         "Pcs is picked; a SKU with no UOM stays in cartons.",

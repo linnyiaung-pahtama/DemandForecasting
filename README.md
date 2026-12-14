@@ -72,7 +72,7 @@ Each cycle needs five files. All five are required, because a missing stock repo
 
 ### Sales Forecast file
 
-Only the `Data` sheet is read; all other sheets are ignored. Layout: row 1 empty, row 2 column totals (ignored), row 3 headers, one SKU per row from row 4. The tool matches headers tolerantly (extra spaces are fine) and finds the forecast and month-to-date columns by pattern, so next month's file works unchanged.
+Only the `Data` sheet is read; all other sheets are ignored. Layout: the header row (the one with `SAP Code`) can be any of the first 10 rows, with one SKU per row below it; rows above it can hold the YGN IMS / MDY IMS labels and anything else (the planning workbook has row 1 empty, row 2 column totals and row 3 headers; the template has the labels in row 1 and the headers in row 2). The tool matches headers tolerantly (extra spaces are fine) and finds the forecast and month-to-date columns by pattern, so next month's file works unchanged.
 
 Columns it uses:
 

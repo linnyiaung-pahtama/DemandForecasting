@@ -53,6 +53,13 @@ def test_sales_forecast_template_reads_as_a_weekly_forecast_from_this_month():
         assert sku.cities[city].forecast["2027-03"] == 10 * len(forecast_weeks("2027-03"))
 
 
+def test_sales_forecast_template_starts_in_row_1():
+    ws = load_workbook(BytesIO(build_template("forecast", TODAY)[1]))["Data"]
+    labels = [c.value for c in ws[1] if c.value is not None]
+    assert labels == ["YGN IMS", "MDY IMS"]                     # row 1: the region labels, no empty row
+    assert ws["A2"].value == "SAP Code" and ws.freeze_panes == "F3"   # row 2: headers; SKUs from row 3
+
+
 def test_sales_forecast_template_on_the_first_of_a_month():
     _, content = build_template("forecast", date(2027, 1, 1))
     parsed = parse_input(_fill(content, _forecast_row))
