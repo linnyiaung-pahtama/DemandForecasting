@@ -7,6 +7,7 @@ import {
   orderLandingsByMonth,
   orderLandingsByWeek,
   projectionNote,
+  salesInPeriods,
   stockAtEnds,
   stockAtPeriodStarts,
   stockAtWeekStarts,
@@ -149,6 +150,32 @@ describe('stockAtPeriodStarts', () => {
     expect(starts[0]).toBeNull() // all before the plan date
     expect(starts[1]).toBeCloseTo(700)
     expect(starts[2]).toBeCloseTo(500) // 20 October days at 10
+  })
+})
+
+describe('salesInPeriods', () => {
+  it('adds up each period’s sales from the plan date', () => {
+    const sold = salesInPeriods(sku(), PLAN_DATE, 'plan', [
+      { start: '2026-10-05', end: '2026-10-11' },
+      { start: '2026-10-12', end: '2026-10-18' },
+      { start: '2026-10-01', end: '2026-10-31' },
+    ])
+    expect(sold[0]).toBeNull() // all before the plan date
+    expect(sold[1]).toBeCloseTo(70) // 7 days at 10
+    expect(sold[2]).toBeCloseTo(200) // 12–31 Oct only
+  })
+
+  it('sells only what is on hand once stock runs out', () => {
+    const sold = salesInPeriods(sku({ sellable: 100 }), PLAN_DATE, 'plan', [
+      { start: '2026-10-12', end: '2026-10-18' },
+      { start: '2026-10-19', end: '2026-10-25' },
+    ])
+    expect(sold[0]).toBeCloseTo(70)
+    expect(sold[1]).toBeCloseTo(30) // only 30 left
+  })
+
+  it('has none when holding is not set', () => {
+    expect(salesInPeriods(sku({ holding_days: null }), PLAN_DATE, 'plan', [{ start: PLAN_DATE, end: PLAN_DATE }])).toEqual([null])
   })
 })
 

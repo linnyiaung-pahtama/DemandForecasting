@@ -126,17 +126,44 @@ function landingsByDay(sku: SkuResult, planDate: string, mode: PlanMode): Map<st
  */
 export function stockAtEnds(sku: SkuResult, planDate: string, mode: PlanMode, ends: string[]): (number | null)[] {
   if (sku.holding_days === null || ends.length === 0) return ends.map(() => null)
+  const walk = stockWalk(sku, planDate, mode, ends[ends.length - 1])
+  return ends.map((end) => walk.get(end)?.stock ?? null)
+}
+
+/**
+ * Each period's sales (ascending first and last days, e.g. weeks or months), by stockAtEnds' rules: the demand of its
+ * days from the plan date, but only what is on hand once stock runs out. null for a period ending before the plan
+ * date, and for every period when holding is not set.
+ */
+export function salesInPeriods(
+  sku: SkuResult,
+  planDate: string,
+  mode: PlanMode,
+  periods: { start: string; end: string }[],
+): (number | null)[] {
+  if (sku.holding_days === null || periods.length === 0) return periods.map(() => null)
+  const walk = stockWalk(sku, planDate, mode, periods.reduce((last, p) => (p.end > last ? p.end : last), planDate))
+  return periods.map((p) => {
+    if (p.end < planDate) return null
+    let sold = 0
+    for (let day = p.start < planDate ? planDate : p.start; day <= p.end; day = addDays(day, 1)) sold += walk.get(day)?.sold ?? 0
+    return sold
+  })
+}
+
+/** Day by day from the plan date to `last`: the stock left at the day's end and what was sold that day. */
+function stockWalk(sku: SkuResult, planDate: string, mode: PlanMode, last: string): Map<string, { stock: number; sold: number }> {
   const daily = dailyDemand(sku)
   const byDay = landingsByDay(sku, planDate, mode)
-  const last = ends[ends.length - 1]
-  const atEnd = new Map<string, number>()
+  const walk = new Map<string, { stock: number; sold: number }>()
   let stock = Math.max(0, sku.sellable)
   for (let day = planDate; day <= last; day = addDays(day, 1)) {
     for (const l of byDay.get(day) ?? []) stock += l.cartons
-    stock = Math.max(0, stock - daily(day))
-    atEnd.set(day, stock)
+    const sold = Math.min(stock, daily(day))
+    stock -= sold
+    walk.set(day, { stock, sold })
   }
-  return ends.map((end) => atEnd.get(end) ?? null)
+  return walk
 }
 
 /**

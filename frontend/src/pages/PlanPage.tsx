@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ColumnSwitch, { type ColumnView } from '../components/ColumnSwitch'
 import Icon from '../components/Icon'
@@ -65,6 +65,7 @@ import {
   orderLandingsByMonth,
   orderLandingsByWeek,
   stockAtEnds,
+  salesInPeriods,
   stockAtPeriodStarts,
   type OrderLanding,
 } from '../lib/stockByWeek'
@@ -1109,13 +1110,14 @@ function PlanRow({
   const settings = principalSettingsLine(s)
   // Every quantity in the row in the chosen unit (cartons when the SKU has no UOM).
   const q = qtyFor(unit, s.packing_size)
-  // Each period column's opening and closing inventory, in column order (order plan only).
+  // Each period column's opening inventory, sales and closing inventory, in column order (order plan only).
   const flagOut = (s.avg_sales ?? 0) > 0
   const periodStarts = weekGroups ? weekGroups.flatMap((g) => g.weeks) : plan.plan_months.map((m) => `${m}-01`)
   const periodStock = periodEnds
     ? (() => {
         const ends = stockAtEnds(s, plan.plan_date, mode, periodEnds)
         const periods = periodStarts.map((start, i) => ({ start, end: periodEnds[i] }))
+        const sold = salesInPeriods(s, plan.plan_date, mode, periods)
         return stockAtPeriodStarts(s, plan.plan_date, mode, periods).map((opening, i) => ({
           start: (
             <StartLine
@@ -1125,7 +1127,12 @@ function PlanRow({
               q={q}
             />
           ),
-          end: <StockLine key="end" value={ends[i]} end={periodEnds[i]} flagOut={flagOut} q={q} />,
+          end: (
+            <Fragment key="end">
+              <SoldLine value={sold[i]} q={q} />
+              <StockLine value={ends[i]} end={periodEnds[i]} flagOut={flagOut} q={q} />
+            </Fragment>
+          ),
         }))
       })()
     : null
@@ -1413,6 +1420,16 @@ function StockLine({
       title={out ? `Out of stock by ${fmtDate(end)}` : `Inventory expected on hand at the end of ${fmtDate(end)}`}
     >
       {out ? 'Out of stock' : <>Closing inventory: <QtyText q={q} cartons={q.unit === 'pcs' ? value : rounded} /></>}
+    </div>
+  )
+}
+
+/** A period's sales, from the plan date and only what is on hand once stock runs out: "−124 ctn sold". */
+function SoldLine({ value, q }: { value: number | null; q: Qty }) {
+  if (value === null || value <= 0) return null
+  return (
+    <div className="op-arrival" title="Sales over the period: avg sales spread over each month's days">
+      −<QtyText q={q} cartons={q.unit === 'pcs' ? value : Math.round(value)} /> sold
     </div>
   )
 }
