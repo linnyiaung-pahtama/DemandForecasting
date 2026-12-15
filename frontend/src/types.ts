@@ -295,3 +295,34 @@ export interface SupplierSettingView {
   order_cycle_weeks: number
   sku_count: number
 }
+
+export type POStatus = 'Draft' | 'Approved' | 'Sent to principal' | 'Received' | 'Cancelled'
+
+/** A purchase order line: a plan row's next order (SKU x region), copied when the PO was made. */
+export interface POLine {
+  sap_code: string
+  description: string
+  city: City | null
+  cartons: number
+  packing_size: number | null
+  moq_applied: boolean
+  order_date: string
+}
+
+/** A purchase order for one principal, made from a plan ("PO-<plan id>-<n>"). */
+export interface PurchaseOrder {
+  id: string
+  run_id: number
+  supplier: string
+  status: POStatus
+  order_date: string
+  created_at: string
+  lines: POLine[]
+  history: { status: POStatus; at: string }[]
+}
+
+export interface POLineChange {
+  sap_code: string
+  city: City | null
+  cartons: number
+}

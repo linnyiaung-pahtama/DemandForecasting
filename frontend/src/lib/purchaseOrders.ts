@@ -1,0 +1,25 @@
+import { poLines } from './mode'
+import type { POLine, POStatus, PurchaseOrder, SkuResult } from '../types'
+
+/** The principals with a next order in the order plan, by name: what "Create POs" offers (same rule as the server). */
+export function principalOrders(skus: SkuResult[]): { supplier: string; lines: number; cartons: number }[] {
+  return [...poLines(skus, 'plan')]
+    .map(([supplier, rows]) => ({
+      supplier,
+      lines: rows.length,
+      cartons: rows.reduce((sum, s) => sum + (s.plan_order_qty ?? 0), 0),
+    }))
+    .sort((a, b) => a.supplier.localeCompare(b.supplier))
+}
+
+/** A line's pieces: cartons x packing size, or null when the packing size is missing. */
+export function linePieces(line: POLine): number | null {
+  return line.packing_size === null ? null : line.cartons * line.packing_size
+}
+
+export function poCartons(po: PurchaseOrder): number {
+  return po.lines.reduce((sum, l) => sum + l.cartons, 0)
+}
+
+/** The board's columns, in order; Cancelled is shown only on request. */
+export const BOARD_STATUSES: POStatus[] = ['Draft', 'Approved', 'Sent to principal', 'Received']

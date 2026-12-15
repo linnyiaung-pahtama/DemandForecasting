@@ -1,6 +1,9 @@
 import type {
   Commit,
   InspectResponse,
+  POLineChange,
+  POStatus,
+  PurchaseOrder,
   RunListItem,
   RunRecord,
   SettingsLogEntry,
@@ -158,4 +161,34 @@ export function getSettingsLog(): Promise<SettingsLogEntry[]> {
 
 export function exportUrl(id: number): string {
   return `/api/runs/${id}/export`
+}
+
+export function listPos(): Promise<PurchaseOrder[]> {
+  return request<PurchaseOrder[]>('/api/pos')
+}
+
+/** Draft POs from a plan's next orders, one per principal named. */
+export function createPos(runId: number, suppliers: string[]): Promise<PurchaseOrder[]> {
+  return request<PurchaseOrder[]>(`/api/runs/${runId}/pos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ suppliers }),
+  })
+}
+
+/** A new status (added to the PO's history) and/or new line cartons (refused unless the PO is a draft). */
+export function updatePo(id: string, change: { status?: POStatus; lines?: POLineChange[] }): Promise<PurchaseOrder> {
+  return request<PurchaseOrder>(`/api/pos/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(change),
+  })
+}
+
+export function deletePo(id: string): Promise<void> {
+  return request<void>(`/api/pos/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export function poExportUrl(id: string): string {
+  return `/api/pos/${encodeURIComponent(id)}/export`
 }

@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { exportUrl } from '../api'
 import { fmtDate, fmtDayMonth, fmtTime, isLegacyRun } from '../lib/format'
-import { modeQuery, type PlanMode } from '../lib/mode'
+import { hasOrderPlan, modeQuery, type PlanMode } from '../lib/mode'
 import { runFiles, runWarnings } from '../lib/runInfo'
 import type { RunRecord } from '../types'
+import CreatePosDialog from './CreatePosDialog'
 import Icon from './Icon'
 
 interface Props {
@@ -25,6 +26,7 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
   const [showFiles, setShowFiles] = useState(false)
   // Submit asks once more first: a submitted plan can't be recalculated or have its commits changed.
   const [confirming, setConfirming] = useState(false)
+  const [creatingPos, setCreatingPos] = useState(false)
   const submitted = run.submitted_at ?? null
   const result = run.result
   const principals = new Set(result.skus.map((s) => s.supplier)).size
@@ -142,6 +144,12 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
                     {submitting ? 'Submitting…' : 'Submit'}
                   </button>
                 )}
+                {hasOrderPlan(result) && (
+                  <button type="button" className="large" onClick={() => setCreatingPos(true)} disabled={busy}>
+                    <Icon name="box" />
+                    Create POs
+                  </button>
+                )}
                 <a className="btn primary large" href={exportUrl(run.id)}>
                   <Icon name="download" />
                   Export to Excel
@@ -164,6 +172,9 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
           </NavLink>
         </nav>
       </div>
+      {creatingPos && (
+        <CreatePosDialog runId={run.id} skus={result.skus} onClose={() => setCreatingPos(false)} />
+      )}
     </section>
   )
 }
