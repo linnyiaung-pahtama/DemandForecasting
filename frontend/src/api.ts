@@ -3,6 +3,7 @@ import type {
   AuditEntry,
   Baseline,
   Commit,
+  HistoryImportResult,
   HistorySummary,
   InspectResponse,
   OrderEdit,
@@ -241,4 +242,10 @@ export async function getBaseline(runId: number): Promise<Baseline> {
 /** What the sales history holds. */
 export async function getHistory(): Promise<HistorySummary> {
   return request<HistorySummary>('/api/history')
+}
+/** Add a longer sales export to the sales history. */
+export async function importHistory(file: File): Promise<HistoryImportResult> {
+  const body = new FormData()
+  body.append('file', file)
+  return request<HistoryImportResult>('/api/history', { method: 'POST', body })
 }

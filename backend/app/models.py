@@ -499,3 +499,9 @@ class AuditEntry(BaseModel):
 class HistorySummary(BaseModel):
     keys: int  # SKU-city series in the sales history
     months: list[str]  # months with any sales, oldest first
+
+
+class HistoryImportResult(BaseModel):
+    series: int  # SKU-region series written
+    months: list[str]  # complete months imported, oldest first
+    skipped: list[str]  # SAP codes left out: not in the latest plan, or no packing size there

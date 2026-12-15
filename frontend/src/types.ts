@@ -456,3 +456,9 @@ export interface HistorySummary {
   keys: number
   months: string[]
 }
+
+export interface HistoryImportResult {
+  series: number
+  months: string[]
+  skipped: string[]
+}

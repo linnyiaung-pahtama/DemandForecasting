@@ -16,11 +16,12 @@ from app.selection import exclude_skus
 from app.holding import drop_monthly_order_plan, forecast_window, plan_all, plan_date_bounds, validate_plan_date
 from app.export import XLSX_MEDIA_TYPE, build_export, build_po_export
 from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, AuditEntry, Commit, InputFileError,
-                        HistorySummary, InspectResponse, ParsedInput,
+                        HistoryImportResult, HistorySummary, InspectResponse, ParsedInput,
                         OrderEdit, POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
                         RunRecord, SettingsLogEntry, SkuOption, StockResult, SupplierSettings,
                         SupplierSettingView, SupplierSummary)
 from app.parsing import drop_unused_warnings, parse_input
+from app.history_import import import_history
 from app.intelligence import (Accuracy, Baseline, PlanSnapshot, baseline, forecast_accuracy, history_from_actual,
                               plans_to_score)
 from app.purchase_orders import lines_by_supplier
@@ -460,6 +461,28 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         """What the sales history holds: SKU-city series and the months covered."""
         history = repo.get_history()
         return HistorySummary(keys=len(history), months=sorted({m for v in history.values() for m in v}))
+
+    @app.post("/api/history", response_model=HistoryImportResult)
+    def import_sales_history(file: UploadFile = File(...)) -> HistoryImportResult:
+        """Add a longer sales export (e.g. 24 months) to the sales history. Its pieces become cartons with the latest
+        plan's packing sizes; the current month, not complete yet, is left out."""
+        latest = repo.latest_run_id()
+        parsed = repo.get_parsed(latest) if latest is not None else None
+        if parsed is None:
+            raise HTTPException(status_code=422, detail=(
+                "Make a plan first: the history import turns pieces into cartons with the latest plan's packing "
+                "sizes."))
+        try:
+            export = parse_sales(file.file.read())
+            result = import_history(export, {s.sap_code: s.packing_size for s in parsed.skus},
+                                    before=now_myanmar().strftime("%Y-%m"),
+                                    by_city=any(s.cities is not None for s in parsed.skus))
+        except InputFileError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        repo.save_history(result.history)
+        repo.add_audit("Sales history imported", f"{file.filename or 'sales export'} · "
+                       f"{_count(len(result.months), 'month')} · {len(result.history)} SKU-region series")
+        return HistoryImportResult(series=len(result.history), months=result.months, skipped=result.skipped)
 
     @app.get("/api/accuracy", response_model=Accuracy)
     def accuracy() -> Accuracy:

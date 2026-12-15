@@ -29,6 +29,7 @@ describe('Sidebar', () => {
       Plans: '/history',
       'Purchase orders': '/pos',
       'Principal settings': '/settings',
+      'Data hub': '/data',
       'Audit trail': '/audit',
     }
     for (const [name, href] of Object.entries(hrefs)) {

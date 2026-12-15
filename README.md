@@ -314,6 +314,13 @@ gathers the history from the saved plans once.
 
 `GET /api/accuracy`, `GET /api/runs/{id}/baseline` and `GET /api/history` serve the page.
 
+## Data hub
+
+The **Data hub** page (sidebar) shows the sales history and imports a longer ERP sales export into it (same layout as
+the Actual Sales file, e.g. 24 months; `POST /api/history`). Pieces become cartons with the latest plan's packing
+sizes; the current month is left out, and a month already held is replaced. A plan split by Yangon and Mandalay needs
+the export's BranchName column. The page also links the blank input templates and counts what is stored.
+
 ## Audit trail
 
 The **Audit trail** page (sidebar) lists every change, newest first and by day (Myanmar time): plans calculated,

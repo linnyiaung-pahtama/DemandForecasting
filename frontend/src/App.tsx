@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar'
 import { lazy, Suspense } from 'react'
 import AuditPage from './pages/AuditPage'
 import CommitsPage from './pages/CommitsPage'
+import DataHubPage from './pages/DataHubPage'
 import EditsPage from './pages/EditsPage'
 import HistoryPage from './pages/HistoryPage'
 import InputsPage from './pages/InputsPage'
@@ -94,6 +95,14 @@ export default function App() {
                   <Suspense fallback={<p className="cc-loading">Loading…</p>}>
                     <ForecastIntelligencePage />
                   </Suspense>
+                </main>
+              }
+            />
+            <Route
+              path="/data"
+              element={
+                <main className="page">
+                  <DataHubPage />
                 </main>
               }
             />
