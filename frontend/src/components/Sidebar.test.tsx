@@ -20,7 +20,12 @@ describe('Sidebar', () => {
 
   it('links to each page', () => {
     renderAt('/')
-    const hrefs = { 'New plan': '/', Plans: '/history', 'Principal settings': '/settings' }
+    const hrefs = {
+      'New plan': '/',
+      Plans: '/history',
+      'Purchase orders': '/pos',
+      'Principal settings': '/settings',
+    }
     for (const [name, href] of Object.entries(hrefs)) {
       expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(href)
     }

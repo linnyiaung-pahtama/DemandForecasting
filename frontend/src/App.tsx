@@ -4,6 +4,7 @@ import CommitsPage from './pages/CommitsPage'
 import HistoryPage from './pages/HistoryPage'
 import InputsPage from './pages/InputsPage'
 import PlanPage from './pages/PlanPage'
+import PurchaseOrdersPage from './pages/PurchaseOrdersPage'
 import RunLayout from './pages/RunLayout'
 import SettingsPage from './pages/SettingsPage'
 import SupplierPage from './pages/SupplierPage'
@@ -43,6 +44,14 @@ export default function App() {
               element={
                 <main className="page">
                   <HistoryPage />
+                </main>
+              }
+            />
+            <Route
+              path="/pos"
+              element={
+                <main className="page">
+                  <PurchaseOrdersPage />
                 </main>
               }
             />

@@ -23,3 +23,12 @@ export function poCartons(po: PurchaseOrder): number {
 
 /** The board's columns, in order; Cancelled is shown only on request. */
 export const BOARD_STATUSES: POStatus[] = ['Draft', 'Approved', 'Sent to principal', 'Received']
+
+/** Each status's dot colour class (pos.css). */
+export const STATUS_CLASS: Record<POStatus, string> = {
+  Draft: 's-draft',
+  Approved: 's-approved',
+  'Sent to principal': 's-sent',
+  Received: 's-received',
+  Cancelled: 's-cancelled',
+}
