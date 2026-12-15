@@ -61,7 +61,9 @@ export default function CommandCenterPage() {
   const [params, setParams] = useSearchParams()
   const [runs, setRuns] = useState<RunListItem[] | null>(null)
   const [loaded, setLoaded] = useState<{ run: RunRecord; summary: SupplierSummary[] } | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null) // the plans list could not be read
+  // A plan that could not be read: its id and why, so the picker stays and another plan can be chosen.
+  const [planError, setPlanError] = useState<{ id: number; text: string } | null>(null)
 
   useEffect(() => {
     listRuns().then(setRuns, (e) => setError(errorText(e)))
@@ -75,7 +77,7 @@ export default function CommandCenterPage() {
     let live = true
     Promise.all([getRun(runId), getSupplierSummary(runId)]).then(
       ([run, summary]) => live && setLoaded({ run, summary }),
-      (e) => live && setError(errorText(e)),
+      (e) => live && setPlanError({ id: runId, text: errorText(e) }),
     )
     return () => {
       live = false
@@ -128,7 +130,15 @@ export default function CommandCenterPage() {
           </label>
         )}
       </Head>
-      {shown ? <Center run={shown.run} summary={shown.summary} /> : <p className="cc-loading">Loading the plan…</p>}
+      {planError && planError.id === runId ? (
+        <p className="error" role="alert">
+          {planError.text}
+        </p>
+      ) : shown ? (
+        <Center run={shown.run} summary={shown.summary} />
+      ) : (
+        <p className="cc-loading">Loading the plan…</p>
+      )}
     </div>
   )
 }
@@ -153,6 +163,7 @@ function Center({ run, summary }: { run: RunRecord; summary: SupplierSummary[] }
   const top = useMemo(() => topPrincipals(plan), [plan])
   const stack = useMemo(() => monthlyStack(summary, plan.plan_months), [summary, plan])
   const topMax = Math.max(1, ...top.map((p) => p.cartons))
+  const forecast = !f.hasOrderPlan // such a plan's page only has a table in forecast mode
 
   return (
     <>
@@ -197,7 +208,7 @@ function Center({ run, summary }: { run: RunRecord; summary: SupplierSummary[] }
             <p className="cc-sub">No order plan in this plan.</p>
           )}
           <div className="cc-actions">
-            <Link className="btn primary" to={planLink(run.id)}>
+            <Link className="btn primary" to={planLink(run.id, { forecast })}>
               <Icon name="list" />
               Open order plan
             </Link>
@@ -210,13 +221,18 @@ function Center({ run, summary }: { run: RunRecord; summary: SupplierSummary[] }
       </section>
 
       <div className="cc-tiles">
-        <Tile label="Runs out before SIT" value={fmtQty(f.runOutSkus)} tone="danger" to={planLink(run.id, { runout: true })}
-          sub="SKUs short before stock in transit lands" />
+        {run.sit_file_name ? (
+          <Tile label="Runs out before SIT" value={fmtQty(f.runOutSkus)} tone="danger"
+            to={planLink(run.id, { runout: true, forecast })} sub="SKUs short before stock in transit lands" />
+        ) : (
+          <Tile label="Runs out before SIT" value="—" tone="danger" to={planLink(run.id, { forecast })}
+            sub="No Stock in Transit file in this plan" />
+        )}
         <Tile label="Blocked principals" value={fmtQty(f.blocked)} tone="pink" to="/settings" sub="Holding not set: no order calculated" />
         <Tile label="Average stock cover" value={f.coverDays === null ? '—' : `${fmtQty(f.coverDays)} days`} tone="action"
-          to={planLink(run.id)} sub="Sellable + SIT over monthly sales, weighted by sales" />
-        <Tile label="Zero forecast" value={fmtQty(f.zeroForecastSkus)} tone="warn" to={planLink(run.id, { zero: true })}
-          sub="SKUs the planners forecast at 0" />
+          to={planLink(run.id, { forecast })} sub="Sellable + SIT over monthly sales, weighted by sales" />
+        <Tile label="Zero forecast" value={fmtQty(f.zeroForecastSkus)} tone="warn" to={planLink(run.id, { zero: true, forecast })}
+          sub="No usable forecast: ordered on actual sales" />
       </div>
 
       {!f.hasOrderPlan && (
@@ -246,6 +262,8 @@ function Center({ run, summary }: { run: RunRecord; summary: SupplierSummary[] }
                 )}
                 <Line name="Actual" dataKey="actual" stroke="var(--action)" strokeWidth={2.5} dot={false} connectNulls={false} />
                 <Line name="Planners' forecast" dataKey="forecast" stroke="var(--pink)" strokeWidth={2.5} strokeDasharray="6 5" dot={false} />
+                <Line dataKey="bridge" stroke="var(--pink)" strokeWidth={2.5} strokeDasharray="6 5" dot={false}
+                  tooltipType="none" legendType="none" activeDot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>

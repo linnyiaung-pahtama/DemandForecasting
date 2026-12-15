@@ -47,9 +47,10 @@ export interface SalesPoint {
   month: string
   actual: number | null
   forecast: number | null
+  bridge: number | null // joins the last actual to the first forecast: drawn, but not a value of either line
 }
 
-/** All SKUs' actual sales, then the planners' forecast, per month; the forecast line starts at the last actual. */
+/** All SKUs' actual sales, then the planners' forecast, per month, with a bridge joining the two lines. */
 export function salesSeries(plan: HoldingPlan): SalesPoint[] {
   const total = (month: string, source: 'actual' | 'forecast') =>
     plan.skus.reduce((sum, s) => {
@@ -57,11 +58,14 @@ export function salesSeries(plan: HoldingPlan): SalesPoint[] {
       return sum + (v && v.valid && v.value !== null ? v.value : 0)
     }, 0)
   const points: SalesPoint[] = [
-    ...plan.actual_months.map((month) => ({ month, actual: total(month, 'actual'), forecast: null as number | null })),
-    ...plan.forecast_months.map((month) => ({ month, actual: null as number | null, forecast: total(month, 'forecast') })),
+    ...plan.actual_months.map((month) => ({ month, actual: total(month, 'actual'), forecast: null, bridge: null })),
+    ...plan.forecast_months.map((month) => ({ month, actual: null, forecast: total(month, 'forecast'), bridge: null })),
   ]
   const last = plan.actual_months.length - 1
-  if (last >= 0 && plan.forecast_months.length > 0) points[last].forecast = points[last].actual
+  if (last >= 0 && plan.forecast_months.length > 0) {
+    points[last].bridge = points[last].actual
+    points[last + 1].bridge = points[last + 1].forecast
+  }
   return points
 }
 
@@ -104,12 +108,16 @@ export interface PlanFilters {
   zero?: boolean
 }
 
-/** A link to a plan's order plan page with its filters set (the plan page reads them once, then drops them). */
-export function planLink(runId: number, filters: PlanFilters = {}): string {
+/**
+ * A link to a plan's page with its filters set (the plan page reads them once, then drops them). `forecast` opens
+ * the order demand forecast: the only table of a plan saved before order plans.
+ */
+export function planLink(runId: number, filters: PlanFilters & { forecast?: boolean } = {}): string {
   const params = new URLSearchParams()
   if (filters.principal) params.set('principal', filters.principal)
   if (filters.runout) params.set('runout', '1')
   if (filters.zero) params.set('zero', '1')
+  if (filters.forecast) params.set('mode', 'forecast')
   const query = params.toString()
   return `/runs/${runId}${query ? `?${query}` : ''}`
 }

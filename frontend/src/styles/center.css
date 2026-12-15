@@ -386,10 +386,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Recharts: no focus box around a clicked chart */
-.cc-chart .recharts-wrapper:focus,
-.cc-chart svg:focus,
-.cc-donut svg:focus {
+/* Recharts: no focus box around a clicked chart (keyboard focus still shows) */
+.cc-chart .recharts-wrapper:focus:not(:focus-visible),
+.cc-chart svg:focus:not(:focus-visible),
+.cc-donut svg:focus:not(:focus-visible) {
   outline: none;
 }
 

@@ -119,11 +119,12 @@ describe('salesSeries', () => {
         }),
       ]),
     )
+    // The bridge joins the two lines; it is drawn but kept out of the tooltip (it is not a forecast).
     expect(s).toEqual([
-      { month: '2026-10', actual: 10, forecast: null },
-      { month: '2026-11', actual: 21, forecast: 21 },
-      { month: '2026-12', actual: null, forecast: 30 },
-      { month: '2027-01', actual: null, forecast: 42 },
+      { month: '2026-10', actual: 10, forecast: null, bridge: null },
+      { month: '2026-11', actual: 21, forecast: null, bridge: 21 },
+      { month: '2026-12', actual: null, forecast: 30, bridge: 30 },
+      { month: '2027-01', actual: null, forecast: 42, bridge: null },
     ])
   })
 })
@@ -173,6 +174,8 @@ describe('plan page links', () => {
     const params = new URLSearchParams(link.split('?')[1])
     expect(readPlanFilters(params)).toEqual({ principal: 'A & B', runout: true, zero: true })
     expect(planLink(7)).toBe('/runs/7')
+    // a plan without an order plan only has a table in forecast mode
+    expect(planLink(7, { zero: true, forecast: true })).toBe('/runs/7?zero=1&mode=forecast')
     expect(readPlanFilters(new URLSearchParams('mode=plan'))).toBeNull()
   })
 })

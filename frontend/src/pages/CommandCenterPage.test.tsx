@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import CommandCenterPage from './CommandCenterPage'
@@ -159,6 +159,26 @@ describe('CommandCenterPage', () => {
     expect(screen.queryByRole('list', { name: 'Orders by principal' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Open plan' }).getAttribute('href')).toBe('/runs/5')
     expect((screen.getByRole('combobox', { name: 'Plan' }) as HTMLSelectElement).value).toBe('5')
+    // its tiles open the forecast, the only table such a plan has
+    expect(screen.getByRole('link', { name: /Zero forecast/ }).getAttribute('href')).toBe('/runs/5?zero=1&mode=forecast')
+    // no Stock in Transit file: no run-out figure
+    expect(within(screen.getByRole('link', { name: /Runs out before SIT/ })).getByText('—')).toBeTruthy()
+  })
+
+  it('keeps the picker when one plan cannot be read, and recovers on picking another', async () => {
+    const ok = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) =>
+        url === '/api/runs/9' ? new Response(JSON.stringify({ detail: 'Plan 9 is broken.' }), { status: 500 }) : ok(url, init),
+      ),
+    )
+    show()
+    expect((await screen.findByRole('alert')).textContent).toMatch(/broken/)
+    const pick = screen.getByRole('combobox', { name: 'Plan' })
+    fireEvent.change(pick, { target: { value: '5' } })
+    expect(await screen.findByText(/saved before order plans/)).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('points to New plan when there are no plans', async () => {
