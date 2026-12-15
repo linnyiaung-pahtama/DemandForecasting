@@ -63,6 +63,7 @@ const PATHS = {
   box: <path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9" />,
   gauge: <path d="M4.5 17.5a9 9 0 1 1 15 0M12 13l4-5M12 13.01v-.02" />,
   pulse: <path d="M3 12h4l3-7 4 14 3-7h4" />,
+  flask: <path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7 15h10" />,
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />

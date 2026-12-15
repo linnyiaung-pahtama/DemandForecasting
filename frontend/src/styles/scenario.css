@@ -1,0 +1,78 @@
+/* Scenario lab */
+.sl-top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.sl-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sl-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sl-slider b {
+  margin-left: 6px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-slider input[type='range'] {
+  width: 100%;
+  accent-color: var(--action);
+}
+
+.sl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sl-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sl-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sl-days {
+  width: 140px;
+}
+
+.sl-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sl-busy {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.sl-up {
+  color: var(--warn);
+}
+
+.sl-down {
+  color: var(--action);
+}

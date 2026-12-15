@@ -15,6 +15,7 @@ import UploadPage from './pages/UploadPage'
 // Loaded on first visit: it brings the chart library, which the other pages don't need.
 const CommandCenterPage = lazy(() => import('./pages/CommandCenterPage'))
 const InventoryHealthPage = lazy(() => import('./pages/InventoryHealthPage'))
+const ScenarioLabPage = lazy(() => import('./pages/ScenarioLabPage'))
 
 export default function App() {
   return (
@@ -70,6 +71,16 @@ export default function App() {
                 <main className="page">
                   <Suspense fallback={<p className="cc-loading">Loading…</p>}>
                     <InventoryHealthPage />
+                  </Suspense>
+                </main>
+              }
+            />
+            <Route
+              path="/scenario"
+              element={
+                <main className="page">
+                  <Suspense fallback={<p className="cc-loading">Loading…</p>}>
+                    <ScenarioLabPage />
                   </Suspense>
                 </main>
               }

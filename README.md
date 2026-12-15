@@ -283,6 +283,18 @@ move (the larger of the planned order and a month of sales, at most the spare st
 than 2.5 × their holding days of stock. Each SKU opens its row on the order plan. Expiry risk isn't shown: the app
 doesn't keep the stock lots' expiry dates.
 
+## Scenario lab
+
+The **Scenario lab** page (sidebar) tries changes on a copy of one plan: demand (forecast and the actual sales the
+average comes from) up or down a percentage, every principal's holding days up or down a percentage, one order
+cycle for every principal, MOQ on or off, and a holding for principals that have none. Presets: Festive peak (+30 %
+demand, +20 % holding), Demand slump (−25 % demand), Lean inventory (−30 % holding), Supply risk buffer (+50 %
+holding). It shows the plan as it is beside the scenario (next orders, lines ordering, 12-month orders, SKUs running
+out before their stock in transit, blocked principals), the 12-month order plan of both, and each principal's
+orders. Both are worked out afresh from the plan's saved inputs and its own settings (`GET
+/api/runs/{id}/scenario`), so the difference is the scenario's alone; nothing is saved. Each answer takes a few
+seconds on a full plan.
+
 ## Editing a submitted plan
 
 A submitted plan can't be recalculated or have its commits changed, but its order quantities can still be edited:

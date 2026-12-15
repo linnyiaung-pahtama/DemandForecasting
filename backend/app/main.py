@@ -2,10 +2,10 @@
 import json
 from datetime import date, datetime
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import ValidationError
@@ -23,6 +23,7 @@ from app.parsing import drop_unused_warnings, parse_input
 from app.purchase_orders import lines_by_supplier
 from app.repository import Repository, now_myanmar
 from app.sales import actual_cartons, parse_sales
+from app.scenario import ScenarioRequest, ScenarioResult, run_scenario
 from app.sit import SIT_NAME, apply_sit, parse_sit
 from app.stock import PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg
 from app.summary import summarize_suppliers
@@ -308,6 +309,15 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     @app.get("/api/runs/{run_id}/suppliers", response_model=list[SupplierSummary])
     def run_suppliers(run_id: int, version: Version | None = None) -> list[SupplierSummary]:
         return summarize_suppliers(get_run_or_404(run_id, version).result)
+
+    @app.get("/api/runs/{run_id}/scenario", response_model=ScenarioResult)
+    def run_scenario_view(run_id: int, req: Annotated[ScenarioRequest, Query()]) -> ScenarioResult:
+        """The plan worked out again from its inputs and its own settings, with and without the changes asked for.
+        Nothing is saved."""
+        stored = repo.get_run(run_id)
+        if stored is None:
+            raise HTTPException(status_code=404, detail=f"Run {run_id} not found.")
+        return run_scenario(stored.parsed, stored.actual, stored.result.settings_used, stored.result.plan_date, req)
 
     @app.get("/api/templates/{kind}")
     def template(kind: str):

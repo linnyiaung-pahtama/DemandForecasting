@@ -357,3 +357,34 @@ export interface POLineChange {
   city: City | null
   cartons: number
 }
+
+/** Scenario lab: changes tried on a plan (never saved). */
+export interface ScenarioRequest {
+  demand_pct: number
+  holding_pct: number
+  cycle_weeks: number | null // null: each principal's own
+  apply_moq: boolean
+  default_holding_days: number | null // for principals whose holding isn't set; null leaves them blocked
+}
+
+export interface ScenarioPrincipal {
+  supplier: string
+  order_qty: number
+  twelve_month: number
+}
+
+export interface ScenarioFigures {
+  to_order: number
+  lines: number
+  run_out_skus: number
+  blocked: number
+  twelve_month: number
+  monthly: number[]
+  principals: ScenarioPrincipal[]
+}
+
+export interface ScenarioResult {
+  plan_months: string[]
+  base: ScenarioFigures
+  scenario: ScenarioFigures
+}

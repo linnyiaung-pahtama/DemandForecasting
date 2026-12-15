@@ -8,6 +8,8 @@ import type {
   PurchaseOrder,
   RunListItem,
   RunRecord,
+  ScenarioRequest,
+  ScenarioResult,
   SettingsLogEntry,
   SupplierSettings,
   SupplierSettingView,
@@ -203,4 +205,16 @@ export function deletePo(id: string): Promise<void> {
 
 export function poExportUrl(id: string): string {
   return `/api/pos/${encodeURIComponent(id)}/export`
+}
+
+/** A plan worked out again with the scenario's changes, beside the plan as it is. Nothing is saved. */
+export async function getScenario(runId: number, req: ScenarioRequest, signal?: AbortSignal): Promise<ScenarioResult> {
+  const q = new URLSearchParams({
+    demand_pct: String(req.demand_pct),
+    holding_pct: String(req.holding_pct),
+    apply_moq: String(req.apply_moq),
+  })
+  if (req.cycle_weeks !== null) q.set('cycle_weeks', String(req.cycle_weeks))
+  if (req.default_holding_days !== null) q.set('default_holding_days', String(req.default_holding_days))
+  return request<ScenarioResult>(`/api/runs/${runId}/scenario?${q}`, { signal })
 }
