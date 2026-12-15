@@ -8,6 +8,7 @@ import Icon, { BrandMark, type IconName } from './Icon'
 const PAGES: { to: string; name: string; icon: IconName; end?: boolean }[] = [
   { to: '/', name: 'New plan', icon: 'plus', end: true },
   { to: '/center', name: 'Command Center', icon: 'gauge' },
+  { to: '/inventory', name: 'Inventory health', icon: 'pulse' },
   { to: '/history', name: 'Plans', icon: 'list' },
   { to: '/pos', name: 'Purchase orders', icon: 'box' },
   { to: '/settings', name: 'Principal settings', icon: 'settings' },

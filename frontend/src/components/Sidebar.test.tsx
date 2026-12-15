@@ -23,6 +23,7 @@ describe('Sidebar', () => {
     const hrefs = {
       'New plan': '/',
       'Command Center': '/center',
+      'Inventory health': '/inventory',
       Plans: '/history',
       'Purchase orders': '/pos',
       'Principal settings': '/settings',

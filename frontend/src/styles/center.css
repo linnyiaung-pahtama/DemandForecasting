@@ -241,6 +241,8 @@
 .tone-pink { --tone: var(--pink); }
 .tone-action { --tone: var(--action); }
 .tone-warn { --tone: var(--warn); }
+.tone-ok { --tone: var(--ok); }
+.tone-violet { --tone: var(--violet); }
 
 .cc-notice {
   display: flex;
@@ -411,4 +413,36 @@
   .cc-tiles {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Inventory health: its three lists under the cover chart */
+.ih-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.ih-list h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ih-count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ih-wrap {
+  max-height: 420px;
+  overflow: auto;
+}
+
+.ih-note {
+  margin-top: 16px;
 }

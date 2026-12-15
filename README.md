@@ -273,6 +273,16 @@ by principal. Everything is cartons in the order plan, worked out from the plan 
 and principal bars open the plan page with that filter set. A plan saved before order plans shows a note to
 recalculate it. The charts use Recharts, loaded only on this page.
 
+## Inventory health
+
+The **Inventory health** page (sidebar) shows where one plan's stock is wrong (the latest plan, or the one picked):
+stock on hand and in transit; a chart of stock cover (days of sellable + in-transit stock at the average sales rate);
+rows that run out before their stock in transit lands, with the gap in days; rows short in one city (running out, or
+under 14 days of cover) where the other city has stock above its buffer and a month of sales, with the cartons to
+move (the larger of the planned order and a month of sales, at most the spare stock); and overstock, rows with more
+than 2.5 × their holding days of stock. Each SKU opens its row on the order plan. Expiry risk isn't shown: the app
+doesn't keep the stock lots' expiry dates.
+
 ## Editing a submitted plan
 
 A submitted plan can't be recalculated or have its commits changed, but its order quantities can still be edited:

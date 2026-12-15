@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   Bar,
   BarChart,
@@ -16,13 +16,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { errorText, getRun, getSupplierSummary, listRuns } from '../api'
+import { errorText, getRun, getSupplierSummary } from '../api'
 import Icon from '../components/Icon'
+import PlanPicker, { usePickedPlan } from '../components/PlanPicker'
 import { centerFigures, monthlyStack, planLink, salesSeries, topPrincipals } from '../lib/commandCenter'
 import { fmtDate, fmtDayMonth, fmtQty, fmtTime, monthLabel } from '../lib/format'
 import { runFiles } from '../lib/runInfo'
-import { latestRunId } from '../lib/runsList'
-import type { RunListItem, RunRecord, SupplierSummary } from '../types'
+import type { RunRecord, SupplierSummary } from '../types'
 import '../styles/runs.css'
 import '../styles/center.css'
 
@@ -58,19 +58,10 @@ const plural = (n: number, one: string, many: string) => `${fmtQty(n)} ${n === 1
  * what needs attention. Everything is worked out from the plan as the plan page shows it (order plan, cartons).
  */
 export default function CommandCenterPage() {
-  const [params, setParams] = useSearchParams()
-  const [runs, setRuns] = useState<RunListItem[] | null>(null)
+  const { runs, runId, newest, error, pick } = usePickedPlan()
   const [loaded, setLoaded] = useState<{ run: RunRecord; summary: SupplierSummary[] } | null>(null)
-  const [error, setError] = useState<string | null>(null) // the plans list could not be read
   // A plan that could not be read: its id and why, so the picker stays and another plan can be chosen.
   const [planError, setPlanError] = useState<{ id: number; text: string } | null>(null)
-
-  useEffect(() => {
-    listRuns().then(setRuns, (e) => setError(errorText(e)))
-  }, [])
-
-  const asked = Number(params.get('run'))
-  const runId = runs === null ? null : runs.some((r) => r.id === asked) ? asked : latestRunId(runs)
 
   useEffect(() => {
     if (runId === null) return
@@ -83,8 +74,6 @@ export default function CommandCenterPage() {
       live = false
     }
   }, [runId])
-
-  const newest = useMemo(() => (runs ? [...runs].sort((a, b) => b.id - a.id) : []), [runs])
 
   if (error) {
     return (
@@ -113,22 +102,7 @@ export default function CommandCenterPage() {
   return (
     <div className="cc-page">
       <Head>
-        {newest.length > 0 && runId !== null && (
-          <label className="cc-pick">
-            <span>Plan</span>
-            <select
-              aria-label="Plan"
-              value={runId}
-              onChange={(e) => setParams({ run: e.target.value }, { replace: true })}
-            >
-              {newest.map((r) => (
-                <option key={r.id} value={r.id}>
-                  #{r.id} · {fmtDate(r.plan_date)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <PlanPicker newest={newest} runId={runId} onPick={pick} />
       </Head>
       {planError && planError.id === runId ? (
         <p className="error" role="alert">
