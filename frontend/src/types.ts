@@ -131,6 +131,7 @@ export interface OrderLine {
   date: string // ISO date
   qty: number
   moq_applied: boolean
+  original_qty?: number | null // in the updated order plan of a submitted plan: the qty as submitted, when edited
 }
 
 export interface MonthPlan {
@@ -145,6 +146,7 @@ export interface MonthPlan {
   // The order plan's SIT landing in this month (closing = opening + arrivals + order - demand); null in the forecast
   // and in order plans saved before arrival days.
   arrivals: number | null
+  edited?: boolean // in the updated order plan: one of this month's orders was edited
 }
 
 export interface SkuResult {
@@ -195,6 +197,7 @@ export interface SkuResult {
   // The demand shaped by the weekly forecast, one entry per week of each shaped plan month; null or missing when the
   // demand is flat (no weekly forecast, or a run saved before it).
   demand_weeks?: DemandWeek[] | null
+  edited?: boolean // in the updated order plan of a submitted plan: one of this row's orders was edited
 }
 
 /** One forecast week's demand: used on the week's Monday-to-Saturday days (all its days when it has none). */
@@ -263,6 +266,34 @@ export interface RunRecord extends RunListItem {
   actual: ActualSales
   result: HoldingPlan
   stock: StockResult | null // null for runs saved before the stock reports
+  // Edits on a submitted plan: how many orders differ from the plan as submitted, every change (newest first), and
+  // which version `result` is. Missing from servers before edits.
+  edit_count?: number
+  edit_log?: EditLogEntry[]
+  version?: PlanVersion
+}
+
+export type PlanVersion = 'original' | 'updated'
+
+/** One order of a submitted plan set to a new quantity. */
+export interface OrderEdit {
+  sap_code: string
+  city: City | null
+  date: string
+  qty: number
+}
+
+export interface EditLogEntry {
+  at: string
+  sap_code: string
+  city: City | null
+  description: string
+  supplier: string
+  date: string // the order's date
+  original: number // as submitted
+  old: number // before this change
+  new: number
+  below_moq: boolean
 }
 
 export interface SupplierSummary {

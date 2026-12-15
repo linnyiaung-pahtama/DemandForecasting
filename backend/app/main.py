@@ -2,7 +2,7 @@
 import json
 from datetime import date, datetime
 
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -11,11 +11,12 @@ from fastapi.responses import Response
 from pydantic import ValidationError
 
 from app.commits import apply_commits, remove_commits
+from app.edits import apply_edits, check_edits, merge_edits
 from app.selection import exclude_skus
 from app.holding import drop_monthly_order_plan, forecast_window, plan_all, plan_date_bounds, validate_plan_date
 from app.export import XLSX_MEDIA_TYPE, build_export, build_po_export
 from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, Commit, InputFileError, InspectResponse, ParsedInput,
-                        POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
+                        OrderEdit, POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
                         RunRecord, SettingsLogEntry, SkuOption, StockResult, SupplierSettings,
                         SupplierSettingView, SupplierSummary)
 from app.parsing import drop_unused_warnings, parse_input
@@ -27,6 +28,7 @@ from app.stock import PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg
 from app.summary import summarize_suppliers
 from app.templates import build_template
 
+Version = Literal["original", "updated"]   # a submitted plan as submitted, or with its edits
 MIN_HOLDING, MAX_HOLDING = 15, 720  # days (half a month to 24 months)
 MAX_LEAD_TIME_DAYS = 365
 MIN_ORDER_CYCLE, MAX_ORDER_CYCLE = 1, 52  # weeks
@@ -158,12 +160,20 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                        allow_methods=["*"], allow_headers=["*"])
 
-    def get_run_or_404(run_id: int) -> RunRecord:
+    def get_run_or_404(run_id: int, version: Version | None = None) -> RunRecord:
+        """The plan, with its edits laid on top ("updated", the default once it has edits) or as submitted
+        ("original")."""
         run = repo.get_run(run_id)
         if run is None:
             raise HTTPException(status_code=404, detail=f"Run {run_id} not found.")
+        edits = repo.get_edits(run_id) if run.submitted_at is not None else []
+        log = repo.get_edit_log(run_id) if run.submitted_at is not None else []
+        updated = bool(edits) and version != "original"
+        result = apply_edits(run.result, edits) if updated else run.result
         return run.model_copy(update={"parsed": drop_unused_warnings(run.parsed),
-                                      "result": drop_monthly_order_plan(run.result)})
+                                      "result": drop_monthly_order_plan(result),
+                                      "edit_count": len(edits), "edit_log": log,
+                                      "version": "updated" if updated else "original"})
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -216,7 +226,31 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         return repo.list_runs()
 
     @app.get("/api/runs/{run_id}", response_model=RunRecord)
-    def get_run(run_id: int) -> RunRecord:
+    def get_run(run_id: int, version: Version | None = None) -> RunRecord:
+        return get_run_or_404(run_id, version)
+
+    @app.put("/api/runs/{run_id}/edits", response_model=RunRecord)
+    def edit_orders(run_id: int, items: list[Any]) -> RunRecord:
+        """Change order quantities of a submitted plan. The plan as submitted stays as it was; the edits are kept
+        apart, and a change back to the submitted quantity removes that edit. All or nothing."""
+        run = get_run_or_404(run_id, "original")
+        if run.submitted_at is None:
+            raise HTTPException(status_code=409, detail=(
+                "Submit the plan first. A draft plan is changed by recalculating it or by its commits."))
+        try:
+            changes = [OrderEdit.model_validate(item) for item in items]
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=(
+                "Edits could not be read: each needs a SAP code, a region, the order's date (YYYY-MM-DD) and a "
+                "whole number of cartons.")) from exc
+        try:
+            check_edits(run.result, changes)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        edits, log = merge_edits(run.result, repo.get_edits(run_id), changes,
+                                 now_myanmar().replace(tzinfo=None, microsecond=0))
+        if log:
+            repo.save_edits(run_id, edits, log)
         return get_run_or_404(run_id)
 
     def ensure_not_submitted(run: RunRecord, action: str) -> None:
@@ -272,8 +306,8 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         return get_run_or_404(run_id)
 
     @app.get("/api/runs/{run_id}/suppliers", response_model=list[SupplierSummary])
-    def run_suppliers(run_id: int) -> list[SupplierSummary]:
-        return summarize_suppliers(get_run_or_404(run_id).result)
+    def run_suppliers(run_id: int, version: Version | None = None) -> list[SupplierSummary]:
+        return summarize_suppliers(get_run_or_404(run_id, version).result)
 
     @app.get("/api/templates/{kind}")
     def template(kind: str):
@@ -287,8 +321,8 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                         headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
     @app.get("/api/runs/{run_id}/export")
-    def export_run(run_id: int) -> Response:
-        run = get_run_or_404(run_id)
+    def export_run(run_id: int, version: Version | None = None) -> Response:
+        run = get_run_or_404(run_id, version)
         content = build_export(run)
         filename = f"order-plan-{run.plan_date.isoformat()}-run{run.id}.xlsx"
         return Response(content=content, media_type=XLSX_MEDIA_TYPE,

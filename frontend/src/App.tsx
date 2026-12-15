@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Sidebar from './components/Sidebar'
 import { lazy, Suspense } from 'react'
 import CommitsPage from './pages/CommitsPage'
+import EditsPage from './pages/EditsPage'
 import HistoryPage from './pages/HistoryPage'
 import InputsPage from './pages/InputsPage'
 import PlanPage from './pages/PlanPage'
@@ -34,6 +35,7 @@ export default function App() {
               <Route path="suppliers" element={<SupplierPage />} />
               <Route path="commits" element={<CommitsPage />} />
               <Route path="inputs" element={<InputsPage />} />
+              <Route path="edits" element={<EditsPage />} />
             </Route>
             <Route
               path="/settings"

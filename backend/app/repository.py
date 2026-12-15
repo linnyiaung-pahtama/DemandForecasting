@@ -9,7 +9,9 @@ from app.db import connect, init_schema, run_id_for
 from app.models import (
     DEFAULT_ORDER_CYCLE_WEEKS,
     ActualSales,
+    EditLogEntry,
     HoldingPlan,
+    OrderEdit,
     ParsedInput,
     POLine,
     POStatusChange,
@@ -206,6 +208,34 @@ class Repository:
         with self._conn() as conn:
             row = conn.execute("SELECT MAX(id) AS m FROM runs").fetchone()
         return row["m"]
+
+    # ---- edits on a submitted plan ----
+
+    def get_edits(self, run_id: int) -> list[OrderEdit]:
+        with self._conn() as conn:
+            rows = conn.execute("SELECT * FROM plan_edits WHERE run_id = %s ORDER BY sap_code, city, order_date",
+                                (run_id,)).fetchall()
+        return [OrderEdit(sap_code=r["sap_code"], city=r["city"] or None, date=r["order_date"], qty=r["qty"])
+                for r in rows]
+
+    def get_edit_log(self, run_id: int) -> list[EditLogEntry]:
+        """Every change made to the plan's orders, newest first."""
+        with self._conn() as conn:
+            rows = conn.execute("SELECT entry_json FROM plan_edit_log WHERE run_id = %s ORDER BY id DESC",
+                                (run_id,)).fetchall()
+        return [EditLogEntry.model_validate_json(r["entry_json"]) for r in rows]
+
+    def save_edits(self, run_id: int, edits: list[OrderEdit], log: list[EditLogEntry]) -> None:
+        """Replace the plan's edits and add the log lines, together."""
+        with self._conn() as conn:
+            conn.execute("DELETE FROM plan_edits WHERE run_id = %s", (run_id,))
+            for e in edits:
+                conn.execute("INSERT INTO plan_edits (run_id, sap_code, city, order_date, qty)"
+                             " VALUES (%s, %s, %s, %s, %s)",
+                             (run_id, e.sap_code, e.city or "", e.date.isoformat(), e.qty))
+            for entry in log:
+                conn.execute("INSERT INTO plan_edit_log (run_id, entry_json) VALUES (%s, %s)",
+                             (run_id, entry.model_dump_json()))
 
     # ---- purchase orders ----
 

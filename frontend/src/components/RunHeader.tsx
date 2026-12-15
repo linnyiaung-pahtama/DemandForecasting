@@ -4,9 +4,10 @@ import { exportUrl } from '../api'
 import { fmtDate, fmtDayMonth, fmtTime, isLegacyRun } from '../lib/format'
 import { hasOrderPlan, modeQuery, type PlanMode } from '../lib/mode'
 import { runFiles, runWarnings } from '../lib/runInfo'
-import type { RunRecord } from '../types'
+import type { PlanVersion, RunRecord } from '../types'
 import CreatePosDialog from './CreatePosDialog'
 import Icon from './Icon'
+import '../styles/edits.css'
 
 interface Props {
   run: RunRecord
@@ -16,13 +17,26 @@ interface Props {
   submitting: boolean
   onRecalculate: () => void
   onSubmit: () => void
+  onShowVersion: (version: PlanVersion) => void
 }
 
 /**
  * The white band on every run page: breadcrumb, title, what the run holds, its input files, the run actions and
  * the tabs (Order plan, Principal summary, Commits, Inputs and warnings).
  */
-export default function RunHeader({ run, isLatest, mode, busy, submitting, onRecalculate, onSubmit }: Props) {
+export default function RunHeader({
+  run,
+  isLatest,
+  mode,
+  busy,
+  submitting,
+  onRecalculate,
+  onSubmit,
+  onShowVersion,
+}: Props) {
+  const edits = run.edit_count ?? 0
+  const logged = run.edit_log?.length ?? 0
+  const showingOriginal = edits > 0 && run.version === 'original'
   const [showFiles, setShowFiles] = useState(false)
   // Submit asks once more first: a submitted plan can't be recalculated or have its commits changed.
   const [confirming, setConfirming] = useState(false)
@@ -101,6 +115,26 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
                 ))}
               </ul>
             )}
+            {submitted && edits > 0 && (
+              <div className="segmented run-version" role="group" aria-label="Which plan">
+                <button
+                  type="button"
+                  aria-pressed={run.version === 'original'}
+                  title="The plan exactly as it was submitted"
+                  onClick={() => onShowVersion('original')}
+                >
+                  Submitted plan
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={run.version !== 'original'}
+                  title="The submitted plan with the orders changed since"
+                  onClick={() => onShowVersion('updated')}
+                >
+                  Updated order plan · {edits} {edits === 1 ? 'edit' : 'edits'}
+                </button>
+              </div>
+            )}
             {isLegacyRun(result) && !submitted && (
               <div className="muted">
                 Saved before MOQ and lead time moved to Principal settings. Recalculate to use the current settings.
@@ -110,7 +144,10 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
           <div className="run-actions">
             {confirming && !submitted ? (
               <div className="run-confirm" role="group" aria-label="Submit this plan">
-                <span>Submit this plan? It can&apos;t be recalculated or have its commits changed afterwards.</span>
+                <span>
+                  Submit this plan? It can&apos;t be recalculated or have its commits changed afterwards; its orders
+                  can still be edited.
+                </span>
                 <button
                   type="button"
                   className="primary large"
@@ -145,12 +182,18 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
                   </button>
                 )}
                 {hasOrderPlan(result) && (
-                  <button type="button" className="large" onClick={() => setCreatingPos(true)} disabled={busy}>
+                  <button
+                    type="button"
+                    className="large"
+                    onClick={() => setCreatingPos(true)}
+                    disabled={busy || showingOriginal}
+                    title={showingOriginal ? 'POs are made from the updated order plan: switch to it first.' : undefined}
+                  >
                     <Icon name="box" />
                     Create POs
                   </button>
                 )}
-                <a className="btn primary large" href={exportUrl(run.id)}>
+                <a className="btn primary large" href={exportUrl(run.id, showingOriginal ? 'original' : undefined)}>
                   <Icon name="download" />
                   Export to Excel
                 </a>
@@ -170,6 +213,11 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
             Inputs and warnings{' '}
             <span className={`count-badge${warningCount > 0 ? ' warn' : ''}`}>{warningCount}</span>
           </NavLink>
+          {submitted && (
+            <NavLink to={`${base}/edits${q}`}>
+              Edits <span className="count-badge">{logged}</span>
+            </NavLink>
+          )}
         </nav>
       </div>
       {creatingPos && (

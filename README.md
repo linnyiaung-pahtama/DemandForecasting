@@ -273,6 +273,16 @@ by principal. Everything is cartons in the order plan, worked out from the plan 
 and principal bars open the plan page with that filter set. A plan saved before order plans shows a note to
 recalculate it. The charts use Recharts, loaded only on this page.
 
+## Editing a submitted plan
+
+A submitted plan can't be recalculated or have its commits changed, but its order quantities can still be edited:
+open a SKU on the order plan, then its **12 months** tab, change any order's cartons and save. The plan as submitted
+is kept unchanged; the edits make the **updated order plan**, which the plan page, Principal summary, Excel export,
+Command Center and new POs use. Later orders aren't worked out again; the stock after an edited order follows it.
+Once a plan has edits, a switch under its title shows either version, and its **Edits** tab lists every change (when,
+the order, its quantity as submitted, before and after, and whether it is below the MOQ). Setting an order back to
+its submitted quantity removes that edit. Edits are kept in the `plan_edits` and `plan_edit_log` tables.
+
 ## Purchase orders
 
 **Create POs** in a plan's header makes **draft purchase orders**, one per principal, from the plan's **next order** in the Order plan (the "Next order" column): one line per SKU and region with an order above 0, holding its cartons, pieces (cartons x packing size), the MOQ mark and that order's date. The dialog lists every principal with an order, ticked; a principal that already has a PO from this plan that isn't cancelled starts unticked and shows "already has PO-…" (tick it again to make a second one). Works on draft and submitted plans; plans saved before the order plan don't offer it.

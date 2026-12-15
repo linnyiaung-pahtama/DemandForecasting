@@ -1,6 +1,8 @@
 import type {
   Commit,
   InspectResponse,
+  OrderEdit,
+  PlanVersion,
   POLineChange,
   POStatus,
   PurchaseOrder,
@@ -117,8 +119,18 @@ export function saveCommits(runId: number, commits: Commit[]): Promise<RunRecord
   })
 }
 
-export function getRun(id: number): Promise<RunRecord> {
-  return request<RunRecord>(`/api/runs/${id}`)
+/** A plan; a submitted plan with edits comes with them laid on top unless `version` is 'original'. */
+export function getRun(id: number, version?: PlanVersion): Promise<RunRecord> {
+  return request<RunRecord>(`/api/runs/${id}${version ? `?version=${version}` : ''}`)
+}
+
+/** Change order quantities of a submitted plan (the plan as submitted is kept); returns the updated plan. */
+export function saveEdits(runId: number, edits: OrderEdit[]): Promise<RunRecord> {
+  return request<RunRecord>(`/api/runs/${runId}/edits`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(edits),
+  })
 }
 
 export function listRuns(): Promise<RunListItem[]> {
@@ -139,8 +151,8 @@ export function deleteRun(id: number): Promise<void> {
   return request<void>(`/api/runs/${id}`, { method: 'DELETE' })
 }
 
-export function getSupplierSummary(id: number): Promise<SupplierSummary[]> {
-  return request<SupplierSummary[]>(`/api/runs/${id}/suppliers`)
+export function getSupplierSummary(id: number, version?: PlanVersion): Promise<SupplierSummary[]> {
+  return request<SupplierSummary[]>(`/api/runs/${id}/suppliers${version ? `?version=${version}` : ''}`)
 }
 
 export function getSettings(): Promise<SupplierSettingView[]> {
@@ -159,8 +171,8 @@ export function getSettingsLog(): Promise<SettingsLogEntry[]> {
   return request<SettingsLogEntry[]>('/api/settings/log')
 }
 
-export function exportUrl(id: number): string {
-  return `/api/runs/${id}/export`
+export function exportUrl(id: number, version?: PlanVersion): string {
+  return `/api/runs/${id}/export${version ? `?version=${version}` : ''}`
 }
 
 export function listPos(): Promise<PurchaseOrder[]> {

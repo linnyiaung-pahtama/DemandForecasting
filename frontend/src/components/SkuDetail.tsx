@@ -33,6 +33,7 @@ import type { ParseWarning, SkuResult } from '../types'
 import { qtyFor, type Qty, type QtyUnit } from '../lib/units'
 import Icon from './Icon'
 import QtyText from './QtyText'
+import OrderEditor from './OrderEditor'
 import StatusChip from './StatusChip'
 import '../styles/drawer.css'
 
@@ -43,6 +44,8 @@ interface Props {
   unit: QtyUnit // the unit quantities show in; the Arithmetic tab stays in cartons, as calculated
   warnings: ParseWarning[] // warnings for this SAP code only
   onClose: () => void
+  // Given for a submitted plan's updated order plan: the 12 months tab lets the planner change its orders.
+  onSaveOrders?: (changes: { date: string; qty: number }[]) => Promise<void>
 }
 
 const TABS = [
@@ -57,7 +60,7 @@ type TabId = (typeof TABS)[number]['id']
 const FIRST_ORDERS = 3 // orders listed under "Coming in and going out" before "Show all"
 
 /** The SKU detail drawer: slides over the plan table from the right; Esc or the close button closes it. */
-export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose }: Props) {
+export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose, onSaveOrders }: Props) {
   const id = useId()
   const headingId = `${id}-title`
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -118,6 +121,11 @@ export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose
                 Commit
               </span>
             )}
+            {mode === 'plan' && sku.edited && (
+              <span className="chip chip-violet" title="An order was changed after the plan was submitted">
+                Edited
+              </span>
+            )}
           </div>
         )}
       </header>
@@ -141,7 +149,7 @@ export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose
             ) : t === 'arithmetic' ? (
               <Arithmetic sku={sku} planDate={planDate} mode={mode} inPieces={q.unit === 'pcs'} />
             ) : t === 'months' ? (
-              <Months sku={sku} mode={mode} noPlan={noPlan} q={q} />
+              <Months sku={sku} mode={mode} noPlan={noPlan} q={q} onSaveOrders={onSaveOrders} />
             ) : (
               <Warnings warnings={warnings} />
             )
@@ -668,7 +676,19 @@ function Arithmetic({
   )
 }
 
-function Months({ sku, mode, noPlan, q }: { sku: SkuResult; mode: PlanMode; noPlan: boolean; q: Qty }) {
+function Months({
+  sku,
+  mode,
+  noPlan,
+  q,
+  onSaveOrders,
+}: {
+  sku: SkuResult
+  mode: PlanMode
+  noPlan: boolean
+  q: Qty
+  onSaveOrders?: Props['onSaveOrders']
+}) {
   const id = useId()
   const view = skuView(sku, mode)
   const cycle = sku.order_cycle_weeks
@@ -747,6 +767,14 @@ function Months({ sku, mode, noPlan, q }: { sku: SkuResult; mode: PlanMode; noPl
       {mode === 'plan' && orderLines.length > 0 && (
         <section className="dr-section" aria-labelledby={ordersHeadingId}>
           <h3 id={ordersHeadingId}>Orders</h3>
+          {onSaveOrders ? (
+            <OrderEditor
+              key={orderLines.map((o) => `${o.date}:${o.qty}`).join(',')}
+              orders={orderLines}
+              moq={sku.moq}
+              onSave={onSaveOrders}
+            />
+          ) : (
           <div className="dr-table-wrap">
             <table className="dr-table">
               <thead>
@@ -760,7 +788,10 @@ function Months({ sku, mode, noPlan, q }: { sku: SkuResult; mode: PlanMode; noPl
               <tbody>
                 {orderLines.map((o) => (
                   <tr key={o.date} className={o.qty === 0 ? 'muted' : undefined}>
-                    <td>{fmtDate(o.date)}</td>
+                    <td>
+                      {fmtDate(o.date)}
+                      {o.original_qty != null && <span className="oe-was">Submitted: {fmtQty(o.original_qty)}</span>}
+                    </td>
                     <td className="num">
                       {o.qty > 0 ? <span className="order-pill"><QtyText q={q} cartons={o.qty} /></span> : '0'}
                       {o.moq_applied && <span className="chip chip-grey tag">MOQ</span>}
@@ -770,6 +801,7 @@ function Months({ sku, mode, noPlan, q }: { sku: SkuResult; mode: PlanMode; noPl
               </tbody>
             </table>
           </div>
+          )}
         </section>
       )}
     </>

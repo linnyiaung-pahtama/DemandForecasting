@@ -39,10 +39,11 @@ export default function SupplierPage() {
   const [showIdle, setShowIdle] = useState(false)
   const [mode, setMode] = usePlanMode()
 
-  // Fetched again whenever the run is replaced (recalculated, commits saved).
+  // Fetched again whenever the run is replaced (recalculated, commits saved, edited, the other version shown).
+  const shown = run.version
   useEffect(() => {
     let cancelled = false
-    getSupplierSummary(runId)
+    getSupplierSummary(runId, shown)
       .then((rows) => {
         if (!cancelled) setSummary(rows)
       })
@@ -52,7 +53,7 @@ export default function SupplierPage() {
     return () => {
       cancelled = true
     }
-  }, [runId, version])
+  }, [runId, version, shown])
 
   // An older run has no order plan: in plan mode its order figures are blank and the page asks for a recalculation.
   const noPlan = mode === 'plan' && !hasOrderPlan(run.result)

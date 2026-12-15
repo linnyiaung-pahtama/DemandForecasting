@@ -220,6 +220,7 @@ class OrderLine(BaseModel):
     date: _date  # the alias keeps the field name from shadowing the type
     qty: int
     moq_applied: bool = False
+    original_qty: int | None = None  # set in the updated order plan when this order was edited: the submitted qty
 
 
 class MonthPlan(BaseModel):
@@ -234,6 +235,7 @@ class MonthPlan(BaseModel):
     # The order plan's SIT landing in this month (closing = opening + arrivals + order - demand). None in the forecast
     # and in order plans saved before arrival days, whose opening already included all SIT.
     arrivals: float | None = None
+    edited: bool = False  # in the updated order plan: one of this month's orders was edited
 
 
 class DemandWeek(BaseModel):
@@ -294,6 +296,7 @@ class SkuResult(BaseModel):
     # date order (weeks of 0 included). None when the row's demand is flat: no weekly forecast, an all-zero one, no
     # avg sales, or a run saved before the weekly forecast (or between 8 and 13 Dec 2026, when shaping was off).
     demand_weeks: list[DemandWeek] | None = None
+    edited: bool = False  # in the updated order plan of a submitted plan: one of this row's orders was edited
 
     @model_validator(mode="before")
     @classmethod
@@ -370,11 +373,38 @@ class RunListItem(BaseModel):
     submitted_at: datetime | None = None  # when the plan was submitted; None until then (and for older runs)
 
 
+class OrderEdit(BaseModel):
+    """One order of a submitted plan set to a new quantity: the row (SAP code + city) and the order's date."""
+    sap_code: str
+    city: str | None = None  # None for the one combined row of runs saved before the city split
+    date: _date
+    qty: int
+
+
+class EditLogEntry(BaseModel):
+    """One change to a submitted plan's order: the quantity as submitted, before this change, and after it."""
+    at: datetime
+    sap_code: str
+    city: str | None
+    description: str
+    supplier: str
+    date: _date
+    original: int
+    old: int
+    new: int
+    below_moq: bool
+
+
 class RunRecord(RunListItem):
     parsed: ParsedInput
     actual: ActualSales
     result: HoldingPlan
     stock: StockResult | None = None  # None for runs saved before the stock reports
+    # Edits on a submitted plan: how many orders differ from the plan as submitted, every change made, newest first,
+    # and which version `result` shows ("updated": with the edits; "original": as submitted).
+    edit_count: int = 0
+    edit_log: list[EditLogEntry] = []
+    version: Literal["original", "updated"] = "original"
 
 
 class SupplierSummary(BaseModel):

@@ -4,7 +4,7 @@ import { errorText, getRun, listRuns, recalculate, submitRun } from '../api'
 import RunHeader from '../components/RunHeader'
 import type { RunContext } from '../lib/runContext'
 import { usePlanMode } from '../lib/usePlanMode'
-import type { RunRecord } from '../types'
+import type { PlanVersion, RunRecord } from '../types'
 
 // Keyed by run id so switching runs remounts the layout and its tab: no stale run, filters or selection carry over.
 export default function RunLayout() {
@@ -49,6 +49,17 @@ function RunView({ runId }: { runId: number }) {
     setVersion((v) => v + 1)
   }
 
+  // A submitted plan with edits: show it as submitted, or with its edits (the updated order plan).
+  async function showVersion(next: PlanVersion) {
+    setError(null)
+    try {
+      const fresh = await getRun(runId, next)
+      if (mounted.current) setRun(fresh)
+    } catch (err) {
+      if (mounted.current) setError(errorText(err))
+    }
+  }
+
   async function onSubmit() {
     setSubmitting(true)
     setError(null)
@@ -89,7 +100,7 @@ function RunView({ runId }: { runId: number }) {
     )
   }
 
-  const context: RunContext = { runId, run, setRun, version }
+  const context: RunContext = { runId, run, setRun, version, showVersion }
   return (
     <>
       <RunHeader
@@ -100,6 +111,7 @@ function RunView({ runId }: { runId: number }) {
         submitting={submitting}
         onRecalculate={onRecalculate}
         onSubmit={onSubmit}
+        onShowVersion={(v) => void showVersion(v)}
       />
       <main className="run-page">
         {error && (

@@ -7,6 +7,7 @@ import SkuDetail from '../components/SkuDetail'
 import StatusChip from '../components/StatusChip'
 import QtyText from '../components/QtyText'
 import UnitSwitch from '../components/UnitSwitch'
+import { saveEdits } from '../api'
 import { FILTER_PARAMS, readPlanFilters } from '../lib/commandCenter'
 import { filterSkus } from '../lib/filters'
 import {
@@ -126,11 +127,11 @@ function saveUnit(unit: QtyUnit) {
 
 // The run layout loads the run and is keyed by run id, so switching runs starts this page afresh.
 export default function PlanPage() {
-  const { run } = useRun()
-  return <PlanView run={run} />
+  const { run, setRun } = useRun()
+  return <PlanView run={run} setRun={setRun} />
 }
 
-function PlanView({ run }: { run: RunRecord }) {
+function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) => void }) {
   const [pickedSuppliers, setPickedSuppliers] = useState<string[]>([]) // empty = every principal
   const [pickedSkus, setPickedSkus] = useState<string[]>([]) // SAP codes; empty = every SKU
   const [zeroForecastOnly, setZeroForecastOnly] = useState(false)
@@ -247,6 +248,13 @@ function PlanView({ run }: { run: RunRecord }) {
     () => (selected ? (result.skus.find((s) => rowKey(s) === selected) ?? null) : null),
     [result, selected],
   )
+
+  // A submitted plan's orders can be changed in its updated order plan (not while the submitted one is shown).
+  const editable =
+    run.submitted_at != null && mode === 'plan' && !((run.edit_count ?? 0) > 0 && run.version === 'original')
+  async function saveOrders(sku: SkuResult, changes: { date: string; qty: number }[]) {
+    setRun(await saveEdits(run.id, changes.map((c) => ({ sap_code: sku.sap_code, city: sku.city, ...c }))))
+  }
 
   const selectedWarnings = useMemo(() => {
     if (!selectedSku) return []
@@ -408,6 +416,7 @@ function PlanView({ run }: { run: RunRecord }) {
           unit={unit}
           warnings={selectedWarnings}
           onClose={closeDetail}
+          onSaveOrders={editable ? (changes) => saveOrders(selectedSku, changes) : undefined}
         />
       )}
     </>
@@ -1248,6 +1257,11 @@ function PlanRow({
           {committed > 0 && (
             <span className="chip chip-blue" title={`${q.fmt(committed)} ${q.word} committed`}>
               Commit
+            </span>
+          )}
+          {mode === 'plan' && s.edited && (
+            <span className="chip chip-violet" title="An order was changed after the plan was submitted">
+              Edited
             </span>
           )}
         </div>

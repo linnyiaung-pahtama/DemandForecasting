@@ -1,5 +1,5 @@
 import { useOutletContext } from 'react-router-dom'
-import type { RunRecord } from '../types'
+import type { PlanVersion, RunRecord } from '../types'
 
 /** What the run layout (header + tabs) shares with the run's tab pages. */
 export interface RunContext {
@@ -9,6 +9,8 @@ export interface RunContext {
   setRun: (run: RunRecord) => void
   /** Bumps each time the run is replaced (recalculate, saved commits): pages that fetch more data refetch on it. */
   version: number
+  /** A submitted plan with edits: load it as submitted ('original') or with its edits ('updated'). */
+  showVersion: (version: PlanVersion) => Promise<void>
 }
 
 /** The current run, for a page rendered inside the run layout. */
