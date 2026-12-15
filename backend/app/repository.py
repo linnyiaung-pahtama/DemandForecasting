@@ -1,5 +1,6 @@
+import json
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Iterator
 
 import psycopg
@@ -10,12 +11,16 @@ from app.models import (
     ActualSales,
     HoldingPlan,
     ParsedInput,
+    POLine,
+    POStatusChange,
+    PurchaseOrder,
     RunListItem,
     RunRecord,
     SettingsLogEntry,
     StockResult,
     SupplierSettings,
 )
+from app.purchase_orders import po_order_date
 
 
 MYANMAR = timezone(timedelta(hours=6, minutes=30), "MMT")   # Myanmar has no daylight saving
@@ -202,6 +207,50 @@ class Repository:
             row = conn.execute("SELECT MAX(id) AS m FROM runs").fetchone()
         return row["m"]
 
+    # ---- purchase orders ----
+
+    def create_pos(self, run_id: int, groups: dict[str, list[POLine]]) -> list[PurchaseOrder]:
+        """One draft PO per principal, numbered on from the plan's last PO number (never reused)."""
+        now = _now()
+        with self._conn() as conn:
+            last = conn.execute(
+                "INSERT INTO po_numbers (run_id, last_n) VALUES (%s, %s)"
+                " ON CONFLICT (run_id) DO UPDATE SET last_n = po_numbers.last_n + excluded.last_n RETURNING last_n",
+                (run_id, len(groups))).fetchone()["last_n"]
+            first = last - len(groups) + 1
+            made = [PurchaseOrder(id=f"PO-{run_id}-{first + i}", run_id=run_id, supplier=supplier, status="Draft",
+                                  order_date=po_order_date(lines), created_at=now, lines=lines,
+                                  history=[POStatusChange(status="Draft", at=now)])
+                    for i, (supplier, lines) in enumerate(groups.items())]
+            for po in made:
+                conn.execute(
+                    "INSERT INTO purchase_orders (id, run_id, supplier, status, order_date, created_at, lines_json,"
+                    " history_json) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)", _po_values(po))
+        return made
+
+    def list_pos(self) -> list[PurchaseOrder]:
+        """Every PO, newest first."""
+        with self._conn() as conn:
+            rows = conn.execute("SELECT * FROM purchase_orders ORDER BY created_at DESC, id DESC").fetchall()
+        return [_po(r) for r in rows]
+
+    def get_po(self, po_id: str) -> PurchaseOrder | None:
+        with self._conn() as conn:
+            row = conn.execute("SELECT * FROM purchase_orders WHERE id = %s", (po_id,)).fetchone()
+        return _po(row) if row else None
+
+    def save_po(self, po: PurchaseOrder) -> None:
+        """Store a PO's status, lines and history."""
+        with self._conn() as conn:
+            conn.execute(
+                "UPDATE purchase_orders SET status = %s, lines_json = %s, history_json = %s WHERE id = %s",
+                (po.status, json.dumps([l.model_dump(mode="json") for l in po.lines]),
+                 json.dumps([h.model_dump() for h in po.history]), po.id))
+
+    def delete_po(self, po_id: str) -> bool:
+        with self._conn() as conn:
+            return conn.execute("DELETE FROM purchase_orders WHERE id = %s", (po_id,)).rowcount == 1
+
 
 SETTING_FIELDS = ("holding_days", "moq", "lead_time_days", "order_cycle_weeks")
 
@@ -210,6 +259,19 @@ def _settings(row: dict) -> SupplierSettings:
     return SupplierSettings(supplier=row["supplier"], holding_days=row["holding_days"],
                             moq=row["moq"], lead_time_days=row["lead_time_days"],
                             order_cycle_weeks=row["order_cycle_weeks"])
+
+
+def _po_values(po: PurchaseOrder) -> tuple:
+    return (po.id, po.run_id, po.supplier, po.status, po.order_date.isoformat(), po.created_at,
+            json.dumps([l.model_dump(mode="json") for l in po.lines]),
+            json.dumps([h.model_dump() for h in po.history]))
+
+
+def _po(row: dict) -> PurchaseOrder:
+    return PurchaseOrder(id=row["id"], run_id=row["run_id"], supplier=row["supplier"], status=row["status"],
+                         order_date=date.fromisoformat(row["order_date"]), created_at=row["created_at"],
+                         lines=[POLine.model_validate(l) for l in json.loads(row["lines_json"])],
+                         history=[POStatusChange.model_validate(h) for h in json.loads(row["history_json"])])
 
 
 def _log_entry(row: dict) -> SettingsLogEntry:

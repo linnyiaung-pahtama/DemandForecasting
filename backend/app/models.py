@@ -3,7 +3,7 @@ from datetime import date as _date
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 
 class InputFileError(Exception):
@@ -439,3 +439,20 @@ class PurchaseOrder(BaseModel):
     created_at: str
     lines: list[POLine]
     history: list[POStatusChange]
+
+
+class POCreate(BaseModel):
+    """POST /api/runs/{id}/pos: the principals to make draft POs for."""
+    suppliers: list[str]
+
+
+class POLineChange(BaseModel):
+    sap_code: str
+    city: str | None
+    cartons: int = Field(ge=0)  # whole cartons; 2.5 or -1 is refused
+
+
+class POUpdate(BaseModel):
+    """PATCH /api/pos/{id}: a new status and/or new line quantities (draft only)."""
+    status: Literal["Draft", "Approved", "Sent to principal", "Received", "Cancelled"] | None = None
+    lines: list[POLineChange] | None = None

@@ -10,6 +10,10 @@ Plan (run) IDs are the time the plan was calculated, as yymmddhhmmss (2612071432
 a bigint column; plans saved under the old 1, 2, 3 ... numbers are renumbered from their created_at on startup.
 
 runs.submitted_at is when the planner submitted the plan (Myanmar time, like created_at), or NULL if not yet.
+
+purchase_orders holds each PO as JSON text (lines, status history) beside its plan id, with no foreign key: a PO is a
+copy and outlives its plan. po_numbers keeps the last PO number used per plan, so a deleted PO's number is never
+given out again.
 """
 from datetime import datetime, timedelta
 
@@ -56,6 +60,20 @@ CREATE TABLE IF NOT EXISTS runs (
     sit_file_name text NULL
 );
 ALTER TABLE runs ADD COLUMN IF NOT EXISTS submitted_at text NULL;
+CREATE TABLE IF NOT EXISTS purchase_orders (
+    id text PRIMARY KEY,
+    run_id bigint NOT NULL,
+    supplier text NOT NULL,
+    status text NOT NULL,
+    order_date text NOT NULL,
+    created_at text NOT NULL,
+    lines_json text NOT NULL,
+    history_json text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS po_numbers (
+    run_id bigint PRIMARY KEY,
+    last_n integer NOT NULL
+);
 """
 
 

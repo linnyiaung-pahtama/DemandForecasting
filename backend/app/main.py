@@ -14,10 +14,11 @@ from app.selection import exclude_skus
 from app.holding import drop_monthly_order_plan, forecast_window, plan_all, plan_date_bounds, validate_plan_date
 from app.export import XLSX_MEDIA_TYPE, build_export
 from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, Commit, InputFileError, InspectResponse, ParsedInput,
-                        RunListItem,
+                        POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
                         RunRecord, SettingsLogEntry, SkuOption, StockResult, SupplierSettings,
                         SupplierSettingView, SupplierSummary)
 from app.parsing import drop_unused_warnings, parse_input
+from app.purchase_orders import lines_by_supplier
 from app.repository import Repository, now_myanmar
 from app.sales import actual_cartons, parse_sales
 from app.sit import SIT_NAME, apply_sit, parse_sit
@@ -291,6 +292,52 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         filename = f"order-plan-{run.plan_date.isoformat()}-run{run.id}.xlsx"
         return Response(content=content, media_type=XLSX_MEDIA_TYPE,
                         headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+    # ---- purchase orders ----
+
+    def get_po_or_404(po_id: str) -> PurchaseOrder:
+        po = repo.get_po(po_id)
+        if po is None:
+            raise HTTPException(status_code=404, detail=f"Purchase order {po_id} not found.")
+        return po
+
+    @app.post("/api/runs/{run_id}/pos", response_model=list[PurchaseOrder])
+    def create_pos(run_id: int, body: POCreate) -> list[PurchaseOrder]:
+        """Draft POs from a plan's next orders, one per chosen principal that has any."""
+        groups = lines_by_supplier(get_run_or_404(run_id).result)
+        chosen = {s: groups[s] for s in groups if s in set(body.suppliers)}
+        if not chosen:
+            raise HTTPException(status_code=422, detail=(
+                "None of the chosen principals has a next order in this plan, so there is nothing to order."))
+        return repo.create_pos(run_id, chosen)
+
+    @app.get("/api/pos", response_model=list[PurchaseOrder])
+    def list_pos() -> list[PurchaseOrder]:
+        return repo.list_pos()
+
+    @app.patch("/api/pos/{po_id}", response_model=PurchaseOrder)
+    def update_po(po_id: str, change: POUpdate) -> PurchaseOrder:
+        """Change a PO's status (recorded in its history) and/or, while it is a draft, its line quantities."""
+        po = get_po_or_404(po_id)
+        if change.lines is not None:
+            if po.status != "Draft":
+                raise HTTPException(status_code=409, detail=(
+                    f"{po_id} is {po.status}, so its quantities can't be changed. Only a draft can be edited."))
+            cartons = {(l.sap_code, l.city): l.cartons for l in change.lines}
+            po.lines = [l.model_copy(update={"cartons": cartons.get((l.sap_code, l.city), l.cartons)})
+                        for l in po.lines]
+        if change.status is not None and change.status != po.status:
+            po.status = change.status
+            at = now_myanmar().replace(tzinfo=None, microsecond=0).isoformat(timespec="seconds")
+            po.history = [*po.history, POStatusChange(status=change.status, at=at)]
+        repo.save_po(po)
+        return po
+
+    @app.delete("/api/pos/{po_id}", status_code=204)
+    def delete_po(po_id: str) -> Response:
+        if not repo.delete_po(po_id):
+            raise HTTPException(status_code=404, detail=f"Purchase order {po_id} not found.")
+        return Response(status_code=204)
 
     def settings_views() -> list[SupplierSettingView]:
         """Every supplier in the latest run or the stored settings; one with no stored row shows
