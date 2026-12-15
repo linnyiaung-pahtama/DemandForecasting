@@ -233,6 +233,13 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                                 detail=f"Plan {run_id} was already submitted on {_when(submitted)}.")
         return get_run_or_404(run_id)
 
+    @app.delete("/api/runs/{run_id}", status_code=204)
+    def delete_run(run_id: int) -> Response:
+        """Delete a draft plan from Plans. A submitted plan is frozen and can't be deleted."""
+        ensure_not_submitted(get_run_or_404(run_id), "deleted")
+        repo.delete_run(run_id)
+        return Response(status_code=204)
+
     @app.post("/api/runs/{run_id}/recalculate", response_model=RunRecord)
     def recalculate(run_id: int) -> RunRecord:
         run = get_run_or_404(run_id)

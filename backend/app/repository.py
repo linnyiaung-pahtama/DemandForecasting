@@ -191,6 +191,12 @@ class Repository:
                                (_now(), run_id))
             return cur.rowcount == 1
 
+    def delete_run(self, run_id: int) -> bool:
+        """Delete a plan that was never submitted. False if it is missing or was submitted (submitted plans stay)."""
+        with self._conn() as conn:
+            cur = conn.execute("DELETE FROM runs WHERE id = %s AND submitted_at IS NULL", (run_id,))
+            return cur.rowcount == 1
+
     def latest_run_id(self) -> int | None:
         with self._conn() as conn:
             row = conn.execute("SELECT MAX(id) AS m FROM runs").fetchone()
