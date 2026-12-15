@@ -13,6 +13,7 @@ const PAGES: { to: string; name: string; icon: IconName; end?: boolean }[] = [
   { to: '/history', name: 'Plans', icon: 'list' },
   { to: '/pos', name: 'Purchase orders', icon: 'box' },
   { to: '/settings', name: 'Principal settings', icon: 'settings' },
+  { to: '/audit', name: 'Audit trail', icon: 'clock' },
 ]
 
 function loadFolded(): boolean {

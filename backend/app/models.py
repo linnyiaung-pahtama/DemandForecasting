@@ -486,3 +486,11 @@ class POUpdate(BaseModel):
     """PATCH /api/pos/{id}: a new status and/or new line quantities (draft only)."""
     status: Literal["Draft", "Approved", "Sent to principal", "Received", "Cancelled"] | None = None
     lines: list[POLineChange] | None = None
+
+
+class AuditEntry(BaseModel):
+    """A line of the audit trail: one change to plans, settings or POs."""
+    at: str  # Myanmar time, "YYYY-MM-DDTHH:MM:SS"
+    action: str
+    detail: str
+    run_id: int | None = None

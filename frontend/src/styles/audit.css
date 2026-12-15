@@ -1,0 +1,57 @@
+/* Audit trail */
+.au-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.au-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.au-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.au-day h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.au-day ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.au-day li {
+  display: grid;
+  grid-template-columns: 52px minmax(160px, max-content) 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.au-day li:first-child {
+  border-top: none;
+}
+
+.au-time {
+  color: var(--dim);
+}
+
+.au-detail {
+  color: var(--muted);
+}
+
+.au-open {
+  font-size: 12px;
+}

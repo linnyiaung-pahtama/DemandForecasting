@@ -295,6 +295,14 @@ orders. Both are worked out afresh from the plan's saved inputs and its own sett
 /api/runs/{id}/scenario`), so the difference is the scenario's alone; nothing is saved. Each answer takes a few
 seconds on a full plan.
 
+## Audit trail
+
+The **Audit trail** page (sidebar) lists every change, newest first and by day (Myanmar time): plans calculated,
+recalculated, given new commits, submitted, edited after submitting or deleted; Principal settings saved (with the
+number of values changed; the settings' own change log has the details); POs created, changed, moved to a new
+status or deleted. A filter shows only plans, POs or settings, and a plan's line opens it. Lines are kept in the
+`audit_log` table and stay when their plan is deleted. Changes made before this page existed aren't listed.
+
 ## Editing a submitted plan
 
 A submitted plan can't be recalculated or have its commits changed, but its order quantities can still be edited:

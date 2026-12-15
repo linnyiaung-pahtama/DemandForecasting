@@ -28,6 +28,7 @@ describe('Sidebar', () => {
       Plans: '/history',
       'Purchase orders': '/pos',
       'Principal settings': '/settings',
+      'Audit trail': '/audit',
     }
     for (const [name, href] of Object.entries(hrefs)) {
       expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(href)

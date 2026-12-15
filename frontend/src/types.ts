@@ -388,3 +388,11 @@ export interface ScenarioResult {
   base: ScenarioFigures
   scenario: ScenarioFigures
 }
+
+/** A line of the audit trail: one change to plans, settings or POs (Myanmar time). */
+export interface AuditEntry {
+  at: string
+  action: string
+  detail: string
+  run_id: number | null
+}

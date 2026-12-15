@@ -9,6 +9,7 @@ from app.db import connect, init_schema, run_id_for
 from app.models import (
     DEFAULT_ORDER_CYCLE_WEEKS,
     ActualSales,
+    AuditEntry,
     EditLogEntry,
     HoldingPlan,
     OrderEdit,
@@ -217,6 +218,19 @@ class Repository:
                                 (run_id,)).fetchall()
         return [OrderEdit(sap_code=r["sap_code"], city=r["city"] or None, date=r["order_date"], qty=r["qty"])
                 for r in rows]
+
+    def add_audit(self, action: str, detail: str, run_id: int | None = None) -> None:
+        """A line on the audit trail, timed now (Myanmar time)."""
+        with self._conn() as conn:
+            conn.execute("INSERT INTO audit_log (at, action, detail, run_id) VALUES (%s, %s, %s, %s)",
+                         (_now(), action, detail, run_id))
+
+    def get_audit(self, limit: int = 1000) -> list[AuditEntry]:
+        """The audit trail, newest first."""
+        with self._conn() as conn:
+            rows = conn.execute("SELECT at, action, detail, run_id FROM audit_log ORDER BY id DESC LIMIT %s",
+                                (limit,)).fetchall()
+        return [AuditEntry(**r) for r in rows]
 
     def get_edit_log(self, run_id: int) -> list[EditLogEntry]:
         """Every change made to the plan's orders, newest first."""

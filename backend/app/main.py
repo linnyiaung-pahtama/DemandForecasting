@@ -15,7 +15,8 @@ from app.edits import apply_edits, check_edits, merge_edits
 from app.selection import exclude_skus
 from app.holding import drop_monthly_order_plan, forecast_window, plan_all, plan_date_bounds, validate_plan_date
 from app.export import XLSX_MEDIA_TYPE, build_export, build_po_export
-from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, Commit, InputFileError, InspectResponse, ParsedInput,
+from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, AuditEntry, Commit, InputFileError,
+                        InspectResponse, ParsedInput,
                         OrderEdit, POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
                         RunRecord, SettingsLogEntry, SkuOption, StockResult, SupplierSettings,
                         SupplierSettingView, SupplierSummary)
@@ -106,6 +107,16 @@ def _parse_excluded(text: str | None) -> list[str]:
 def _when(t: datetime) -> str:
     """A submission time for messages, e.g. "8 Dec 2026, 09:40"."""
     return f"{t.day} {t:%b %Y, %H:%M}"
+
+
+def _day(d: date) -> str:
+    """A date for the audit trail, e.g. "8 Dec 2026"."""
+    return f"{d.day} {d:%b %Y}"
+
+
+def _count(n: int, thing: str) -> str:
+    """ "1 order", "3 orders" """
+    return f"{n} {thing}{'' if n == 1 else 's'}"
 
 
 def _is_number(value: Any) -> bool:
@@ -220,6 +231,8 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         run_id = repo.create_run(data_file.filename or "", sales_file.filename or "",
                                  pg_file.filename or "", pdg_file.filename or "", sit_file.filename or "",
                                  parsed, actual, stock, result)
+        repo.add_audit("Plan calculated", f"Plan {run_id} · plan date {_day(chosen)} · {len(result.skus)} rows · "
+                       f"{_count(len(parsed.commits), 'commit')}", run_id)
         return get_run_or_404(run_id)
 
     @app.get("/api/runs", response_model=list[RunListItem])
@@ -252,6 +265,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                                  now_myanmar().replace(tzinfo=None, microsecond=0))
         if log:
             repo.save_edits(run_id, edits, log)
+            repo.add_audit("Submitted plan edited", f"Plan {run_id} · {_count(len(log), 'order')} changed", run_id)
         return get_run_or_404(run_id)
 
     def ensure_not_submitted(run: RunRecord, action: str) -> None:
@@ -268,6 +282,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             submitted = get_run_or_404(run_id).submitted_at
             raise HTTPException(status_code=409,
                                 detail=f"Plan {run_id} was already submitted on {_when(submitted)}.")
+        repo.add_audit("Plan submitted", f"Plan {run_id}", run_id)
         return get_run_or_404(run_id)
 
     @app.delete("/api/runs/{run_id}", status_code=204)
@@ -275,6 +290,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         """Delete a draft plan from Plans. A submitted plan is frozen and can't be deleted."""
         ensure_not_submitted(get_run_or_404(run_id), "deleted")
         repo.delete_run(run_id)
+        repo.add_audit("Plan deleted", f"Plan {run_id}", run_id)
         return Response(status_code=204)
 
     @app.post("/api/runs/{run_id}/recalculate", response_model=RunRecord)
@@ -283,6 +299,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         ensure_not_submitted(run, "recalculated")
         result = plan_all(run.parsed, run.actual, repo.get_settings(), run.result.plan_date)
         repo.update_run_result(run_id, result)
+        repo.add_audit("Plan recalculated", f"Plan {run_id}", run_id)
         return get_run_or_404(run_id)
 
     @app.put("/api/runs/{run_id}/commits", response_model=RunRecord)
@@ -304,6 +321,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         result = plan_all(parsed, stored.actual, repo.get_settings(), plan_date)
         repo.update_run_inputs(run_id, parsed, result)
+        repo.add_audit("Commits saved", f"Plan {run_id} · {_count(len(commits), 'commit')}", run_id)
         return get_run_or_404(run_id)
 
     @app.get("/api/runs/{run_id}/suppliers", response_model=list[SupplierSummary])
@@ -354,7 +372,9 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         if not chosen:
             raise HTTPException(status_code=422, detail=(
                 "None of the chosen principals has a next order in this plan, so there is nothing to order."))
-        return repo.create_pos(run_id, chosen)
+        made = repo.create_pos(run_id, chosen)
+        repo.add_audit("POs created", f"{len(made)} from plan {run_id}", run_id)
+        return made
 
     @app.get("/api/pos", response_model=list[PurchaseOrder])
     def list_pos() -> list[PurchaseOrder]:
@@ -364,6 +384,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     def update_po(po_id: str, change: POUpdate) -> PurchaseOrder:
         """Change a PO's status (recorded in its history) and/or, while it is a draft, its line quantities."""
         po = get_po_or_404(po_id)
+        before = po.model_copy()
         if change.lines is not None:
             if po.status != "Draft":
                 raise HTTPException(status_code=409, detail=(
@@ -376,6 +397,10 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             at = now_myanmar().replace(tzinfo=None, microsecond=0).isoformat(timespec="seconds")
             po.history = [*po.history, POStatusChange(status=change.status, at=at)]
         repo.save_po(po)
+        if po.lines != before.lines:
+            repo.add_audit("PO quantities changed", f"{po.id} · {po.supplier}", po.run_id)
+        if po.status != before.status:
+            repo.add_audit(f"PO {po.status}", f"{po.id} · {po.supplier}", po.run_id)
         return po
 
     @app.get("/api/pos/{po_id}/export")
@@ -388,8 +413,10 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
 
     @app.delete("/api/pos/{po_id}", status_code=204)
     def delete_po(po_id: str) -> Response:
+        po = get_po_or_404(po_id)
         if not repo.delete_po(po_id):
             raise HTTPException(status_code=404, detail=f"Purchase order {po_id} not found.")
+        repo.add_audit("PO deleted", f"{po.id} · {po.supplier}", po.run_id)
         return Response(status_code=204)
 
     def settings_views() -> list[SupplierSettingView]:
@@ -419,8 +446,15 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
 
     @app.put("/api/settings", response_model=list[SupplierSettingView])
     def put_settings(items: list[Any]) -> list[SupplierSettingView]:
-        repo.save_settings(_parse_settings(items))
+        changes = repo.save_settings(_parse_settings(items))
+        if changes:
+            repo.add_audit("Principal settings saved", _count(len(changes), "change"))
         return settings_views()
+
+    @app.get("/api/audit", response_model=list[AuditEntry])
+    def audit() -> list[AuditEntry]:
+        """The audit trail: every change to plans, settings and POs, newest first."""
+        return repo.get_audit()
 
     @app.get("/api/settings/log", response_model=list[SettingsLogEntry])
     def settings_log() -> list[SettingsLogEntry]:

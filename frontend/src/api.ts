@@ -1,4 +1,5 @@
 import type {
+  AuditEntry,
   Commit,
   InspectResponse,
   OrderEdit,
@@ -217,4 +218,9 @@ export async function getScenario(runId: number, req: ScenarioRequest, signal?: 
   if (req.cycle_weeks !== null) q.set('cycle_weeks', String(req.cycle_weeks))
   if (req.default_holding_days !== null) q.set('default_holding_days', String(req.default_holding_days))
   return request<ScenarioResult>(`/api/runs/${runId}/scenario?${q}`, { signal })
+}
+
+/** Every change to plans, settings and POs, newest first. */
+export async function getAudit(): Promise<AuditEntry[]> {
+  return request<AuditEntry[]>('/api/audit')
 }

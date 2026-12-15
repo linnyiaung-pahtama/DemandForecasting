@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Sidebar from './components/Sidebar'
 import { lazy, Suspense } from 'react'
+import AuditPage from './pages/AuditPage'
 import CommitsPage from './pages/CommitsPage'
 import EditsPage from './pages/EditsPage'
 import HistoryPage from './pages/HistoryPage'
@@ -82,6 +83,14 @@ export default function App() {
                   <Suspense fallback={<p className="cc-loading">Loading…</p>}>
                     <ScenarioLabPage />
                   </Suspense>
+                </main>
+              }
+            />
+            <Route
+              path="/audit"
+              element={
+                <main className="page">
+                  <AuditPage />
                 </main>
               }
             />
