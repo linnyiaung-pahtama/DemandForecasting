@@ -219,6 +219,47 @@ class Repository:
         return [OrderEdit(sap_code=r["sap_code"], city=r["city"] or None, date=r["order_date"], qty=r["qty"])
                 for r in rows]
 
+    def save_history(self, history: dict[tuple[str, str], dict[str, float]], conn=None) -> int:
+        """Add monthly sales to the history, replacing months already there. Returns the points written."""
+        rows = [(code, city, m, v) for (code, city), months in history.items() for m, v in months.items()]
+        if conn is None:
+            with self._conn() as c:
+                return self.save_history(history, c)
+        with conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO sales_history (sap_code, city, month, cartons) VALUES (%s, %s, %s, %s)"
+                " ON CONFLICT (sap_code, city, month) DO UPDATE SET cartons = excluded.cartons", rows)
+        return len(rows)
+
+    def get_history(self) -> dict[tuple[str, str], dict[str, float]]:
+        with self._conn() as conn:
+            rows = conn.execute("SELECT sap_code, city, month, cartons FROM sales_history").fetchall()
+        out: dict[tuple[str, str], dict[str, float]] = {}
+        for r in rows:
+            out.setdefault((r["sap_code"], r["city"]), {})[r["month"]] = r["cartons"]
+        return out
+
+    def gather_history(self, from_actual) -> None:
+        """When the history is empty but plans exist (a database from before the history table), gather it from
+        every plan's sales file, oldest plan first so a later plan's figures win."""
+        with self._conn() as conn:
+            if conn.execute("SELECT 1 FROM sales_history LIMIT 1").fetchone() is not None:
+                return
+            for r in conn.execute("SELECT actual_json FROM runs ORDER BY created_at, id").fetchall():
+                self.save_history(from_actual(ActualSales.model_validate_json(r["actual_json"])), conn)
+
+    def runs_by_month(self) -> list[tuple[int, str, str, str | None]]:
+        """(id, MTD month, created at, submitted at) of every plan, for choosing one plan per month."""
+        with self._conn() as conn:
+            rows = conn.execute("SELECT id, parsed_json::json->>'mtd_month' AS mtd, created_at, submitted_at"
+                                " FROM runs").fetchall()
+        return [(int(r["id"]), r["mtd"], r["created_at"], r["submitted_at"]) for r in rows]
+
+    def get_parsed(self, run_id: int) -> ParsedInput | None:
+        with self._conn() as conn:
+            row = conn.execute("SELECT parsed_json FROM runs WHERE id = %s", (run_id,)).fetchone()
+        return None if row is None else ParsedInput.model_validate_json(row["parsed_json"])
+
     def add_audit(self, action: str, detail: str, run_id: int | None = None) -> None:
         """A line on the audit trail, timed now (Myanmar time)."""
         with self._conn() as conn:

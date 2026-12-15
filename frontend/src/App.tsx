@@ -17,6 +17,7 @@ import UploadPage from './pages/UploadPage'
 const CommandCenterPage = lazy(() => import('./pages/CommandCenterPage'))
 const InventoryHealthPage = lazy(() => import('./pages/InventoryHealthPage'))
 const ScenarioLabPage = lazy(() => import('./pages/ScenarioLabPage'))
+const ForecastIntelligencePage = lazy(() => import('./pages/ForecastIntelligencePage'))
 
 export default function App() {
   return (
@@ -82,6 +83,16 @@ export default function App() {
                 <main className="page">
                   <Suspense fallback={<p className="cc-loading">Loading…</p>}>
                     <ScenarioLabPage />
+                  </Suspense>
+                </main>
+              }
+            />
+            <Route
+              path="/forecast"
+              element={
+                <main className="page">
+                  <Suspense fallback={<p className="cc-loading">Loading…</p>}>
+                    <ForecastIntelligencePage />
                   </Suspense>
                 </main>
               }

@@ -16,11 +16,13 @@ from app.selection import exclude_skus
 from app.holding import drop_monthly_order_plan, forecast_window, plan_all, plan_date_bounds, validate_plan_date
 from app.export import XLSX_MEDIA_TYPE, build_export, build_po_export
 from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, AuditEntry, Commit, InputFileError,
-                        InspectResponse, ParsedInput,
+                        HistorySummary, InspectResponse, ParsedInput,
                         OrderEdit, POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
                         RunRecord, SettingsLogEntry, SkuOption, StockResult, SupplierSettings,
                         SupplierSettingView, SupplierSummary)
 from app.parsing import drop_unused_warnings, parse_input
+from app.intelligence import (Accuracy, Baseline, PlanSnapshot, baseline, forecast_accuracy, history_from_actual,
+                              plans_to_score)
 from app.purchase_orders import lines_by_supplier
 from app.repository import Repository, now_myanmar
 from app.sales import actual_cartons, parse_sales
@@ -168,6 +170,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     """App factory. Start the server with: uvicorn app.main:create_app --factory --app-dir backend
     The database is DATABASE_URL (backend/.env) unless given; `schema` is for the tests."""
     repo = Repository(database_url, schema)
+    repo.gather_history(history_from_actual)
     app = FastAPI(title="Order Plan Tool")
     app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                        allow_methods=["*"], allow_headers=["*"])
@@ -231,6 +234,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         run_id = repo.create_run(data_file.filename or "", sales_file.filename or "",
                                  pg_file.filename or "", pdg_file.filename or "", sit_file.filename or "",
                                  parsed, actual, stock, result)
+        repo.save_history(history_from_actual(actual))
         repo.add_audit("Plan calculated", f"Plan {run_id} · plan date {_day(chosen)} · {len(result.skus)} rows · "
                        f"{_count(len(parsed.commits), 'commit')}", run_id)
         return get_run_or_404(run_id)
@@ -450,6 +454,25 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         if changes:
             repo.add_audit("Principal settings saved", _count(len(changes), "change"))
         return settings_views()
+
+    @app.get("/api/history", response_model=HistorySummary)
+    def history_summary() -> HistorySummary:
+        """What the sales history holds: SKU-city series and the months covered."""
+        history = repo.get_history()
+        return HistorySummary(keys=len(history), months=sorted({m for v in history.values() for m in v}))
+
+    @app.get("/api/accuracy", response_model=Accuracy)
+    def accuracy() -> Accuracy:
+        """Past plans' forecasts (one plan per month) scored against the sales that came later."""
+        ids = plans_to_score(repo.runs_by_month())
+        plans = [PlanSnapshot(p.mtd_month, p) for p in (repo.get_parsed(i) for i in ids) if p is not None]
+        return forecast_accuracy(plans, repo.get_history())
+
+    @app.get("/api/runs/{run_id}/baseline", response_model=Baseline)
+    def run_baseline(run_id: int) -> Baseline:
+        """The statistical forecast from the sales history beside the plan's forecast."""
+        run = get_run_or_404(run_id, "original")
+        return baseline(run.parsed, repo.get_history(), run.result.forecast_months)
 
     @app.get("/api/audit", response_model=list[AuditEntry])
     def audit() -> list[AuditEntry]:

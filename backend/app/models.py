@@ -494,3 +494,8 @@ class AuditEntry(BaseModel):
     action: str
     detail: str
     run_id: int | None = None
+
+
+class HistorySummary(BaseModel):
+    keys: int  # SKU-city series in the sales history
+    months: list[str]  # months with any sales, oldest first

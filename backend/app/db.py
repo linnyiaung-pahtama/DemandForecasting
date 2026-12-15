@@ -19,6 +19,10 @@ given out again.
 
 audit_log has a line for every change to plans, settings and POs (Myanmar time, an action, a detail and the plan's id
 when there is one), for the Audit trail page. Never deleted with its plan.
+
+sales_history holds monthly sales in cartons per SAP code and city ('' for plans saved before the city split),
+gathered from every plan's sales file (complete months only; a later plan's figure replaces an earlier one). It
+feeds Forecast intelligence and outlives the plans it came from.
 """
 from datetime import datetime, timedelta
 
@@ -98,6 +102,13 @@ CREATE TABLE IF NOT EXISTS audit_log (
     action text NOT NULL,
     detail text NOT NULL,
     run_id bigint NULL
+);
+CREATE TABLE IF NOT EXISTS sales_history (
+    sap_code text NOT NULL,
+    city text NOT NULL,
+    month text NOT NULL,
+    cartons double precision NOT NULL,
+    PRIMARY KEY (sap_code, city, month)
 );
 """
 

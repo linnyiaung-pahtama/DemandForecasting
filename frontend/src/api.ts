@@ -1,6 +1,9 @@
 import type {
+  Accuracy,
   AuditEntry,
+  Baseline,
   Commit,
+  HistorySummary,
   InspectResponse,
   OrderEdit,
   PlanVersion,
@@ -223,4 +226,19 @@ export async function getScenario(runId: number, req: ScenarioRequest, signal?: 
 /** Every change to plans, settings and POs, newest first. */
 export async function getAudit(): Promise<AuditEntry[]> {
   return request<AuditEntry[]>('/api/audit')
+}
+
+/** Past plans' forecasts scored against the sales that came later. */
+export async function getAccuracy(): Promise<Accuracy> {
+  return request<Accuracy>('/api/accuracy')
+}
+
+/** The statistical baseline beside a plan's forecast. */
+export async function getBaseline(runId: number): Promise<Baseline> {
+  return request<Baseline>(`/api/runs/${runId}/baseline`)
+}
+
+/** What the sales history holds. */
+export async function getHistory(): Promise<HistorySummary> {
+  return request<HistorySummary>('/api/history')
 }

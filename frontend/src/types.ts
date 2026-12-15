@@ -396,3 +396,63 @@ export interface AuditEntry {
   detail: string
   run_id: number | null
 }
+
+/** Forecast intelligence: past forecasts scored against the sales that came later. */
+export interface AccuracyBucket {
+  key: string // a lag ("0" = the plan's own month), a month or a principal
+  accuracy: number | null
+  bias: number | null
+  points: number
+  forecast: number
+  actual: number
+}
+
+export interface ForecastMiss {
+  sap_code: string
+  city: City | null
+  description: string
+  supplier: string
+  forecast: number
+  actual: number
+  wmape: number
+  bias: number
+}
+
+export interface Accuracy {
+  plans: number
+  points: number
+  accuracy: number | null
+  bias: number | null
+  by_lag: AccuracyBucket[]
+  by_month: AccuracyBucket[]
+  by_principal: AccuracyBucket[]
+  worst: ForecastMiss[]
+}
+
+/** The statistical forecast from the sales history beside a plan's forecast. */
+export interface BaselineRow {
+  sap_code: string
+  city: City | null
+  description: string
+  supplier: string
+  planner_3m: number
+  stat_3m: number
+  gap: number
+  model: string
+  label: string
+  accuracy: number | null
+  history_months: number
+}
+
+export interface Baseline {
+  history_months: number
+  months: string[]
+  stat_accuracy: number | null
+  models: Record<string, number>
+  rows: BaselineRow[]
+}
+
+export interface HistorySummary {
+  keys: number
+  months: string[]
+}

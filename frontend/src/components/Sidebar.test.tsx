@@ -25,6 +25,7 @@ describe('Sidebar', () => {
       'Command Center': '/center',
       'Inventory health': '/inventory',
       'Scenario lab': '/scenario',
+      'Forecast intelligence': '/forecast',
       Plans: '/history',
       'Purchase orders': '/pos',
       'Principal settings': '/settings',

@@ -295,6 +295,25 @@ orders. Both are worked out afresh from the plan's saved inputs and its own sett
 /api/runs/{id}/scenario`), so the difference is the scenario's alone; nothing is saved. Each answer takes a few
 seconds on a full plan.
 
+## Forecast intelligence
+
+The **Forecast intelligence** page (sidebar) asks whether the forecast is any good. It relies on a **sales history**
+(`sales_history` table: monthly cartons per SAP code and region), filled from every plan's sales file (its complete
+months; a later plan's figure replaces an earlier one). When the server starts with plans but an empty history, it
+gathers the history from the saved plans once.
+
+- **Accuracy**: each month's plan (the submitted one, else the latest) has its forecast scored against the sales that
+  came later: accuracy (1 − WMAPE), bias (forecast ÷ sales − 1), by lag (0 = the plan's own month), by month, by
+  principal, and the SKU-regions missed by the most cartons. It fills in once a later month's plan brings in sales
+  for months an earlier plan forecast.
+- **Statistical check**: for the picked plan, each SKU-region with at least 6 months of history (up to 24) gets a
+  statistical forecast: six models (moving average, seasonal naive, exponential smoothing, Holt damped trend,
+  Holt-Winters, Croston for intermittent sales) are tried on the last months held back and the best one forecasts
+  ahead. The plan's forecast for its first 3 forecast months is listed beside it, the biggest disagreements first;
+  more than 35 % apart counts as worth a second look.
+
+`GET /api/accuracy`, `GET /api/runs/{id}/baseline` and `GET /api/history` serve the page.
+
 ## Audit trail
 
 The **Audit trail** page (sidebar) lists every change, newest first and by day (Myanmar time): plans calculated,

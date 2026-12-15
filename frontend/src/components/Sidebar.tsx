@@ -10,6 +10,7 @@ const PAGES: { to: string; name: string; icon: IconName; end?: boolean }[] = [
   { to: '/center', name: 'Command Center', icon: 'gauge' },
   { to: '/inventory', name: 'Inventory health', icon: 'pulse' },
   { to: '/scenario', name: 'Scenario lab', icon: 'flask' },
+  { to: '/forecast', name: 'Forecast intelligence', icon: 'target' },
   { to: '/history', name: 'Plans', icon: 'list' },
   { to: '/pos', name: 'Purchase orders', icon: 'box' },
   { to: '/settings', name: 'Principal settings', icon: 'settings' },

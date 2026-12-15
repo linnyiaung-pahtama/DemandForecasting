@@ -8,7 +8,7 @@ are mine, following the coworker's app, and open to change.
 page shows it (`frontend/src/lib/inventoryHealth.ts`). No backend change.
 
 **Calls made**
-- Same rules and thresholds as the coworker's app: cover = available ÷ (average sales ÷ 30.4 days); cover bands Out,
+- Same rules and thresholds as the coworker's app: cover = available ÷ (average sales ÷ 30 days, this app's month; his uses 30.4); cover bands Out,
   < 2 wk, 2–4 wk, 1–2 mo, 2–3 mo, 3–6 mo, > 6 mo; overstock above 2.5 × holding days; a city is short when it runs
   out before SIT or has under 14 days of cover; the other city can give stock above its buffer and a month of sales;
   the move is the larger of the planned order and a month of sales, at most that spare stock, whole cartons.
