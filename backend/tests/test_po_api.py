@@ -101,3 +101,11 @@ def test_delete_po(client, run):
     assert client.get("/api/pos").json() == []
     assert client.delete(f"/api/pos/{po['id']}").status_code == 404
     assert client.patch(f"/api/pos/{po['id']}", json={"status": "Approved"}).status_code == 404
+
+
+def test_po_export_route(client, run):
+    po = client.post(f"/api/runs/{run['id']}/pos", json={"suppliers": suppliers_with_orders(run)[:1]}).json()[0]
+    r = client.get(f"/api/pos/{po['id']}/export")
+    assert r.status_code == 200 and r.content[:2] == b"PK"
+    assert f'filename="{po["id"]} {po["supplier"]}.xlsx"' in r.headers["content-disposition"]
+    assert client.get("/api/pos/PO-1-1/export").status_code == 404

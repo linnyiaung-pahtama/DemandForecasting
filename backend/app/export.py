@@ -8,7 +8,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from app.cities import CITY_NAME
-from app.models import ParseWarning, RunRecord
+from app.models import ParseWarning, PurchaseOrder, RunRecord
 from app.months import month_label
 from app.sit import SIT_NAME, run_out_message
 from app.summary import summarize_suppliers
@@ -171,6 +171,42 @@ def build_export(run: RunRecord) -> bytes:
                    for s in run.result.skus if s.runs_out_on is not None and s.runs_out_arrival is not None])
     _write_sheet(wb.create_sheet("Warnings"), ["Source", "SAP Code", "Column", "Message"],
                  [[source, w.sap_code, w.column, w.message] for source, w in warnings])
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
+PO_HEADERS = ["SAP code", "Description", "Region", "Cartons", "Pieces"]
+
+
+def build_po_export(po: PurchaseOrder) -> bytes:
+    """One purchase order as a sheet to send to the principal: what it is at the top (rows 1-5), then its lines
+    (headers on row 7) and a total. Lines set to 0 cartons are left out; pieces are blank without a packing size."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Purchase order"
+    for label, value in [("PO number", po.id), ("Principal", po.supplier), ("Order date", po.order_date),
+                         ("Plan", po.run_id), ("Status", po.status)]:
+        ws.append([label, _safe(value)])
+        ws.cell(ws.max_row, 1).font = Font(bold=True)
+    ws["B3"].number_format = DATE_FORMAT
+    ws.append([])
+    ws.append(PO_HEADERS)
+    for cell in ws[7]:
+        cell.font = Font(bold=True)
+    lines = [l for l in po.lines if l.cartons > 0]
+    pieces = [l.cartons * l.packing_size if l.packing_size else None for l in lines]
+    for line, p in zip(lines, pieces):
+        ws.append([_safe(line.sap_code), _safe(line.description), CITY_NAME.get(line.city) if line.city else None,
+                   line.cartons, p])
+    known = [p for p in pieces if p is not None]
+    total = ws.max_row + 1
+    ws.append(["Total", None, None, sum(l.cartons for l in lines), sum(known) if known else None])
+    for cell in ws[total]:
+        cell.font = Font(bold=True)
+    for letter, width in zip("ABCDE", (14, 48, 12, 10, 10)):
+        ws.column_dimensions[letter].width = width
 
     buffer = BytesIO()
     wb.save(buffer)

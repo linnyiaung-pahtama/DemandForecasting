@@ -3,6 +3,7 @@ import json
 from datetime import date, datetime
 
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,7 +13,7 @@ from pydantic import ValidationError
 from app.commits import apply_commits, remove_commits
 from app.selection import exclude_skus
 from app.holding import drop_monthly_order_plan, forecast_window, plan_all, plan_date_bounds, validate_plan_date
-from app.export import XLSX_MEDIA_TYPE, build_export
+from app.export import XLSX_MEDIA_TYPE, build_export, build_po_export
 from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, Commit, InputFileError, InspectResponse, ParsedInput,
                         POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
                         RunRecord, SettingsLogEntry, SkuOption, StockResult, SupplierSettings,
@@ -332,6 +333,14 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             po.history = [*po.history, POStatusChange(status=change.status, at=at)]
         repo.save_po(po)
         return po
+
+    @app.get("/api/pos/{po_id}/export")
+    def export_po(po_id: str) -> Response:
+        po = get_po_or_404(po_id)
+        filename = f"{po.id} {po.supplier}.xlsx".replace('"', "").replace("\r", "").replace("\n", "")
+        plain = filename.encode("ascii", "replace").decode().replace("?", "_")   # headers must be Latin-1
+        return Response(content=build_po_export(po), media_type=XLSX_MEDIA_TYPE, headers={
+            "Content-Disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(filename)}"})
 
     @app.delete("/api/pos/{po_id}", status_code=204)
     def delete_po(po_id: str) -> Response:
