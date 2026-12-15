@@ -406,3 +406,36 @@ class SupplierSettingView(BaseModel):
     lead_time_days: int | None
     order_cycle_weeks: int
     sku_count: int
+
+
+# ---- Purchase orders ---------------------------------------------------------------------------------------------
+
+PO_STATUSES = ("Draft", "Approved", "Sent to principal", "Received", "Cancelled")
+
+
+class POLine(BaseModel):
+    """One line of a purchase order: a plan row's next order (SKU x region), copied when the PO was made."""
+    sap_code: str
+    description: str
+    city: str | None  # "YGN" / "MDY"; None for plans saved before the city split
+    cartons: int
+    packing_size: float | None  # pieces per carton; None when the Data sheet has none
+    moq_applied: bool
+    order_date: date
+
+
+class POStatusChange(BaseModel):
+    status: str
+    at: str  # Myanmar time, ISO text
+
+
+class PurchaseOrder(BaseModel):
+    """A purchase order for one principal, made from a plan. A copy: later changes to the plan don't touch it."""
+    id: str  # "PO-<plan id>-<n>"
+    run_id: int
+    supplier: str
+    status: str
+    order_date: date  # the earliest line's order date
+    created_at: str
+    lines: list[POLine]
+    history: list[POStatusChange]
