@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linePieces, poCartons, principalOrders } from './purchaseOrders'
+import { boardOrder, linePieces, poCartons, principalOrders } from './purchaseOrders'
 import type { POLine, PurchaseOrder, SkuResult } from '../types'
 
 function sku(code: string, supplier: string, qty: number | null, city: 'YGN' | 'MDY' = 'YGN'): SkuResult {
@@ -38,6 +38,14 @@ describe('linePieces', () => {
   it('is cartons times packing size, or null without a packing size', () => {
     expect(linePieces(line(3, 24))).toBe(72)
     expect(linePieces(line(3, null))).toBeNull()
+  })
+})
+
+describe('boardOrder', () => {
+  it('puts the newest plan first, then its POs by number (as a number, not text)', () => {
+    const ids = ['PO-1-2', 'PO-2-10', 'PO-2-9', 'PO-1-11', 'PO-2-1']
+    const pos = ids.map((id) => ({ id, run_id: Number(id.split('-')[1]) }) as PurchaseOrder)
+    expect(boardOrder(pos).map((p) => p.id)).toEqual(['PO-2-1', 'PO-2-9', 'PO-2-10', 'PO-1-2', 'PO-1-11'])
   })
 })
 

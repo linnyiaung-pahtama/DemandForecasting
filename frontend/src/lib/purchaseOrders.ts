@@ -17,6 +17,16 @@ export function linePieces(line: POLine): number | null {
   return line.packing_size === null ? null : line.cartons * line.packing_size
 }
 
+/** The n of "PO-<plan id>-<n>". */
+function poNumber(po: PurchaseOrder): number {
+  return Number(po.id.slice(po.id.lastIndexOf('-') + 1)) || 0
+}
+
+/** The board's order: the newest plan first, then its POs by number (one batch in the dialog's principal order). */
+export function boardOrder(pos: PurchaseOrder[]): PurchaseOrder[] {
+  return [...pos].sort((a, b) => b.run_id - a.run_id || poNumber(a) - poNumber(b))
+}
+
 export function poCartons(po: PurchaseOrder): number {
   return po.lines.reduce((sum, l) => sum + l.cartons, 0)
 }

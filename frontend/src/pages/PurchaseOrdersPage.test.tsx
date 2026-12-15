@@ -106,6 +106,16 @@ describe('PurchaseOrdersPage', () => {
     expect(within(lane('Cancelled')).getByRole('button', { name: /Gamma/ })).toBeTruthy()
   })
 
+  it('drops the Cancelled column once nothing is cancelled', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Show cancelled' }))
+    fireEvent.click(within(lane('Cancelled')).getByRole('button', { name: /Gamma/ }))
+    const dialog = screen.getByRole('dialog', { name: /PO-1-3/ })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete PO-1-3' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Cancelled' })).toBeNull())
+  })
+
   it('edits a draft’s quantities and approves it', async () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: /Alpha/ }))

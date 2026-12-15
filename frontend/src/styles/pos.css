@@ -13,6 +13,18 @@
   box-shadow: var(--shadow-pop);
 }
 
+/* Header and buttons stay in view; only the middle scrolls when there are many lines. */
+.po-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.po-dialog > .po-pick,
+.po-dialog > .po-dialog-body {
+  flex: 1;
+  min-height: 0;
+}
+
 .po-dialog::backdrop {
   background: rgba(3, 6, 16, 0.6);
   backdrop-filter: blur(3px);
@@ -206,12 +218,18 @@
   text-align: center;
 }
 
-.po-card {
+/* A card is a button: undo the general button look (fixed height, one centred line). */
+button.po-card {
   display: grid;
+  justify-items: start;
   gap: 3px;
   width: 100%;
+  height: auto;
   padding: 11px 12px;
+  font-size: 13px;
+  font-weight: 400;
   text-align: left;
+  white-space: normal;
   color: var(--text);
   background: var(--surface-alt);
   border: 1px solid var(--line);
@@ -219,12 +237,14 @@
   cursor: grab;
 }
 
-.po-card:hover,
-.po-card:focus-visible {
+button.po-card:hover:not(:disabled),
+button.po-card:focus-visible {
+  color: var(--text);
+  background: var(--surface-alt);
   border-color: var(--action-line);
 }
 
-.po-card.dragging {
+button.po-card.dragging {
   opacity: 0.5;
 }
 

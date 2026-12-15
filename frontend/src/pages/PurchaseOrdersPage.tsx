@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type DragEvent } from 'react'
 import { errorText, listPos, updatePo } from '../api'
 import PoDialog from '../components/PoDialog'
 import { fmtDayMonth, fmtQty } from '../lib/format'
-import { BOARD_STATUSES, poCartons, STATUS_CLASS } from '../lib/purchaseOrders'
+import { BOARD_STATUSES, boardOrder, poCartons, STATUS_CLASS } from '../lib/purchaseOrders'
 import type { POStatus, PurchaseOrder } from '../types'
 import '../styles/runs.css'
 import '../styles/pos.css'
@@ -52,7 +52,7 @@ export default function PurchaseOrdersPage() {
   }
 
   const cancelled = pos?.filter((p) => p.status === 'Cancelled').length ?? 0
-  const columns: POStatus[] = showCancelled ? [...BOARD_STATUSES, 'Cancelled'] : BOARD_STATUSES
+  const columns: POStatus[] = showCancelled && cancelled > 0 ? [...BOARD_STATUSES, 'Cancelled'] : BOARD_STATUSES
   const open = pos?.find((p) => p.id === openId) ?? null
 
   return (
@@ -94,7 +94,7 @@ export default function PurchaseOrdersPage() {
           )}
           <div className="po-board" style={{ '--cols': columns.length } as CSSProperties}>
             {columns.map((status) => {
-              const cards = pos.filter((p) => p.status === status)
+              const cards = boardOrder(pos.filter((p) => p.status === status))
               return (
                 <section
                   key={status}
