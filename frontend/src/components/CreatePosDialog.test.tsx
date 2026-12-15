@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import CreatePosDialog from './CreatePosDialog'
@@ -20,12 +21,13 @@ function po(id: string, supplier: string, status = 'Draft', run_id = RUN): Purch
 const calls: { url: string; method: string; body?: string }[] = []
 
 beforeAll(() => {
-  // jsdom has no <dialog> methods
+  // jsdom has no <dialog> methods; like a browser, close() fires its "close" event a moment later
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute('open', '')
   }
   HTMLDialogElement.prototype.close = function () {
     this.removeAttribute('open')
+    setTimeout(() => this.dispatchEvent(new Event('close')), 0)
   }
 })
 
@@ -79,6 +81,22 @@ describe('CreatePosDialog', () => {
     const post = calls.find((c) => c.method === 'POST')!
     expect(post.url).toBe(`/api/runs/${RUN}/pos`)
     expect(JSON.parse(post.body!)).toEqual({ suppliers: ['Alpha', 'Beta'] })
+  })
+
+  it('stays open when React mounts it twice (development), and closes on Escape', async () => {
+    const onClose = vi.fn()
+    render(
+      <StrictMode>
+        <MemoryRouter>
+          <CreatePosDialog runId={RUN} skus={skus} onClose={onClose} />
+        </MemoryRouter>
+      </StrictMode>,
+    )
+    await screen.findByRole('checkbox', { name: /Alpha/ })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('cannot create with nothing ticked', async () => {

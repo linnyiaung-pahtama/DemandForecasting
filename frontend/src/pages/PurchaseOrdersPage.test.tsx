@@ -37,6 +37,7 @@ beforeAll(() => {
   }
   HTMLDialogElement.prototype.close = function () {
     this.removeAttribute('open')
+    setTimeout(() => this.dispatchEvent(new Event('close')), 0)
   }
 })
 

@@ -90,7 +90,16 @@ export default function PoDialog({ po, onClose, onChanged, onDeleted }: Props) {
   const next = NEXT[po.status]
 
   return (
-    <dialog ref={ref} className="po-dialog" aria-labelledby="po-dialog-title" onClose={onClose}>
+    // Escape closes it through onCancel; see CreatePosDialog for why not onClose.
+    <dialog
+      ref={ref}
+      className="po-dialog"
+      aria-labelledby="po-dialog-title"
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
       <header className="po-dialog-head">
         <div>
           <h2 id="po-dialog-title">

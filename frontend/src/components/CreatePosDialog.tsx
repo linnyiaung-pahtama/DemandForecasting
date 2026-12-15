@@ -77,7 +77,17 @@ export default function CreatePosDialog({ runId, skus, onClose }: Props) {
 
   const n = ticked.size
   return (
-    <dialog ref={ref} className="po-dialog" aria-labelledby="create-pos-title" onClose={onClose}>
+    // Escape closes it through onCancel. Not onClose: the "close" event also fires, a moment late, for the close()
+    // in the effect's cleanup, which React runs once on mount in development.
+    <dialog
+      ref={ref}
+      className="po-dialog"
+      aria-labelledby="create-pos-title"
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
       <header className="po-dialog-head">
         <div>
           <h2 id="create-pos-title">Create purchase orders</h2>
