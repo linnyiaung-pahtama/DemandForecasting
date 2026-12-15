@@ -263,6 +263,17 @@ Each commit is treated **exactly like stock in transit**: it lands on the Monday
 
 **Changing commits on a calculated plan:** the plan page's **Commits** panel has **Edit commits** (or **Add commits** when there are none). It opens the same editor: change any line, **Add commit**, or **Remove** one, then **Save commits**. Saving recalculates that plan **in place** (same plan number, nothing new in History) with the **current principal settings**, like Recalculate; **Cancel** drops the changes. The same checks apply as on New plan (the SAP code must be in the plan, cartons above 0, a week from the plan week to the end of the plan). Plans saved before the Stock in Transit file can take commits too; their old SIT still counts from the plan date.
 
+## Purchase orders
+
+**Create POs** in a plan's header makes **draft purchase orders**, one per principal, from the plan's **next order** in the Order plan (the "Next order" column): one line per SKU and region with an order above 0, holding its cartons, pieces (cartons x packing size), the MOQ mark and that order's date. The dialog lists every principal with an order, ticked; a principal that already has a PO from this plan that isn't cancelled starts unticked and shows "already has PO-…" (tick it again to make a second one). Works on draft and submitted plans; plans saved before the order plan don't offer it.
+
+- **Numbers** are `PO-<plan number>-<n>`, counting from 1 per plan. A number is never given out twice, even after a delete.
+- **A PO is a copy:** recalculating, submitting or deleting its plan doesn't change it.
+- **Purchase orders** page (sidebar): a board with **Draft**, **Approved**, **Sent to principal** and **Received** columns. Click a card to open it, or drag it onto another column. Cancelled POs are hidden; **Show cancelled** adds their column.
+- **Open a PO** to see its lines and status history. While it is a **Draft**, cartons can be changed (whole cartons, 0 or more) with **Save quantities** or **Approve**. Then **Mark sent**, **Mark received**; **Cancel PO** until it is received, **Back to draft** from cancelled. **Delete** asks once more and can't be undone.
+- **Excel** downloads one PO for sending to the principal yourself (the tool sends nothing): PO number, principal, order date, plan and status, then SAP code, description, region, cartons and pieces with a total. Lines set to 0 are left out.
+- **Not yet:** prices, and carrying approved POs into a new plan's commits.
+
 ## Yangon and Mandalay
 
 Each SKU is planned **separately for Yangon and Mandalay**: the order demand forecast, the order plan, the order quantities, the run-out flag, the zero-forecast flag and the status are all per region.
@@ -296,7 +307,7 @@ Each SKU is planned **separately for Yangon and Mandalay**: the order demand for
 
 ## Database
 
-**PostgreSQL.** It holds principal settings, the change log and all runs, in three tables created on first start (`supplier_settings`, `settings_log`, `runs`). The backend reads its settings from the environment or from `backend/.env` (git-ignored):
+**PostgreSQL.** It holds principal settings, the change log, all runs and the purchase orders, in tables created on first start (`supplier_settings`, `settings_log`, `runs`, `purchase_orders`, `po_numbers`). The backend reads its settings from the environment or from `backend/.env` (git-ignored):
 
 ```
 DATABASE_URL=postgresql://127.0.0.1:5432/demandforecasting
