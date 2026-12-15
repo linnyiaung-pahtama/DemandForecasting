@@ -81,6 +81,18 @@ The redesign's tokens (base.css): glass cards, gradient caption, cyan/violet/pin
 variables so the light theme works. Layout follows his: band full width, tiles in a row, then two columns, then
 full-width 12-month bars; one column on a narrow screen.
 
+## Calls made after the builder check (planner away; mine, open to change)
+
+- **Links open the plan page filtered.** The plan page reads `?principal=<name>`, `?runout=1` and `?zero=1` once on
+  load, sets its filters, and drops them from the address (as it does with `?row=`, keeping `?mode=`). The principal
+  bars, the run-out tile and the zero-forecast tile use them; links go to `?mode=plan`.
+- **Plans without an order plan** (saved before the weekly order cycle): the band and the four tiles still show; in
+  place of the order figures and charts, a notice: "This plan was saved before order plans. Open it and recalculate to
+  see its orders here." with an Open plan link. Such plans stay in the picker.
+- **Tiles count SKUs, not rows**, to match the plan page's headline ("N SKUs run out before stock in transit") and the
+  principal summary's zero-forecast count. The plan picker lists plans by id, newest first.
+- The step-by-step build plan is kept short and in this document's place of a separate plan file, given the size.
+
 ## Left to the builder
 
 Component split, Recharts component choices, exact sizes and spacing, tooltip wording, test names.

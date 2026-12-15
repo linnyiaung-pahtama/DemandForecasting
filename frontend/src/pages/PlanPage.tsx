@@ -7,6 +7,7 @@ import SkuDetail from '../components/SkuDetail'
 import StatusChip from '../components/StatusChip'
 import QtyText from '../components/QtyText'
 import UnitSwitch from '../components/UnitSwitch'
+import { FILTER_PARAMS, readPlanFilters } from '../lib/commandCenter'
 import { filterSkus } from '../lib/filters'
 import {
   cityLabel,
@@ -173,6 +174,24 @@ function PlanView({ run }: { run: RunRecord }) {
       { replace: true },
     )
   }, [rowParam, setParams])
+
+  // The Command Center links here with filters (?principal=, ?runout=1, ?zero=1): set them, then drop them.
+  const filters = useMemo(() => readPlanFilters(params), [params])
+  useEffect(() => {
+    if (filters === null) return
+    setPickedSuppliers(filters.principal ? [filters.principal] : [])
+    setPickedSkus([])
+    setRunOutOnly(!!filters.runout)
+    setZeroForecastOnly(!!filters.zero)
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        for (const p of FILTER_PARAMS) next.delete(p)
+        return next
+      },
+      { replace: true },
+    )
+  }, [filters, setParams])
 
   useEffect(() => {
     if (selected !== null && scrollToRow.current === selected) {

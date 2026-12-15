@@ -263,6 +263,16 @@ Each commit is treated **exactly like stock in transit**: it lands on the Monday
 
 **Changing commits on a calculated plan:** the plan page's **Commits** panel has **Edit commits** (or **Add commits** when there are none). It opens the same editor: change any line, **Add commit**, or **Remove** one, then **Save commits**. Saving recalculates that plan **in place** (same plan number, nothing new in History) with the **current principal settings**, like Recalculate; **Cancel** drops the changes. The same checks apply as on New plan (the SAP code must be in the plan, cartons above 0, a week from the plan week to the end of the plan). Plans saved before the Stock in Transit file can take commits too; their old SIT still counts from the plan date.
 
+## Command Center
+
+**Command Center** (sidebar) shows one plan at a glance: the latest, or any plan picked at the top. It shows the
+input files and whether the plan is submitted, the cartons in its next orders (SKU lines, principals), four tiles
+(SKUs that run out before stock in transit, blocked principals, average stock cover, zero-forecast SKUs), actual sales
+against the planners' forecast, orders by principal, the Yangon / Mandalay split, and the 12-month order plan stacked
+by principal. Everything is cartons in the order plan, worked out from the plan as the plan page shows it. The tiles
+and principal bars open the plan page with that filter set. A plan saved before order plans shows a note to
+recalculate it. The charts use Recharts, loaded only on this page.
+
 ## Purchase orders
 
 **Create POs** in a plan's header makes **draft purchase orders**, one per principal, from the plan's **next order** in the Order plan (the "Next order" column): one line per SKU and region with an order above 0, holding its cartons, pieces (cartons x packing size), the MOQ mark and that order's date. The dialog lists every principal with an order, ticked; a principal that already has a PO from this plan that isn't cancelled starts unticked and shows "already has PO-…" (tick it again to make a second one). Works on draft and submitted plans; plans saved before the order plan don't offer it.

@@ -22,6 +22,7 @@ describe('Sidebar', () => {
     renderAt('/')
     const hrefs = {
       'New plan': '/',
+      'Command Center': '/center',
       Plans: '/history',
       'Purchase orders': '/pos',
       'Principal settings': '/settings',
@@ -29,6 +30,8 @@ describe('Sidebar', () => {
     for (const [name, href] of Object.entries(hrefs)) {
       expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(href)
     }
+    const order = screen.getAllByRole('link').map((a) => a.textContent?.trim())
+    expect(order.filter((t) => t && t in hrefs)).toEqual(Object.keys(hrefs))
   })
 
   it("keeps Plans active on a plan's pages", () => {

@@ -1,0 +1,414 @@
+/* Command Center: one plan at a glance. Colours come from the theme variables (base.css), charts included. */
+
+.cc-page {
+  display: grid;
+  gap: 18px;
+}
+
+.cc-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cc-pick select {
+  min-width: 200px;
+}
+
+.cc-loading {
+  color: var(--muted);
+}
+
+.cc-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* The band: where the cycle stands (left) and what it orders (right) */
+.cc-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 28px;
+  padding: 26px 28px;
+  overflow: hidden;
+}
+
+.cc-band::before {
+  content: '';
+  position: absolute;
+  inset: -40% -10% auto auto;
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle, var(--violet-tint), transparent 65%);
+  pointer-events: none;
+}
+
+.cc-caption {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cc-title {
+  margin: 6px 0 2px;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+
+.cc-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cc-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 0;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-step {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  width: 118px;
+  padding: 0 10px 0 0;
+}
+
+/* the wire from one step to the next */
+.cc-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 18px;
+  right: 4px;
+  height: 2px;
+  background: var(--action-line);
+}
+
+.cc-step.off:not(:last-child)::after,
+.cc-step.wait::after {
+  background: var(--line-strong);
+}
+
+.cc-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--action);
+  box-shadow: 0 0 10px -2px var(--action);
+}
+
+.cc-step.sub .cc-dot {
+  background: var(--ok);
+  box-shadow: 0 0 10px -2px var(--ok);
+}
+
+.cc-step.off .cc-dot,
+.cc-step.wait .cc-dot {
+  background: transparent;
+  border: 2px dashed var(--line-strong);
+  box-shadow: none;
+}
+
+.cc-step b {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cc-step small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cc-step.off b,
+.cc-step.off small {
+  color: var(--dim);
+}
+
+.cc-band-r {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: end;
+  gap: 4px;
+  min-width: 240px;
+  text-align: right;
+}
+
+.cc-band-r > small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cc-mega {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-mega span {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cc-mega em {
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.cc-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* Tiles */
+.cc-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cc-tile {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+
+.cc-tile:hover,
+.cc-tile:focus-visible {
+  border-color: var(--line-strong);
+}
+
+.cc-tile-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cc-tile-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 10px var(--tone);
+}
+
+.cc-tile-value {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-tile-sub {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.tone-danger { --tone: var(--danger); }
+.tone-pink { --tone: var(--pink); }
+.tone-action { --tone: var(--action); }
+.tone-warn { --tone: var(--warn); }
+
+.cc-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-color: var(--warn-line);
+  color: var(--warn);
+}
+
+.cc-notice p {
+  flex: 1;
+  margin: 0;
+  color: var(--text);
+}
+
+/* Charts and lists */
+.cc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cc-wide {
+  grid-column: 1 / -1;
+}
+
+.cc-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.cc-card-sub {
+  margin: 2px 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cc-chart {
+  margin: 0 -8px;
+}
+
+.cc-bars {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-bars a {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+.cc-bars a:hover,
+.cc-bars a:focus-visible {
+  background: var(--hover);
+}
+
+.cc-bar-name {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cc-bar-track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--surface-sunk);
+  overflow: hidden;
+}
+
+.cc-bar-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--grad);
+}
+
+.cc-bar-val {
+  min-width: 56px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-donut {
+  position: relative;
+}
+
+.cc-donut-mid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.cc-donut-mid b {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+}
+
+.cc-donut-mid small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cc-legend {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cc-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cc-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.cc-legend b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Recharts: no focus box around a clicked chart */
+.cc-chart .recharts-wrapper:focus,
+.cc-chart svg:focus,
+.cc-donut svg:focus {
+  outline: none;
+}
+
+@media (max-width: 1000px) {
+  .cc-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cc-band,
+  .cc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cc-band-r {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+@media (max-width: 560px) {
+  .cc-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

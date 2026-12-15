@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Sidebar from './components/Sidebar'
+import { lazy, Suspense } from 'react'
 import CommitsPage from './pages/CommitsPage'
 import HistoryPage from './pages/HistoryPage'
 import InputsPage from './pages/InputsPage'
@@ -9,6 +10,9 @@ import RunLayout from './pages/RunLayout'
 import SettingsPage from './pages/SettingsPage'
 import SupplierPage from './pages/SupplierPage'
 import UploadPage from './pages/UploadPage'
+
+// Loaded on first visit: it brings the chart library, which the other pages don't need.
+const CommandCenterPage = lazy(() => import('./pages/CommandCenterPage'))
 
 export default function App() {
   return (
@@ -44,6 +48,16 @@ export default function App() {
               element={
                 <main className="page">
                   <HistoryPage />
+                </main>
+              }
+            />
+            <Route
+              path="/center"
+              element={
+                <main className="page">
+                  <Suspense fallback={<p className="cc-loading">Loading…</p>}>
+                    <CommandCenterPage />
+                  </Suspense>
                 </main>
               }
             />
