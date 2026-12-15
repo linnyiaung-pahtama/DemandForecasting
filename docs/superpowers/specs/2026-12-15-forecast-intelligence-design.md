@@ -17,6 +17,10 @@ the planner was away; the calls below are mine, following the coworker's app, an
 - The baseline uses the plan as submitted (`version=original` inputs; edits change orders, not forecasts) and the
   history before the plan's MTD month, at most 24 months, at least 6. It compares the plan's first 3 forecast
   months.
+- A month counts as covered when any SKU has sales in it (kept apart for region-split and combined plans). In a
+  covered month, a SKU with no figure sold nothing: its forecast is scored against 0. Months no plan or import
+  covered are unknown: they aren't scored, and the baseline uses only the latest unbroken run of covered months.
+  (Fixed after review: first version skipped zero-sale months, which flattered accuracy, and filled gaps with 0.)
 - Volume-weighted statistical accuracy weights each row by its last 12 months of sales.
 - Left out from his page: MMK values and ABC-XYZ segments (no prices yet), forecast-model override, anomalies and
   prediction intervals (not shown on his page either).

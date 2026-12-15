@@ -314,7 +314,9 @@ function Intelligence({
                       <td>{cityLabel(w.city)}</td>
                       <td className="num">{fmtQty(w.forecast)}</td>
                       <td className="num">{fmtQty(w.actual)}</td>
-                      <td className={`num ${w.bias > 0 ? 'sl-up' : 'sl-down'}`}>{signedPct(w.bias)}</td>
+                      <td className={`num ${w.bias === null || w.bias > 0 ? 'sl-up' : 'sl-down'}`}>
+                        {w.bias === null ? 'none sold' : signedPct(w.bias)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

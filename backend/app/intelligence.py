@@ -46,6 +46,15 @@ def forecast_snapshot(parsed: ParsedInput) -> History:
     return out
 
 
+def covered_months(history: History) -> dict[bool, set[str]]:
+    """The months the history covers, apart for keys split by region (True) and combined (False). A key with no
+    figure in a covered month sold nothing then; outside the covered months its sales aren't known."""
+    out: dict[bool, set[str]] = {True: set(), False: set()}
+    for (_, city), values in history.items():
+        out[city != ""].update(values)
+    return out
+
+
 def plans_to_score(runs: list[tuple[int, str, str, str | None]]) -> list[int]:
     """One plan per MTD month, from (id, mtd month, created at, submitted at): the submitted one, else the latest.
     Plans made again in the same month would otherwise count the same forecast twice."""
@@ -79,8 +88,8 @@ class Miss(BaseModel):
     supplier: str
     forecast: float
     actual: float
-    wmape: float
-    bias: float
+    wmape: float | None  # None when nothing was sold
+    bias: float | None
 
 
 class Accuracy(BaseModel):
@@ -115,19 +124,20 @@ def forecast_accuracy(plans: list[PlanSnapshot], history: History) -> Accuracy:
     total, by_lag, by_month, by_principal = _Sum(), defaultdict(_Sum), defaultdict(_Sum), defaultdict(_Sum)
     per_key: dict[Key, _Sum] = defaultdict(_Sum)
     names: dict[Key, tuple[str, str]] = {}
+    covered = covered_months(history)
     for plan in plans:
         suppliers = {s.sap_code: (s.description, s.supplier) for s in plan.parsed.skus}
         for key, months in forecast_snapshot(plan.parsed).items():
             sold = history.get(key, {})
             for m, f in months.items():
-                if m not in sold:
+                if m not in covered[key[1] != ""]:
                     continue
-                a = sold[m]
+                a = sold.get(m, 0.0)
                 lag = _index(m) - _index(plan.mtd_month)
                 names[key] = suppliers[key[0]]
                 for s in (total, by_lag[lag], by_month[m], by_principal[suppliers[key[0]][1]], per_key[key]):
                     s.add(f, a)
-    worst = sorted(((k, s) for k, s in per_key.items() if s.actual > 0), key=lambda ks: -ks[1].abs)[:WORST]
+    worst = sorted(((k, s) for k, s in per_key.items() if s.abs > 0), key=lambda ks: -ks[1].abs)[:WORST]
     overall = total.bucket("all")
     return Accuracy(
         plans=len(plans), points=total.n, accuracy=overall.accuracy, bias=overall.bias,
@@ -135,7 +145,8 @@ def forecast_accuracy(plans: list[PlanSnapshot], history: History) -> Accuracy:
         by_month=[by_month[k].bucket(k) for k in sorted(by_month)],
         by_principal=sorted((s.bucket(k) for k, s in by_principal.items()), key=lambda b: -b.actual),
         worst=[Miss(sap_code=k[0], city=k[1] or None, description=names[k][0], supplier=names[k][1],
-                    forecast=s.forecast, actual=s.actual, wmape=s.abs / s.actual, bias=s.forecast / s.actual - 1)
+                    forecast=s.forecast, actual=s.actual, wmape=s.abs / s.actual if s.actual else None,
+                    bias=s.forecast / s.actual - 1 if s.actual else None)
                for k, s in worst])
 
 
@@ -154,7 +165,7 @@ class BaselineRow(BaseModel):
 
 
 class Baseline(BaseModel):
-    history_months: int  # months with any sales history before the plan's MTD month
+    history_months: int  # the latest unbroken run of covered months before the plan's MTD month
     months: list[str]  # the 3 forecast months compared
     stat_accuracy: float | None  # the winning models' accuracy, weighted by each row's sales
     models: dict[str, int]  # winning model -> rows
@@ -165,17 +176,21 @@ def baseline(parsed: ParsedInput, history: History, forecast_months: list[str]) 
     """The statistical forecast beside the plan's for each SKU and city with at least 6 months of history."""
     window = prev_months(parsed.mtd_month, HISTORY_MONTHS)
     months = forecast_months[:3]
-    seen = {m for values in history.values() for m in values if m in window}
+    split = any(sku.cities for sku in parsed.skus)
+    covered = covered_months(history)[split]
+    run = 0  # a gap in the history (no plan or import covered a month) ends the series: its sales aren't known
+    while run < len(window) and window[-1 - run] in covered:
+        run += 1
+    window = window[len(window) - run:]
     rows, models, weighted, weight = [], defaultdict(int), 0.0, 0.0
     snapshot = forecast_snapshot(parsed)
     names = {s.sap_code: (s.description, s.supplier) for s in parsed.skus}
     for key, fc in snapshot.items():
         sold = history.get(key, {})
-        series = [sold.get(m) for m in window]
-        first = next((i for i, v in enumerate(series) if v is not None), None)
+        first = next((i for i, m in enumerate(window) if m in sold), None)  # from its first sale
         if first is None:
             continue
-        y = [v or 0.0 for v in series[first:]]
+        y = [sold.get(m, 0.0) for m in window[first:]]
         if len(y) < MIN_HISTORY or not any(y):
             continue
         horizon = max(_index(m) for m in months) - _index(parsed.mtd_month) + 1 if months else 1
@@ -193,5 +208,5 @@ def baseline(parsed: ParsedInput, history: History, forecast_months: list[str]) 
             weighted += stat.accuracy * volume
             weight += volume
     rows.sort(key=lambda r: -abs(r.planner_3m - r.stat_3m))
-    return Baseline(history_months=len(seen), months=months, stat_accuracy=weighted / weight if weight else None,
+    return Baseline(history_months=run, months=months, stat_accuracy=weighted / weight if weight else None,
                     models=dict(models), rows=rows)

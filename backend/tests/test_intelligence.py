@@ -46,8 +46,8 @@ def test_one_plan_scored_per_month_the_submitted_one_else_the_latest():
 
 def test_accuracy_by_lag_month_and_principal_with_the_worst_misses():
     plan = PlanSnapshot(mtd_month="2026-09", parsed=_parsed("2026-09", [
-        _sku("A", "S", {"2026-09": 100, "2026-10": 100}), _sku("B", "T", {"2026-09": 10, "2026-10": 50})]))
-    history = {("A", ""): {"2026-09": 80, "2026-10": 100}, ("B", ""): {"2026-09": 20}}  # B's October not known yet
+        _sku("A", "S", {"2026-09": 100, "2026-10": 100}), _sku("B", "T", {"2026-09": 10})]))
+    history = {("A", ""): {"2026-09": 80, "2026-10": 100}, ("B", ""): {"2026-09": 20}}
     acc = forecast_accuracy([plan], history)
     assert acc.points == 3 and acc.plans == 1
     # |100-80| + |100-100| + |10-20| = 30 over 200 sold
@@ -76,3 +76,31 @@ def test_baseline_beside_the_planners_forecast():
     assert (row.sap_code, row.city, row.planner_3m) == ("A", "YGN", 450)
     assert row.stat_3m == pytest.approx(300) and row.gap == pytest.approx(0.5)
     assert row.history_months == 11 and b.models == {row.label: 1} and b.stat_accuracy == pytest.approx(1)
+
+
+def test_a_covered_month_without_sales_counts_as_zero_sold():
+    plan = PlanSnapshot(mtd_month="2026-09", parsed=_parsed("2026-09", [
+        _sku("A", "S", {"2026-09": 100, "2026-11": 40}), _sku("B", "T", {"2026-09": 30})]))
+    history = {("A", ""): {"2026-09": 100}}  # September is covered (A sold); B sold nothing; November isn't covered
+    acc = forecast_accuracy([plan], history)
+    assert acc.points == 2 and acc.accuracy == pytest.approx(1 - 30 / 100) and acc.bias == pytest.approx(0.3)
+    assert [(w.sap_code, w.actual, w.wmape, w.bias) for w in acc.worst] == [("B", 0, None, None)]  # A missed nothing
+
+
+def test_coverage_is_kept_apart_for_plans_split_by_region_and_combined():
+    plan = PlanSnapshot(mtd_month="2026-09", parsed=_parsed("2026-09", [_sku("B", "T", {"2026-09": 30})]))
+    assert forecast_accuracy([plan], {("A", "YGN"): {"2026-09": 5}}).points == 0  # a split month says nothing of ""
+
+
+def test_baseline_uses_the_latest_unbroken_run_of_covered_months():
+    old = [f"2025-{m:02d}" for m in range(1, 7)]  # Jan-Jun 2025, then nothing until March 2026
+    recent = [f"2026-{m:02d}" for m in range(3, 9)]  # Mar-Aug 2026
+    history = {("A", "YGN"): {m: 100 for m in old + recent},
+               ("C", "YGN"): {recent[0]: 60, recent[-1]: 60}}  # C sold nothing in the covered months between
+    p = _parsed("2026-09", [_sku("A", "S", {"2026-09": 100}, {"2026-09": 0}),
+                            _sku("C", "S", {"2026-09": 20}, {"2026-09": 0})])
+    b = baseline(p, history, ["2026-09", "2026-10", "2026-11"])
+    assert b.history_months == 6
+    rows = {r.sap_code: r for r in b.rows}
+    assert rows["A"].history_months == 6 and rows["A"].stat_3m == pytest.approx(300)
+    assert rows["C"].history_months == 6 and rows["C"].stat_3m < 180  # 3 x 60 if the zeros between its sales were ignored

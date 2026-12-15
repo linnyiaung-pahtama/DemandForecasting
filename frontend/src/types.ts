@@ -414,8 +414,8 @@ export interface ForecastMiss {
   supplier: string
   forecast: number
   actual: number
-  wmape: number
-  bias: number
+  wmape: number | null // null when nothing was sold
+  bias: number | null
 }
 
 export interface Accuracy {
@@ -456,7 +456,6 @@ export interface HistorySummary {
   keys: number
   months: string[]
 }
-
 export interface HistoryImportResult {
   series: number
   months: string[]

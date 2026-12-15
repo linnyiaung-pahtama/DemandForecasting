@@ -31,6 +31,7 @@ beforeEach(() => {
     by_principal: [{ key: 'Alpha', accuracy: 0.9, bias: -0.2, points: 12, forecast: 80, actual: 100 }],
     worst: [
       { sap_code: '7', city: 'YGN', description: 'Coffee', supplier: 'Alpha', forecast: 300, actual: 120, wmape: 1.5, bias: 1.5 },
+      { sap_code: '8', city: 'MDY', description: 'Tea', supplier: 'Alpha', forecast: 90, actual: 0, wmape: null, bias: null },
     ],
   }
   base = {
@@ -96,6 +97,9 @@ describe('ForecastIntelligencePage', () => {
     )
     expect(within(screen.getByRole('table', { name: 'Largest misses' })).getAllByRole('row')[1].textContent).toMatch(
       /Coffee.*300.*120/,
+    )
+    expect(within(screen.getByRole('table', { name: 'Largest misses' })).getAllByRole('row')[2].textContent).toMatch(
+      /Tea.*90.*0none sold/,
     )
   })
 
