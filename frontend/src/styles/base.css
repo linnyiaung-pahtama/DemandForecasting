@@ -375,6 +375,34 @@ p {
   cursor: pointer;
 }
 
+@media (min-width: 721px) {
+  /* On a short window the links scroll, so the theme switch and Collapse stay at the bottom. The nav reaches into
+     the rail's left padding to keep the active link's edge bar in view. */
+  .sidebar nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-left: -12px;
+    padding-left: 12px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+@media (min-width: 721px) and (max-height: 660px) {
+  .sidebar {
+    gap: 10px;
+    padding-top: 12px;
+    padding-bottom: 10px;
+  }
+
+  .sidebar nav a,
+  .sidebar-fold {
+    min-height: 34px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+}
+
 /* The theme switch, then Collapse, at the bottom of the rail. */
 .sidebar-theme {
   margin-top: auto;
