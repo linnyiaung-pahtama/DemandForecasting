@@ -191,6 +191,7 @@ def build_po_export(po: PurchaseOrder) -> bytes:
         ws.append([label, _safe(value)])
         ws.cell(ws.max_row, 1).font = Font(bold=True)
     ws["B3"].number_format = DATE_FORMAT
+    ws["B4"].number_format = "0"   # the 12-digit plan id; Excel's General shows it as 2.61211E+11
     ws.append([])
     ws.append(PO_HEADERS)
     for cell in ws[7]:

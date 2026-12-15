@@ -99,6 +99,25 @@ describe('CreatePosDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('waits for the existing POs before allowing create, and stays off if they could not be read', async () => {
+    let fail: () => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            fail = () => resolve(new Response(JSON.stringify({ detail: 'down' }), { status: 500 }))
+          }),
+      ),
+    )
+    show()
+    const create = () => screen.getByRole('button', { name: /Create \d+ draft/ }) as HTMLButtonElement
+    expect(create().disabled).toBe(true)
+    fail()
+    await screen.findByRole('alert')
+    expect(create().disabled).toBe(true)
+  })
+
   it('cannot create with nothing ticked', async () => {
     show()
     fireEvent.click(await screen.findByRole('checkbox', { name: /Alpha/ }))

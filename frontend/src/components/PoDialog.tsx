@@ -62,10 +62,8 @@ export default function PoDialog({ po, onClose, onChanged, onDeleted }: Props) {
   function save(then?: POStatus) {
     const lines = editedLines()
     if (!lines) return
-    void run(async () => {
-      const saved = await updatePo(po.id, { lines })
-      return then ? updatePo(po.id, { status: then }) : saved
-    })
+    // One request: the server saves the lines before it changes the status.
+    void run(() => updatePo(po.id, then ? { lines, status: then } : { lines }))
   }
 
   function move(status: POStatus) {
@@ -88,6 +86,7 @@ export default function PoDialog({ po, onClose, onChanged, onDeleted }: Props) {
   const pieces = po.lines.map((l, i) => linePieces(draft ? { ...l, cartons: Number(qty[i]) || 0 } : l))
   const known = pieces.filter((p): p is number => p !== null)
   const next = NEXT[po.status]
+  const dirty = draft && qty.some((q, i) => q.trim() !== String(po.lines[i]?.cartons))
 
   return (
     // Escape closes it through onCancel; see CreatePosDialog for why not onClose.
@@ -196,10 +195,18 @@ export default function PoDialog({ po, onClose, onChanged, onDeleted }: Props) {
         ) : (
           <>
             <div className="po-foot-left">
-              <a className="btn" href={poExportUrl(po.id)}>
-                <Icon name="download" />
-                Excel
-              </a>
+              {dirty ? (
+                // The file holds the saved quantities, so it waits until the edits are saved.
+                <button type="button" disabled title="Save quantities first">
+                  <Icon name="download" />
+                  Excel
+                </button>
+              ) : (
+                <a className="btn" href={poExportUrl(po.id)}>
+                  <Icon name="download" />
+                  Excel
+                </a>
+              )}
               <button type="button" className="po-danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
                 <Icon name="trash" />
                 Delete

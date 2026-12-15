@@ -126,17 +126,20 @@ describe('PurchaseOrdersPage', () => {
     const inputs = within(dialog).getAllByRole('spinbutton')
     expect(inputs).toHaveLength(2)
     fireEvent.change(inputs[0], { target: { value: '9' } })
+    // Unsaved quantities: no Excel download of the old ones
+    expect(within(dialog).queryByRole('link', { name: /Excel/ })).toBeNull()
+    expect((within(dialog).getByRole('button', { name: /Excel/ }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
-    await waitFor(() => expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(2))
-    const [save, approve] = calls.filter((c) => c.method === 'PATCH')
-    expect(save.url).toBe('/api/pos/PO-1-1')
-    expect(save.body).toEqual({
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1))
+    const [approve] = calls.filter((c) => c.method === 'PATCH')
+    expect(approve.url).toBe('/api/pos/PO-1-1')
+    expect(approve.body).toEqual({
       lines: [
         { sap_code: '100', city: 'YGN', cartons: 9 },
         { sap_code: '100', city: 'MDY', cartons: 2 },
       ],
+      status: 'Approved',
     })
-    expect(approve.body).toEqual({ status: 'Approved' })
     await waitFor(() => expect(within(lane('Approved')).getByRole('button', { name: /Alpha/ })).toBeTruthy())
   })
 

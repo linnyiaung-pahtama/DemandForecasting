@@ -23,6 +23,8 @@ export default function CreatePosDialog({ runId, skus, onClose }: Props) {
   const principals = useMemo(() => principalOrders(skus), [skus])
   const [ticked, setTicked] = useState<Set<string>>(() => new Set(principals.map((p) => p.supplier)))
   const [existing, setExisting] = useState<Map<string, string[]>>(new Map())
+  // The existing POs drive the "already has" guard, so Create waits for them (and stays off if they can't be read).
+  const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -43,6 +45,7 @@ export default function CreatePosDialog({ runId, skus, onClose }: Props) {
           bySupplier.set(po.supplier, [...(bySupplier.get(po.supplier) ?? []), po.id])
         }
         setExisting(bySupplier)
+        setLoaded(true)
         setTicked((prev) => new Set([...prev].filter((s) => !bySupplier.has(s))))
       })
       .catch((err) => live && setError(errorText(err)))
@@ -125,7 +128,7 @@ export default function CreatePosDialog({ runId, skus, onClose }: Props) {
         <button type="button" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="primary" onClick={create} disabled={n === 0 || busy}>
+        <button type="button" className="primary" onClick={create} disabled={n === 0 || busy || !loaded}>
           <Icon name="box" />
           {busy ? 'Creating…' : `Create ${n} draft ${n === 1 ? 'PO' : 'POs'}`}
         </button>

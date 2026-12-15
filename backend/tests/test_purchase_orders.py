@@ -85,6 +85,7 @@ def test_po_export_lists_lines_and_total():
                                                               ["Principal", "CFC"]]
     assert ws["B3"].value.date() == date(2026, 12, 14)
     assert ws["B4"].value == 261211084740 and ws["B5"].value == "Approved"
+    assert ws["B4"].number_format == "0"   # not 2.61211E+11 in Excel
     assert [c.value for c in ws[7]] == ["SAP code", "Description", "Region", "Cartons", "Pieces"]
     assert [c.value for c in ws[8]] == ["100", "Item 100", "Yangon", 3, 72]
     assert [c.value for c in ws[9]] == ["100", "Item 100", "Mandalay", 2, 48]
