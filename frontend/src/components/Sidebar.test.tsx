@@ -32,6 +32,17 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'New plan' }).classList.contains('active')).toBe(false)
   })
 
+  it('switches between the dark and light theme and remembers it', () => {
+    renderAt('/')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light theme' }))
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(localStorage.getItem('orderplan.theme')).toBe('light')
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(localStorage.getItem('orderplan.theme')).toBe('dark')
+  })
+
   it('folds and remembers it', () => {
     renderAt('/')
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))

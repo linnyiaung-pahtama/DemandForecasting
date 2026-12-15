@@ -8,9 +8,11 @@
 .op-attention {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
-  background: var(--surface);
+  background: var(--glass);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
   overflow: hidden;
 }
 
@@ -34,11 +36,13 @@
 .op-att-icon.danger {
   color: var(--danger);
   background: var(--danger-tint);
+  box-shadow: 0 0 16px -4px var(--danger);
 }
 
 .op-att-icon.warn {
   color: var(--warn);
   background: var(--warn-tint);
+  box-shadow: 0 0 16px -4px var(--warn);
 }
 
 .op-att-text {
@@ -84,9 +88,10 @@
 /* Not .panel: that clips its content, and the toolbar popovers must be able to overflow the card. */
 .op-card {
   min-width: 0;
-  background: var(--surface);
+  background: var(--glass);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 .op-toolbar {
@@ -110,7 +115,7 @@
   justify-content: flex-start;
   gap: 10px;
   padding: 12px 16px;
-  background: #fcfcfd;
+  background: rgba(148, 163, 255, 0.03);
 }
 
 .op-filter-row {
@@ -397,12 +402,12 @@ button.op-picker-on {
 }
 
 .op-table td[class*='op-sec-'] {
-  background-image: linear-gradient(rgba(var(--sec), 0.06), rgba(var(--sec), 0.06));
+  background-image: linear-gradient(rgba(var(--sec), 0.035), rgba(var(--sec), 0.035));
 }
 
 .op-table th[class*='op-sec-'] {
   color: var(--text-2);
-  background-image: linear-gradient(rgba(var(--sec), 0.16), rgba(var(--sec), 0.16));
+  background-image: linear-gradient(rgba(var(--sec), 0.1), rgba(var(--sec), 0.1));
 }
 
 /*
@@ -426,11 +431,11 @@ button.op-picker-on {
 .op-table .op-mon-12 { --mon: 62; }
 
 .op-table td[class*='op-mon-'] {
-  background-image: linear-gradient(hsl(var(--mon) 75% 50% / 0.07), hsl(var(--mon) 75% 50% / 0.07));
+  background-image: linear-gradient(hsl(var(--mon) 75% 50% / 0.035), hsl(var(--mon) 75% 50% / 0.035));
 }
 
 .op-table th[class*='op-mon-'] {
-  background-image: linear-gradient(hsl(var(--mon) 75% 50% / 0.2), hsl(var(--mon) 75% 50% / 0.2));
+  background-image: linear-gradient(hsl(var(--mon) 75% 50% / 0.08), hsl(var(--mon) 75% 50% / 0.08));
 }
 
 /* Keep the line under the last row, and a darker line where one principal's rows end and the next begin. */
@@ -504,13 +509,14 @@ button.op-picker-on {
   text-overflow: ellipsis;
 }
 
+/* Rows are see-through over the card; only the sticky SKU column is solid. */
 .op-row {
   cursor: pointer;
-  background: var(--surface);
+  background: transparent;
 }
 
 .op-table tbody tr.op-row:hover {
-  background: var(--surface-alt);
+  background: var(--hover);
 }
 
 .op-table tr.op-row:hover > td.op-sku {
@@ -518,9 +524,13 @@ button.op-picker-on {
 }
 
 .op-table tr.op-row.is-selected,
-.op-table tr.op-row.is-selected:hover,
-.op-table tr.op-row.is-selected > td.op-sku {
+.op-table tr.op-row.is-selected:hover {
   background: var(--action-tint);
+}
+
+/* The tint is see-through, so the sticky SKU cell lays it over a solid colour to hide what scrolls beneath. */
+.op-table tr.op-row.is-selected > td.op-sku {
+  background: linear-gradient(var(--action-tint), var(--action-tint)), var(--surface);
 }
 
 .op-table tr.op-row.is-selected > td.op-sku {
@@ -543,6 +553,10 @@ button.op-picker-on {
 /* A week's start stock sits above its orders, the end stock below. */
 .op-stock-line.op-stock-start {
   margin: 0 0 2px;
+}
+
+.op-stock-line.op-stock-start {
+  color: var(--dim);
 }
 
 .op-stock-line.out {
@@ -601,6 +615,23 @@ button.op-picker-on {
   font-size: 11px;
   color: var(--text-2);
   white-space: nowrap;
+}
+
+/* Each kind of line in its own colour: in transit green, commits pink, orders landing cyan, sales muted. */
+.op-arrival.op-line-sit {
+  color: var(--ok);
+}
+
+.op-arrival.op-line-commit {
+  color: var(--pink);
+}
+
+.op-arrival.op-line-lands {
+  color: var(--action);
+}
+
+.op-arrival.op-line-sold {
+  color: var(--muted);
 }
 
 .op-total {
@@ -666,7 +697,7 @@ button.op-picker-on {
   padding: 12px 16px;
   font-size: 12px;
   color: var(--muted);
-  background: #fcfcfd;
+  background: rgba(148, 163, 255, 0.03);
   border-top: 1px solid var(--line);
   border-radius: 0 0 var(--radius) var(--radius);
 }

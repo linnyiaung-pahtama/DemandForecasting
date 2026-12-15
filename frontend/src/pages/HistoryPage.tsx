@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { errorText, listRuns } from '../api'
+import { deleteRun, errorText, exportUrl, listRuns } from '../api'
 import Icon from '../components/Icon'
 import { fmtDate, fmtDayMonth, fmtTime } from '../lib/format'
 import { fileSlotText, filesSummary, groupRunsByMonth, latestRunId, runFileSlots, searchRuns } from '../lib/runsList'
 import type { RunListItem } from '../types'
 import '../styles/runs.css'
-
-const COLUMNS = 6
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
@@ -40,6 +38,115 @@ function InputFiles({ run }: { run: RunListItem }) {
   )
 }
 
+/**
+ * One plan on the timeline: a glowing dot on the line, and a card with its number, facts, file names and buttons.
+ * Delete (only on a plan that was never submitted) asks once more on the card before anything is deleted.
+ */
+function PlanCard({
+  run: r,
+  latest,
+  onDelete,
+}: {
+  run: RunListItem
+  latest: boolean
+  onDelete: (id: number) => Promise<boolean>
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const names = runFileSlots(r)
+    .map((s) => s.name)
+    .filter((n): n is string => n !== null)
+
+  async function remove() {
+    setDeleting(true)
+    // On success the card goes away; on failure the page shows why and the card stays.
+    if (!(await onDelete(r.id))) {
+      setDeleting(false)
+      setConfirming(false)
+    }
+  }
+  return (
+    <li className={`rn-item${latest ? ' rn-item-latest' : ''}`}>
+      <span className={`rn-dot${r.submitted_at ? ' rn-dot-submitted' : ''}`} aria-hidden="true" />
+      <article className="rn-card" aria-label={`Plan ${r.id}`}>
+        <div className="rn-card-top">
+          <Link to={`/runs/${r.id}`} className="rn-id mono">
+            #{r.id}
+          </Link>
+          {latest && <span className="chip chip-green">Latest</span>}
+          {r.submitted_at && (
+            <span className="chip chip-blue" title={`Submitted ${calculatedAt(r.submitted_at)}`}>
+              Submitted
+            </span>
+          )}
+          <span className="rn-created">calculated {calculatedAt(r.created_at)}</span>
+        </div>
+        <dl className="rn-stats">
+          <div>
+            <dt>Plan date</dt>
+            <dd>{fmtDate(r.plan_date)}</dd>
+          </div>
+          <div>
+            <dt>SKUs</dt>
+            <dd>{r.sku_count.toLocaleString('en-US')}</dd>
+          </div>
+          <div>
+            <dt>Input files</dt>
+            <dd>
+              <InputFiles run={r} />
+            </dd>
+          </div>
+        </dl>
+        <div className="rn-card-bottom">
+          <span className="rn-names" title={names.join('\n')}>
+            {names.join(' · ')}
+          </span>
+          {confirming ? (
+            <span className="rn-actions rn-confirm" role="group" aria-label={`Delete plan ${r.id}`}>
+              <span className="rn-confirm-text">Delete this plan? This can&apos;t be undone.</span>
+              <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={deleting}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn rn-delete-yes"
+                onClick={remove}
+                disabled={deleting}
+                aria-label={`Yes, delete plan ${r.id}`}
+              >
+                {deleting ? 'Deleting…' : 'Delete plan'}
+              </button>
+            </span>
+          ) : (
+            <span className="rn-actions">
+              <Link to={`/runs/${r.id}`} className="btn rn-open" aria-label={`Open plan ${r.id}`}>
+                Open plan
+              </Link>
+              <Link to={`/runs/${r.id}/suppliers`} className="btn rn-summary" aria-label={`Summary of plan ${r.id}`}>
+                Summary
+              </Link>
+              <a className="btn rn-excel" href={exportUrl(r.id)} aria-label={`Download Excel of plan ${r.id}`}>
+                <Icon name="download" size={14} />
+                Excel
+              </a>
+              {!r.submitted_at && (
+                <button
+                  type="button"
+                  className="btn rn-delete"
+                  onClick={() => setConfirming(true)}
+                  aria-label={`Delete plan ${r.id}`}
+                >
+                  Delete
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+      </article>
+    </li>
+  )
+}
+
 export default function HistoryPage() {
   const [runs, setRuns] = useState<RunListItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -64,14 +171,28 @@ export default function HistoryPage() {
   const groups = useMemo(() => groupRunsByMonth(found), [found])
   const searching = query.trim() !== ''
 
+  /** Delete a plan; true when it was deleted (and is taken off the list), false when the server refused. */
+  async function removePlan(id: number): Promise<boolean> {
+    setError(null)
+    try {
+      await deleteRun(id)
+      setRuns((prev) => (prev ? prev.filter((r) => r.id !== id) : prev))
+      return true
+    } catch (err) {
+      setError(errorText(err))
+      return false
+    }
+  }
+
   return (
     <>
-      <div className="page-title-row">
-        <div className="page-title">
+      <div className="rn-head">
+        <div>
+          <div className="rn-eyebrow">History</div>
           <h1>Plans</h1>
-          <p>Every plan you've calculated, exactly as it was. Open one to see its plan, summary and files.</p>
+          <p>Every plan you&apos;ve calculated, exactly as it was. Open one to see its plan, summary and files.</p>
         </div>
-        <Link to="/" className="btn primary large">
+        <Link to="/" className="btn primary">
           <Icon name="plus" size={15} />
           New plan
         </Link>
@@ -86,13 +207,11 @@ export default function HistoryPage() {
       {!runs ? (
         !error && <p className="muted">Loading plans…</p>
       ) : runs.length === 0 ? (
-        <section className="panel" aria-label="Plans">
-          <p className="rn-empty muted">
-            No runs yet. <Link to="/">Upload files</Link> to create one.
-          </p>
-        </section>
+        <p className="rn-empty muted">
+          No runs yet. <Link to="/">Upload files</Link> to create one.
+        </p>
       ) : (
-        <section className="panel" aria-label="Plans">
+        <section className="rn-list" aria-label="Plans">
           <div className="rn-toolbar">
             <label className="search">
               <span className="visually-hidden">Search plans</span>
@@ -104,97 +223,34 @@ export default function HistoryPage() {
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
+            <span className="rn-legend">
+              <span>
+                <span className="rn-block rn-legend-block" aria-hidden="true" /> File included
+              </span>
+              <span>
+                <span className="rn-block rn-block-off rn-legend-block" aria-hidden="true" /> Saved before this file
+                was used
+              </span>
+            </span>
             <span className="rn-count" aria-live="polite">
               {searching ? `${found.length} of ${plural(runs.length, 'plan', 'plans')}` : plural(runs.length, 'plan', 'plans')}
             </span>
           </div>
 
-          <div className="rn-table-wrap">
-            <table className="rn-table">
-              <thead>
-                <tr>
-                  <th scope="col">Plan</th>
-                  <th scope="col">Plan date</th>
-                  <th scope="col">Calculated</th>
-                  <th scope="col">Input files</th>
-                  <th scope="col" className="num">
-                    SKUs
-                  </th>
-                  <th scope="col">
-                    <span className="visually-hidden">Open</span>
-                  </th>
-                </tr>
-              </thead>
-              {groups.length === 0 ? (
-                <tbody>
-                  <tr>
-                    <td colSpan={COLUMNS} className="rn-no-match muted">
-                      No runs match “{query.trim()}”.
-                    </td>
-                  </tr>
-                </tbody>
-              ) : (
-                groups.map((g) => (
-                  <tbody key={g.key}>
-                    <tr className="rn-month">
-                      <th scope="colgroup" colSpan={COLUMNS}>
-                        {g.label}
-                      </th>
-                    </tr>
-                    {g.runs.map((r) => (
-                      <tr key={r.id}>
-                        <td>
-                          <Link to={`/runs/${r.id}`} className="rn-id">
-                            #{r.id}
-                          </Link>
-                        </td>
-                        <td>
-                          <span className="rn-plan">
-                            <strong>{fmtDate(r.plan_date)}</strong>
-                            {r.id === latest && <span className="chip chip-green">Latest</span>}
-                            {r.submitted_at && (
-                              <span className="chip chip-blue" title={`Submitted ${calculatedAt(r.submitted_at)}`}>
-                                Submitted
-                              </span>
-                            )}
-                          </span>
-                        </td>
-                        <td className="rn-created">{calculatedAt(r.created_at)}</td>
-                        <td>
-                          <InputFiles run={r} />
-                        </td>
-                        <td className="num">{r.sku_count.toLocaleString('en-US')}</td>
-                        <td>
-                          <span className="rn-actions">
-                            <Link to={`/runs/${r.id}`} className="btn rn-open" aria-label={`Open plan ${r.id}`}>
-                              Open plan
-                            </Link>
-                            <Link
-                              to={`/runs/${r.id}/suppliers`}
-                              className="btn rn-summary"
-                              aria-label={`Summary of plan ${r.id}`}
-                            >
-                              Summary
-                            </Link>
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                ))
-              )}
-            </table>
-          </div>
-
-          <div className="rn-legend">
-            <span>
-              <span className="rn-block rn-legend-block" aria-hidden="true" /> File included
-            </span>
-            <span>
-              <span className="rn-block rn-block-off rn-legend-block" aria-hidden="true" /> Saved before this file was
-              used
-            </span>
-          </div>
+          {groups.length === 0 ? (
+            <p className="rn-no-match muted">No runs match “{query.trim()}”.</p>
+          ) : (
+            groups.map((g) => (
+              <section key={g.key} className="rn-month" aria-labelledby={`rn-month-${g.key}`}>
+                <h2 id={`rn-month-${g.key}`}>{g.label}</h2>
+                <ol className="rn-timeline">
+                  {g.runs.map((r) => (
+                    <PlanCard key={r.id} run={r} latest={r.id === latest} onDelete={removePlan} />
+                  ))}
+                </ol>
+              </section>
+            ))
+          )}
         </section>
       )}
     </>

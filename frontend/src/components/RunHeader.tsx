@@ -46,7 +46,7 @@ export default function RunHeader({ run, isLatest, mode, busy, submitting, onRec
           <div className="run-header-text">
             <nav className="breadcrumb" aria-label="Breadcrumb">
               <Link to="/history">Plans</Link>
-              <Icon name="chevronRight" size={14} color="#98A2B3" />
+              <Icon name="chevronRight" size={14} color="var(--dim)" />
               <span aria-current="page">Plan #{run.id}</span>
             </nav>
             <div className="run-title">

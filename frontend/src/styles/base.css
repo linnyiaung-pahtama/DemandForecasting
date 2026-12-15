@@ -1,56 +1,115 @@
 /*
- * Order Plan Tool: base theme (docs/redesign/README.md section 1).
- * Blue = actions and links; orange = cartons to order (only); red = blocked / runs out; amber = warnings.
+ * Order Plan Tool: base theme. Dark by default (navy, with cyan / violet / pink accents and soft glows); the light
+ * palette is under [data-theme='light'] (lib/theme.ts switches it).
+ * Cyan = actions, links and cartons to order; red = blocked / runs out; amber = warnings; green = arriving / fine.
  * Screen-specific styles: src/styles/<screen>.css, imported by their page or component.
  */
 :root {
-  --ground: #f5f6f8;
-  --surface: #ffffff;
-  --surface-alt: #f9fafb;
-  --surface-sunk: #f2f4f7;
-  --ink: #0e1726;
-  --ink-2: #1f2a3c;
-  --text: #1d2939;
-  --text-2: #344054;
-  --muted: #5d6b7e;
-  --on-dark-muted: #c2cbd8;
-  --line: #e4e7ec;
-  --line-strong: #cdd3dc;
-  --action: #2347c8;
-  --action-dark: #1a379e;
-  --action-tint: #eef2ff;
-  --action-line: #b9c6f5;
-  --order: #b4460a;
-  --order-tint: #fff2e8;
-  --order-line: #f9cfae;
-  --danger: #b42318;
-  --danger-tint: #fef3f2;
-  --danger-line: #fecdca;
-  --warn: #8a4b06;
-  --warn-tint: #fff4db;
-  --warn-line: #f5d9a0;
-  --ok: #067647;
-  --ok-tint: #ecfdf3;
-  --ok-line: #a6e3c2;
-  --brand-mark: #ff8a3d;
-  --bar-actual: #98a2b3;
-  --bar-skipped: #d0d5dd;
-  --radius: 12px;
-  --radius-md: 10px;
-  --radius-sm: 8px;
-  --shadow-pop: 0 12px 32px rgba(14, 23, 38, 0.16), 0 2px 6px rgba(14, 23, 38, 0.08);
+  color-scheme: dark;
+  --ground: #060914;
+  --surface: #0f1630; /* solid panels: sticky table cells, menus, drawers */
+  --surface-alt: #131b38;
+  --surface-sunk: #0a0f1f;
+  --glass: rgba(17, 24, 45, 0.62); /* cards over the aurora */
+  --ink: #f1f3fb;
+  --ink-2: rgba(148, 163, 255, 0.1);
+  --text: #e6e9f5;
+  --text-2: #c5cae0;
+  --muted: #8b93b5;
+  --dim: #5d6588;
+  --on-dark-muted: #8b93b5;
+  --line: rgba(148, 163, 255, 0.12);
+  --line-strong: rgba(148, 163, 255, 0.22);
+  --action: #22d3ee;
+  --action-dark: #67e8f9;
+  --action-tint: rgba(34, 211, 238, 0.12);
+  --action-line: rgba(34, 211, 238, 0.35);
+  --order: #22d3ee;
+  --order-tint: rgba(34, 211, 238, 0.12);
+  --order-line: rgba(34, 211, 238, 0.35);
+  --order-glow: 0 0 12px -4px rgba(34, 211, 238, 0.7);
+  --danger: #fb7185;
+  --danger-tint: rgba(251, 113, 133, 0.12);
+  --danger-line: rgba(251, 113, 133, 0.4);
+  --warn: #fbbf24;
+  --warn-tint: rgba(251, 191, 36, 0.12);
+  --warn-line: rgba(251, 191, 36, 0.4);
+  --ok: #34d399;
+  --ok-tint: rgba(52, 211, 153, 0.12);
+  --ok-line: rgba(52, 211, 153, 0.4);
+  --violet: #a78bfa;
+  --violet-tint: rgba(167, 139, 250, 0.14);
+  --pink: #f472b6;
+  --grad: linear-gradient(135deg, #22d3ee 0%, #818cf8 50%, #e879f9 100%);
+  --on-accent: #0b0f1f; /* text on the gradient and on solid accent colours */
+  --brand-mark: #22d3ee;
+  --bar-actual: #5d6588;
+  --bar-skipped: rgba(148, 163, 255, 0.18);
+  --hover: rgba(34, 211, 238, 0.05);
+  --radius: 16px;
+  --radius-md: 12px;
+  --radius-sm: 10px;
+  --shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 30px 80px -20px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(167, 139, 250, 0.15);
+  --aurora-opacity: 0.22;
 
-  --font-text: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-text: 'Segoe UI Variable Text', 'Segoe UI', 'Inter', system-ui, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', 'Inter', system-ui, sans-serif;
+  --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
 
   font-family: var(--font-text);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--text);
   background: var(--ground);
   font-feature-settings: 'tnum' 1;
   -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ground: #eef1f8;
+  --surface: #ffffff;
+  --surface-alt: #f6f8fc;
+  --surface-sunk: #e6eaf5;
+  --glass: rgba(255, 255, 255, 0.72);
+  --ink: #141a33;
+  --ink-2: rgba(30, 41, 90, 0.07);
+  --text: #141a33;
+  --text-2: #2c3456;
+  --muted: #5b6386;
+  --dim: #8a91ad;
+  --on-dark-muted: #5b6386;
+  --line: rgba(30, 41, 90, 0.1);
+  --line-strong: rgba(30, 41, 90, 0.18);
+  --action: #0891b2;
+  --action-dark: #0e7490;
+  --action-tint: rgba(8, 145, 178, 0.1);
+  --action-line: rgba(8, 145, 178, 0.35);
+  --order: #0891b2;
+  --order-tint: rgba(8, 145, 178, 0.1);
+  --order-line: rgba(8, 145, 178, 0.35);
+  --order-glow: none;
+  --danger: #e11d48;
+  --danger-tint: rgba(225, 29, 72, 0.08);
+  --danger-line: rgba(225, 29, 72, 0.3);
+  --warn: #b45309;
+  --warn-tint: rgba(217, 119, 6, 0.1);
+  --warn-line: rgba(217, 119, 6, 0.35);
+  --ok: #059669;
+  --ok-tint: rgba(5, 150, 105, 0.1);
+  --ok-line: rgba(5, 150, 105, 0.35);
+  --violet: #7c3aed;
+  --violet-tint: rgba(124, 58, 237, 0.1);
+  --pink: #db2777;
+  --on-accent: #ffffff;
+  --brand-mark: #0891b2;
+  --bar-actual: #98a2b3;
+  --bar-skipped: #d0d5dd;
+  --hover: rgba(8, 145, 178, 0.05);
+  --shadow: 0 10px 30px -14px rgba(30, 41, 90, 0.25);
+  --shadow-pop: 0 20px 50px -16px rgba(30, 41, 90, 0.35), 0 0 0 1px rgba(30, 41, 90, 0.08);
+  --aurora-opacity: 0.16;
 }
 
 * {
@@ -61,6 +120,54 @@ body {
   margin: 0;
   min-height: 100vh;
   background: var(--ground);
+}
+
+/*
+ * The aurora: three large soft discs behind everything (cyan top left, violet right, pink below), plus a faint grid
+ * that fades out downwards. Still, not drifting: frosted cards would have to redraw on every frame of a moving one.
+ */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -10vw;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 36vw at 30vw 15vw, rgba(34, 211, 238, var(--aurora-opacity)) 0%,
+      rgba(34, 211, 238, calc(var(--aurora-opacity) * 0.8)) 55%, transparent 100%),
+    radial-gradient(circle 36vw at calc(100% - 5vw) calc(10vh + 40vw), rgba(139, 92, 246, var(--aurora-opacity)) 0%,
+      rgba(139, 92, 246, calc(var(--aurora-opacity) * 0.8)) 55%, transparent 100%),
+    radial-gradient(circle 36vw at 65vw calc(100% - 5vw), rgba(236, 72, 153, calc(var(--aurora-opacity) * 0.64)) 0%,
+      rgba(236, 72, 153, calc(var(--aurora-opacity) * 0.5)) 55%, transparent 100%);
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 70%);
+  opacity: 0.35;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 255, 0.18);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 10px;
 }
 
 a {
@@ -75,15 +182,15 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 
 h1 {
   margin: 0;
-  font-size: 30px;
+  font-size: 28px;
   line-height: 1.2;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 h2 {
@@ -136,7 +243,7 @@ p {
   min-width: 0;
 }
 
-/* The dark sidebar (components/Sidebar.tsx): 210px open, 60px folded to icons. */
+/* The sidebar (components/Sidebar.tsx): a frosted rail, 228px open, 64px folded to icons. */
 .sidebar {
   position: sticky;
   top: 0;
@@ -144,19 +251,25 @@ p {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 20px;
-  width: 210px;
+  gap: 18px;
+  width: 228px;
   height: 100vh;
   height: 100dvh; /* the visible height on tablets whose address bar comes and goes */
-  padding: 16px 10px;
+  padding: 18px 12px 14px;
   overflow: hidden;
-  color: #fff;
-  background: var(--ink);
-  transition: width 0.15s ease;
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(10, 15, 31, 0.85), rgba(10, 15, 31, 0.6));
+  border-right: 1px solid var(--line);
+  backdrop-filter: blur(18px);
+  transition: width 0.2s ease;
+}
+
+[data-theme='light'] .sidebar {
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .sidebar[data-folded] {
-  width: 60px;
+  width: 64px;
 }
 
 .sidebar-head {
@@ -164,29 +277,57 @@ p {
   align-items: center;
   justify-content: space-between;
   min-height: 40px;
-  padding: 0 8px;
+  padding: 0 1px;
 }
 
 .sidebar .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  gap: 12px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   white-space: nowrap;
+}
+
+/* The brand's second word in the gradient. */
+.sidebar .brand b {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: #0b1020;
+  border-radius: 11px;
+  box-shadow: 0 0 0 1px var(--line-strong), 0 0 24px -4px rgba(34, 211, 238, 0.55);
+}
+
+.brand-logo svg {
+  fill: none;
+  stroke: #22d3ee;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px #22d3ee);
 }
 
 .sidebar nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 /* Icon at 11px in from a 40px-wide row, so it stays put when the sidebar folds. */
 .sidebar nav a,
 .sidebar-fold {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -196,27 +337,49 @@ p {
   font: inherit;
   font-size: 14px;
   font-weight: 500;
-  color: var(--on-dark-muted);
+  color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: 10px;
+  transition: background 0.15s, color 0.15s;
 }
 
 .sidebar nav a:hover,
-.sidebar-fold:hover {
-  color: #fff;
+.sidebar-fold:hover:not(:disabled) {
+  color: var(--text);
+  background: rgba(148, 163, 255, 0.07);
 }
 
 .sidebar nav a.active {
-  color: #fff;
-  background: var(--ink-2);
+  color: var(--text);
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.16), rgba(167, 139, 250, 0.06));
+  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.18);
+}
+
+/* A glowing gradient bar at the rail's edge beside the current page. */
+.sidebar nav a.active::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -12px;
+  width: 3px;
+  background: var(--grad);
+  border-radius: 3px;
+  box-shadow: 0 0 12px #22d3ee;
 }
 
 .sidebar-fold {
-  margin-top: auto;
   cursor: pointer;
+}
+
+/* The theme switch, then Collapse, at the bottom of the rail. */
+.sidebar-theme {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
 }
 
 .sidebar[data-folded] .sidebar-label {
@@ -233,7 +396,7 @@ p {
 }
 
 .sidebar :focus-visible {
-  outline-color: #fff;
+  outline-color: var(--action);
 }
 
 /* A page without a run header: title block, then sections. */
@@ -282,9 +445,32 @@ p {
 
 /* ---- Run header --------------------------------------------------------------------------- */
 
+/* The run header sits on the aurora, with a faint frosted band. */
 .run-header {
-  background: var(--surface);
+  background: linear-gradient(180deg, rgba(148, 163, 255, 0.04), transparent);
   border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(16px);
+}
+
+/* The breadcrumb as a small gradient caption over the title ("PLANS › PLAN #…"). */
+.run-header .breadcrumb {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.run-header .breadcrumb a,
+.run-header .breadcrumb [aria-current] {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.run-header .breadcrumb a:hover {
+  text-decoration: none;
+  filter: brightness(1.25);
 }
 
 .run-header-inner {
@@ -335,7 +521,8 @@ p {
 }
 
 .run-title h1 {
-  font-size: 28px;
+  font-size: 30px;
+  letter-spacing: -0.035em;
 }
 
 .run-meta {
@@ -428,7 +615,7 @@ p {
 .run-tabs a.active {
   font-weight: 600;
   color: var(--ink);
-  border-bottom-color: var(--ink);
+  border-bottom-color: var(--action);
 }
 
 /* ---- Cards, sections and facts ------------------------------------------------------------ */
@@ -440,11 +627,15 @@ p {
   max-width: 780px;
 }
 
+/* Frosted glass over the aurora. */
 .card,
 .panel {
-  background: var(--surface);
+  position: relative;
+  background: var(--glass);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
 }
 
 .card {
@@ -526,13 +717,19 @@ input[type='text'],
 input[type='search'],
 select {
   height: 38px;
-  padding: 0 10px;
+  padding: 0 11px;
   font: inherit;
   font-size: 13px;
   color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
+  background: rgba(148, 163, 255, 0.06);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
+  outline: none;
+}
+
+select option {
+  color: var(--text);
+  background: var(--surface);
 }
 
 input[type='text']:hover,
@@ -540,7 +737,16 @@ input[type='search']:hover,
 input[type='number']:hover,
 input[type='date']:hover,
 select:hover {
-  border-color: var(--muted);
+  border-color: var(--line-strong);
+}
+
+input[type='text']:focus,
+input[type='search']:focus,
+input[type='number']:focus,
+input[type='date']:focus,
+select:focus {
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px var(--action-tint);
 }
 
 input[aria-invalid='true'] {
@@ -563,7 +769,7 @@ input[type='file']::file-selector-button {
   cursor: pointer;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: rgba(148, 163, 255, 0.06);
 }
 
 input[type='checkbox'],
@@ -600,8 +806,8 @@ input[type='radio'] {
   padding: 0 12px;
   font-size: 13px;
   color: var(--text-2);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
+  background: rgba(148, 163, 255, 0.06);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -618,36 +824,40 @@ a.btn {
   padding: 0 14px;
   font: inherit;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  background: var(--surface);
+  background: rgba(148, 163, 255, 0.06);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
+  transition: border-color 0.15s, filter 0.15s, transform 0.15s;
 }
 
 button:hover:not(:disabled),
 a.btn:hover {
   color: var(--ink);
-  background: var(--surface-alt);
-  border-color: var(--muted);
+  background: rgba(148, 163, 255, 0.1);
+  border-color: var(--action);
 }
 
+/* The main action: the cyan-violet-pink gradient with a soft glow. */
 button.primary,
 a.btn.primary {
-  font-weight: 600;
-  color: #fff;
-  background: var(--action);
-  border-color: var(--action);
+  font-weight: 700;
+  color: #0b0f1f;
+  background: var(--grad);
+  border: 0;
+  box-shadow: 0 6px 24px -8px rgba(129, 140, 248, 0.8);
 }
 
 button.primary:hover:not(:disabled),
 a.btn.primary:hover {
-  color: #fff;
-  background: var(--action-dark);
-  border-color: var(--action-dark);
+  color: #0b0f1f;
+  background: var(--grad);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
 }
 
 /* Header actions are a little larger than toolbar buttons. */
@@ -659,8 +869,10 @@ a.btn.large {
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
+  filter: grayscale(0.6);
+  transform: none;
 }
 
 button.icon-button {
@@ -696,23 +908,25 @@ button.link-button:hover:not(:disabled) {
 
 .toggle-group button[aria-pressed='true'] {
   font-weight: 600;
-  color: var(--action-dark);
+  color: var(--ink);
   background: var(--action-tint);
-  border-color: var(--action-line);
+  border-color: var(--action);
 }
 
-/* Segmented control (plan mode, Months | Weeks): sunk track, selected item white with a small shadow. */
+/* Segmented control (plan mode, Months | Weeks): a faint track, the selected item tinted cyan with a cyan edge. */
 .segmented {
   display: inline-flex;
   padding: 3px;
-  background: var(--surface-sunk);
-  border-radius: 9px;
+  background: rgba(148, 163, 255, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
 
 .segmented button {
-  height: 32px;
-  padding: 0 14px;
-  font-weight: 500;
+  height: 30px;
+  padding: 0 13px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--muted);
   background: transparent;
   border: none;
@@ -726,37 +940,37 @@ button.link-button:hover:not(:disabled) {
 
 .segmented button[aria-pressed='true'],
 .segmented button[aria-pressed='true']:hover:not(:disabled) {
-  font-weight: 600;
   color: var(--ink);
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(14, 23, 38, 0.12);
+  background: var(--action-tint);
+  box-shadow: inset 0 0 0 1px var(--action-line);
 }
 
 /* ---- Messages ----------------------------------------------------------------------------- */
 
+/* A banner: tinted, fading out to the right. */
 .alert {
   padding: 12px 16px;
   font-size: 13px;
-  background: var(--surface);
+  background: var(--glass);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
 }
 
 .alert.error {
   color: var(--danger);
-  background: var(--danger-tint);
+  background: linear-gradient(90deg, var(--danger-tint), rgba(251, 113, 133, 0.03));
   border-color: var(--danger-line);
 }
 
 .alert.warn {
   color: var(--warn);
-  background: var(--warn-tint);
+  background: linear-gradient(90deg, var(--warn-tint), rgba(251, 191, 36, 0.03));
   border-color: var(--warn-line);
 }
 
 .alert.ok {
   color: var(--ok);
-  background: var(--ok-tint);
+  background: linear-gradient(90deg, var(--ok-tint), rgba(52, 211, 153, 0.03));
   border-color: var(--ok-line);
 }
 
@@ -794,8 +1008,9 @@ button.link-button:hover:not(:disabled) {
 }
 
 .chip-red-solid {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--danger);
+  box-shadow: 0 0 12px -3px var(--danger);
 }
 
 .chip-amber {
@@ -804,8 +1019,13 @@ button.link-button:hover:not(:disabled) {
 }
 
 .chip-blue {
-  color: var(--action-dark);
+  color: var(--action);
   background: var(--action-tint);
+}
+
+.chip-violet {
+  color: var(--violet);
+  background: var(--violet-tint);
 }
 
 .chip-grey {
@@ -822,15 +1042,16 @@ button.link-button:hover:not(:disabled) {
   margin-left: 0.4rem;
 }
 
-/* Cartons to order: orange text, orange tint, orange border. */
+/* Cartons to order: a cyan pill with a soft glow. */
 .order-pill {
   display: inline-block;
-  padding: 1px 8px;
+  padding: 1px 9px;
   font-weight: 700;
   color: var(--order);
   background: var(--order-tint);
   border: 1px solid var(--order-line);
-  border-radius: 5px;
+  border-radius: 99px;
+  box-shadow: var(--order-glow);
   font-variant-numeric: tabular-nums;
 }
 
@@ -844,7 +1065,7 @@ button.link-button:hover:not(:disabled) {
   font-weight: 600;
   text-align: center;
   color: var(--text-2);
-  background: var(--surface-sunk);
+  background: rgba(148, 163, 255, 0.1);
   border-radius: 999px;
 }
 
@@ -858,16 +1079,18 @@ button.link-button:hover:not(:disabled) {
 .table-wrap {
   overflow: auto;
   max-height: 75vh;
-  background: var(--surface);
+  background: var(--glass);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
 }
 
 .table-wrap > p.muted {
   margin: 0;
   padding: 12px 16px;
   font-size: 13px;
-  background: var(--surface-alt);
+  background: rgba(148, 163, 255, 0.04);
   border-top: 1px solid var(--line);
 }
 
@@ -890,13 +1113,16 @@ th {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding-top: 8px;
-  padding-bottom: 8px;
-  font-size: 12px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: 11.5px;
   font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: var(--muted);
   white-space: nowrap;
-  background: var(--surface-alt);
+  background: var(--surface);
+  border-bottom-color: var(--line-strong);
 }
 
 tbody tr:last-child td {
@@ -910,8 +1136,12 @@ th.num {
   font-variant-numeric: tabular-nums;
 }
 
+tbody tr {
+  transition: background 0.12s;
+}
+
 tbody tr:hover {
-  background: var(--surface-alt);
+  background: var(--hover);
 }
 
 tr.clickable {
@@ -940,7 +1170,7 @@ table.inner th {
 
 tr.expanded-row,
 tr.expanded-row:hover {
-  background: var(--surface-alt);
+  background: rgba(148, 163, 255, 0.04);
 }
 
 /* ---- Small screens and motion ------------------------------------------------------------- */
@@ -974,11 +1204,11 @@ tr.expanded-row:hover {
     justify-content: center;
     width: 40px;
     height: 40px;
-    color: #fff;
+    color: var(--text);
     cursor: pointer;
     background: transparent;
     border: 0;
-    border-radius: 6px;
+    border-radius: 10px;
   }
 
   .sidebar nav {
@@ -988,7 +1218,7 @@ tr.expanded-row:hover {
     left: 0;
     display: none;
     padding: 4px 16px 12px;
-    background: var(--ink);
+    background: var(--surface);
     box-shadow: var(--shadow-pop);
   }
 

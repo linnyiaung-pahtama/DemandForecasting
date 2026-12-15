@@ -66,6 +66,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(response.status, detail)
   }
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
 
@@ -128,6 +129,11 @@ export function recalculate(id: number): Promise<RunRecord> {
 /** Mark a plan as submitted. A submitted plan is frozen: it can't be recalculated or have its commits changed. */
 export function submitRun(id: number): Promise<RunRecord> {
   return request<RunRecord>(`/api/runs/${id}/submit`, { method: 'POST' })
+}
+
+/** Delete a plan that was never submitted (a submitted plan is refused with a 409). */
+export function deleteRun(id: number): Promise<void> {
+  return request<void>(`/api/runs/${id}`, { method: 'DELETE' })
 }
 
 export function getSupplierSummary(id: number): Promise<SupplierSummary[]> {

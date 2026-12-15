@@ -1182,7 +1182,7 @@ function PlanRow({
           <td className="num op-gs op-sec-stock">
             <QtyText q={q} cartons={s.sellable} />
             {s.sit !== 0 && (
-              <div className="op-arrival" title="Stock in transit, commits included: counted in the order with the inventory">
+              <div className="op-arrival op-line-sit" title="Stock in transit, commits included: counted in the order with the inventory">
                 +<QtyText q={q} cartons={s.sit} /> in transit
               </div>
             )}
@@ -1428,7 +1428,7 @@ function StockLine({
 function SoldLine({ value, q }: { value: number | null; q: Qty }) {
   if (value === null || value <= 0) return null
   return (
-    <div className="op-arrival" title="Sales over the period: avg sales spread over each month's days">
+    <div className="op-arrival op-line-sold" title="Sales over the period: avg sales spread over each month's days">
       −<QtyText q={q} cartons={q.unit === 'pcs' ? value : Math.round(value)} /> sold
     </div>
   )
@@ -1439,7 +1439,7 @@ function OrderLandingLines({ landings, q }: { landings: OrderLanding[]; q: Qty }
   return (
     <>
       {landings.map((l) => (
-        <div key={l.ordered} className="op-arrival" title={`Order placed ${fmtDate(l.ordered)} lands ${fmtDate(l.lands)}`}>
+        <div key={l.ordered} className="op-arrival op-line-lands" title={`Order placed ${fmtDate(l.ordered)} lands ${fmtDate(l.lands)}`}>
           +<QtyText q={q} cartons={l.cartons} /> order lands
         </div>
       ))}
@@ -1462,12 +1462,12 @@ function ArrivalLines({ arriving, when, q }: { arriving: WeekArrivals; when: str
   return (
     <>
       {arriving.sit !== 0 && (
-        <div className="op-arrival" title={`Stock in transit arriving ${when}`}>
+        <div className="op-arrival op-line-sit" title={`Stock in transit arriving ${when}`}>
           +<QtyText q={q} cartons={arriving.sit} /> in transit
         </div>
       )}
       {arriving.commit !== 0 && (
-        <div className="op-arrival" title={`Commit arriving ${when}`}>
+        <div className="op-arrival op-line-commit" title={`Commit arriving ${when}`}>
           +<QtyText q={q} cartons={arriving.commit} /> committed
         </div>
       )}

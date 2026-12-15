@@ -89,9 +89,9 @@
 .st-filter[aria-pressed='true'],
 .st-filter[aria-pressed='true']:hover:not(:disabled) {
   font-weight: 600;
-  color: #fff;
-  background: var(--ink);
-  border-color: var(--ink);
+  color: var(--ink);
+  background: var(--action-tint);
+  border-color: var(--action);
 }
 
 /* ---- Table --------------------------------------------------------------------------------- */
@@ -173,11 +173,11 @@
 }
 
 .st-table tbody tr.st-row-missing {
-  background: #fffbfa;
+  background: rgba(251, 113, 133, 0.05);
 }
 
 .st-table tbody tr.st-row-missing:hover {
-  background: #fff6f4;
+  background: var(--danger-tint);
 }
 
 .st-no-match {
@@ -255,20 +255,18 @@ input.st-input.is-invalid,
   align-items: center;
   gap: 12px;
   padding: 14px 18px;
-  color: #fff;
-  background: var(--ink);
-}
-
-.st-save-bar :focus-visible {
-  outline-color: #fff;
+  color: var(--text);
+  background: var(--surface);
+  border-top: 1px solid rgba(167, 139, 250, 0.4);
+  box-shadow: 0 -12px 30px -18px rgba(167, 139, 250, 0.5);
 }
 
 .st-save-bar a {
-  color: var(--action-line);
+  color: var(--action);
 }
 
 .st-save-bar a:hover {
-  color: #fff;
+  color: var(--action-dark);
 }
 
 .st-save-status {
@@ -290,8 +288,9 @@ input.st-input.is-invalid,
   display: inline-block;
   width: 8px;
   height: 8px;
-  background: #8fa8ff;
+  background: var(--violet);
   border-radius: 999px;
+  box-shadow: 0 0 10px var(--violet);
 }
 
 .st-quiet {
@@ -300,7 +299,7 @@ input.st-input.is-invalid,
 
 .st-bar-error {
   font-size: 13px;
-  color: #fda29b;
+  color: var(--danger);
 }
 
 .st-save-actions {
@@ -310,35 +309,22 @@ input.st-input.is-invalid,
 }
 
 .st-save-bar button.st-discard {
-  color: #fff;
   background: transparent;
-  border-color: #475467;
 }
 
-.st-save-bar button.st-discard:hover:not(:disabled) {
-  color: #fff;
-  background: var(--ink-2);
-  border-color: var(--on-dark-muted);
-}
-
+/* Save: the gradient main action. */
 .st-save-bar button.st-save {
-  font-weight: 600;
-  color: #fff;
-  background: var(--action);
-  border-color: var(--action);
+  font-weight: 700;
+  color: #0b0f1f;
+  background: var(--grad);
+  border: 0;
+  box-shadow: 0 6px 24px -8px rgba(129, 140, 248, 0.8);
 }
 
 .st-save-bar button.st-save:hover:not(:disabled) {
-  color: #fff;
-  background: var(--action-dark);
-  border-color: var(--action-dark);
-}
-
-.st-save-bar button.st-save:disabled {
-  color: var(--ink);
-  background: var(--on-dark-muted);
-  border-color: var(--on-dark-muted);
-  opacity: 1;
+  color: #0b0f1f;
+  background: var(--grad);
+  filter: brightness(1.08);
 }
 
 /* ---- Change log ---------------------------------------------------------------------------- */

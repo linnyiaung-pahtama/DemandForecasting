@@ -17,31 +17,66 @@
   gap: 12px;
 }
 
+/* KPI tiles: frosted, with a soft colour glow in the corner. */
 .ps-total {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 16px 18px;
-  background: var(--surface);
+  overflow: hidden;
+  background: var(--glass);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+  transition: transform 0.2s;
+}
+
+.ps-total:hover {
+  transform: translateY(-2px);
+}
+
+.ps-total::after {
+  content: '';
+  position: absolute;
+  top: -50px;
+  right: -50px;
+  width: 120px;
+  height: 120px;
+  background: #818cf8;
+  border-radius: 50%;
+  filter: blur(40px);
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.ps-total:has(.ps-total-danger)::after {
+  background: #fb7185;
 }
 
 .ps-total-label {
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--muted);
 }
 
 .ps-total-value {
   font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 600;
+  font-size: 28px;
+  font-weight: 700;
   line-height: 1.2;
+  letter-spacing: -0.03em;
   color: var(--ink);
 }
 
+/* The PO value in the gradient, glowing. */
 .ps-total-order {
-  color: var(--order);
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(129, 140, 248, 0.35));
 }
 
 .ps-total-danger {
@@ -186,7 +221,7 @@ button.ps-expand[aria-expanded='true'] .ps-chevron {
   align-items: center;
   min-height: 44px;
   padding: 0 16px;
-  background: #fcfcfd;
+  background: rgba(148, 163, 255, 0.03);
   border-top: 1px solid var(--line);
 }
 
@@ -257,7 +292,7 @@ button.link-button.ps-foot-button {
 
 .ps-lines-wrap {
   overflow: hidden;
-  background: var(--surface);
+  background: rgba(148, 163, 255, 0.03);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
@@ -302,7 +337,7 @@ button.ps-more {
   height: 40px;
   font-weight: 600;
   color: var(--action);
-  background: var(--surface);
+  background: transparent;
   border: none;
   border-top: 1px solid var(--line);
   border-radius: 0;

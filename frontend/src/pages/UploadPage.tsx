@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createRun, errorText, getSettings, inspectFiles, type UploadFiles } from '../api'
 import CommitEditor from '../components/CommitEditor'
@@ -38,31 +38,35 @@ function uploadFiles(files: Files): UploadFiles | null {
   return data && sales && pg && pdg && sit ? { data, sales, pg, pdg, sit } : null
 }
 
-/** A numbered step: a white panel with the number in a circle before its heading. */
-function Step({
-  n,
+/** A glass card with a small heading, an optional note under it and an optional item on the right. */
+function Card({
+  id,
   title,
+  sub,
   optional = false,
   aside,
+  className = '',
   children,
 }: {
-  n: number
-  title: string
+  id: string
+  title: ReactNode
+  sub?: ReactNode
   optional?: boolean
   aside?: ReactNode
+  className?: string
   children: ReactNode
 }) {
-  const id = `np-step-${n}`
+  const headingId = `np-${id}`
   return (
-    <section className="panel np-step" aria-labelledby={id}>
-      <div className="panel-head np-step-head">
-        <h2 id={id}>
-          <span className={`np-step-n${optional ? ' optional' : ''}`} aria-hidden="true">
-            {n}
-          </span>
-          {title}
-          {optional && <span className="np-optional">optional</span>}
-        </h2>
+    <section className={`np-card ${className}`} aria-labelledby={headingId}>
+      <div className="np-card-head">
+        <div>
+          <h2 id={headingId}>
+            {title}
+            {optional && <span className="np-optional">optional</span>}
+          </h2>
+          {sub && <p className="np-card-sub">{sub}</p>}
+        </div>
         {aside}
       </div>
       {children}
@@ -164,19 +168,22 @@ function FileSlot({
             {warnings.length > 1 && ` (and ${plural(warnings.length - 1, 'more warning')} under Warnings)`}
           </span>
         )}
+      </div>
+      <div className="np-slot-links">
+        {/* The label covers the whole pad (see .np-choose::after), so a click anywhere opens the file dialog. */}
+        <label className={`np-choose${disabled ? ' disabled' : ''}`} htmlFor={inputId}>
+          <Icon name="upload" size={13} />
+          {file ? 'Replace' : 'Choose file'}
+          <span className="visually-hidden"> for {slot.label} (.xlsx)</span>
+        </label>
         {template && (
           <a className="np-template" href={template} download>
-            <Icon name="download" size={14} />
-            Download template
+            <Icon name="download" size={13} />
+            Template
             <span className="visually-hidden"> for {slot.label}</span>
           </a>
         )}
       </div>
-      <label className={`np-choose${disabled ? ' disabled' : ''}`} htmlFor={inputId}>
-        <Icon name="upload" />
-        {file ? 'Replace' : 'Choose file'}
-        <span className="visually-hidden"> for {slot.label} (.xlsx)</span>
-      </label>
       <input
         id={inputId}
         className="visually-hidden np-file-input"
@@ -381,99 +388,114 @@ export default function UploadPage() {
     return slot.key === 'data' ? 'Only its Data sheet is read.' : 'Choose or drop an .xlsx file.'
   }
 
-  const fileStatus = info ? (
-    <span className="np-head-note ok">5 of 5 read</span>
-  ) : inspecting ? (
-    <span className="np-head-note">Reading files…</span>
-  ) : (
-    <span className="np-head-note">
-      {chosen} of {SLOTS.length} chosen
-    </span>
-  )
-
   const fileLevel = grouped?.fileLevel ?? []
   const perSku = grouped?.perSku ?? []
-  const notYet = <p className="np-not-yet">Shown once the five files are read.</p>
+  const warningCount = fileLevel.length + perSku.length
+  // The ring fills as files are chosen and is full once all five are read.
+  const ringDone = info ? SLOTS.length : chosen
+  const ringWord = info ? 'files read' : inspecting ? 'reading…' : 'files chosen'
 
   return (
     <>
-      <div className="page-title">
-        <h1>New plan</h1>
-        <p>
-          Add this cycle&apos;s five files, check what was read, then calculate. Nothing is saved until you click
-          Calculate plan.
-        </p>
+      <div className="np-head">
+        <div>
+          <div className="np-eyebrow">New plan · step {info ? 2 : 1} of 2</div>
+          <h1>Launch a planning cycle</h1>
+          <p>
+            Add this cycle&apos;s five files, check what was read, then calculate. Nothing is saved until you click
+            Calculate plan.
+          </p>
+        </div>
       </div>
 
-      <div className="np-layout">
-        <div className="np-steps">
-          <Step n={1} title="Input files" aside={<span aria-live="polite">{fileStatus}</span>}>
-            <div className="np-step-body np-slots">
-              {SLOTS.map((slot) => {
-                const state = slotState({
-                  hasFile: files[slot.key] !== null,
-                  inspecting,
-                  read: info !== null,
-                  failed: failedSlot === slot.key,
-                  warnings: perSlot?.[slot.key].length ?? 0,
-                })
-                return (
-                  <FileSlot
-                    key={slot.key}
-                    slot={slot}
-                    file={files[slot.key]}
-                    state={state}
-                    detail={slotDetail(slot, state)}
-                    warnings={perSlot?.[slot.key] ?? []}
-                    error={inspectError && failedSlot === slot.key ? errorWithoutPrefix(inspectError, slot.key) : null}
+      <section className="np-launch" aria-label="Input files">
+        <div
+          className="np-ring"
+          style={{ '--p': ringDone / SLOTS.length } as CSSProperties}
+          role="img"
+          aria-label={`${ringDone} of ${SLOTS.length} ${ringWord}`}
+        >
+          <div aria-hidden="true">
+            <b>
+              {ringDone}/{SLOTS.length}
+            </b>
+            <small>{ringWord}</small>
+          </div>
+        </div>
+        <div className="np-slots">
+          {SLOTS.map((slot) => {
+            const state = slotState({
+              hasFile: files[slot.key] !== null,
+              inspecting,
+              read: info !== null,
+              failed: failedSlot === slot.key,
+              warnings: perSlot?.[slot.key].length ?? 0,
+            })
+            return (
+              <FileSlot
+                key={slot.key}
+                slot={slot}
+                file={files[slot.key]}
+                state={state}
+                detail={slotDetail(slot, state)}
+                warnings={perSlot?.[slot.key] ?? []}
+                error={inspectError && failedSlot === slot.key ? errorWithoutPrefix(inspectError, slot.key) : null}
+                disabled={calculating}
+                onFile={(file) => setFiles((prev) => ({ ...prev, [slot.key]: file }))}
+              />
+            )
+          })}
+        </div>
+        <span className="visually-hidden" aria-live="polite">
+          {info ? '5 of 5 read' : inspecting ? 'Reading files…' : `${chosen} of ${SLOTS.length} chosen`}
+        </span>
+      </section>
+      {inspectError && failedSlot === null && (
+        <div className="alert error" role="alert">
+          {inspectError}
+        </div>
+      )}
+
+      {info && (
+        <>
+          <div className="np-pair">
+            <Card id="facts" title="What the files say" sub="Read from the Sales Forecast file and the other reports">
+              <Facts info={info} />
+            </Card>
+            <Card id="date" title="Plan date" sub="Order dates and stock projections start here.">
+              <div className="np-date-row">
+                <label className="np-date">
+                  <span className="visually-hidden">Plan date</span>
+                  <input
+                    type="date"
+                    value={planDate}
+                    min={info.min_plan_date}
+                    max={info.max_plan_date}
+                    onChange={(e) => setPlanDate(e.target.value)}
                     disabled={calculating}
-                    onFile={(file) => setFiles((prev) => ({ ...prev, [slot.key]: file }))}
                   />
-                )
-              })}
-              {inspectError && failedSlot === null && (
-                <div className="alert error" role="alert">
-                  {inspectError}
-                </div>
-              )}
-            </div>
-          </Step>
-
-          <Step n={2} title="Plan date and what was read">
-            {info ? (
-              <div className="np-step-body np-date-body">
-                <div className="np-date-row">
-                  <label className="np-date">
-                    Plan date
-                    <input
-                      type="date"
-                      value={planDate}
-                      min={info.min_plan_date}
-                      max={info.max_plan_date}
-                      onChange={(e) => setPlanDate(e.target.value)}
-                      disabled={calculating}
-                    />
-                  </label>
-                  <p className="np-date-note">{planDateNote(info)}</p>
-                </div>
-                <Facts info={info} />
+                </label>
+                <p className="np-date-note">{planDateNote(info)}</p>
               </div>
-            ) : (
-              notYet
-            )}
-          </Step>
+            </Card>
+          </div>
 
-          <Step
-            n={3}
-            title="Warnings"
-            aside={info && fileLevel.length + perSku.length > 0 ? <span className="np-head-note">None of these stop the plan</span> : undefined}
-          >
-            {!info ? (
-              notYet
-            ) : fileLevel.length + perSku.length === 0 ? (
+          {warningCount === 0 ? (
+            <Card id="warnings" title="Warnings" className="np-warn-card">
               <p className="np-not-yet">No warnings: every file was read cleanly.</p>
-            ) : (
-              <div className="np-step-body np-warnings">
+            </Card>
+          ) : (
+            <Card
+              id="warnings"
+              className="np-warn-card"
+              title={
+                <>
+                  <Icon name="alert" size={16} /> {plural(warningCount, 'warning')}
+                  <span className="np-title-note">None of these stop the plan</span>
+                </>
+              }
+            >
+              <div className="np-warnings">
                 {fileLevel.length > 0 && (
                   <ul className="np-warning-rows">
                     {fileLevel.map(({ source, warning }, i) => (
@@ -522,48 +544,54 @@ export default function UploadPage() {
                   </details>
                 )}
               </div>
-            )}
-          </Step>
+            </Card>
+          )}
 
-          <Step n={4} title="SKUs" optional>
-            <div className="np-step-body">
-              <p className="np-intro">
-                Every SKU from the files is in the plan. Untick the ones to leave out: they won&apos;t be in the
-                plan, its totals or the Excel export.
-              </p>
-              {info ? (
-                <SkuPicker skus={info.skus} leftOut={leftOut} onChange={setLeftOut} disabled={calculating} />
-              ) : (
-                <p className="np-not-yet inline">SKUs can be chosen once the five files are read.</p>
-              )}
-            </div>
-          </Step>
+          <Card
+            id="skus"
+            title="SKUs"
+            optional
+            sub={
+              <>
+                Every SKU from the files is in the plan. Untick the ones to leave out: they won&apos;t be in the plan,
+                its totals or the Excel export.
+              </>
+            }
+          >
+            <SkuPicker skus={info.skus} leftOut={leftOut} onChange={setLeftOut} disabled={calculating} />
+          </Card>
 
-          <Step n={5} title="Commits" optional>
-            <div className="np-step-body np-commits">
-              <p className="np-intro">
+          <Card
+            id="commits"
+            title={
+              <>
+                Commits <span className="np-count">{commits.length}</span>
+              </>
+            }
+            optional
+            sub={
+              <>
                 Stock already agreed with a principal that isn&apos;t in the Stock in Transit file yet. Each commit
                 counts like stock in transit arriving on the Monday of its week, in its region, so it isn&apos;t
                 ordered again.
-              </p>
-              {info ? (
-                <CommitEditor
-                  lines={commits}
-                  onChange={setCommits}
-                  skus={planSkus}
-                  weeks={weeks}
-                  disabled={calculating}
-                  issue={commitIssue}
-                />
-              ) : (
-                <p className="np-not-yet inline">Commits can be added once the five files are read.</p>
-              )}
-            </div>
-          </Step>
-        </div>
+              </>
+            }
+          >
+            <CommitEditor
+              lines={commits}
+              onChange={setCommits}
+              skus={planSkus}
+              weeks={weeks}
+              disabled={calculating}
+              issue={commitIssue}
+            />
+          </Card>
+        </>
+      )}
 
-        <aside className="np-ready" aria-labelledby="np-ready-title">
-          <h2 id="np-ready-title">Ready to calculate</h2>
+      <section className="np-calc" aria-labelledby="np-ready-title">
+        <div className="np-calc-text">
+          <h2 id="np-ready-title">{info ? 'Ready to calculate' : 'Waiting for all five files'}</h2>
           <ul className="np-checklist">
             {info ? (
               <CheckItem state="ok">All 5 files read</CheckItem>
@@ -590,7 +618,7 @@ export default function UploadPage() {
             )}
 
             {info &&
-              (fileLevel.length + perSku.length === 0 ? (
+              (warningCount === 0 ? (
                 <CheckItem state="ok">No warnings</CheckItem>
               ) : (
                 <CheckItem state="warn">
@@ -640,13 +668,14 @@ export default function UploadPage() {
               <CheckItem state="ok">{commits.length === 0 ? 'No commits (optional)' : plural(commits.length, 'commit')}</CheckItem>
             )}
           </ul>
-
           {error?.from === 'calculate' && (
             <div className="alert error" role="alert">
               {error.text}
             </div>
           )}
+        </div>
 
+        <div className="np-calc-action">
           <button
             type="button"
             className="primary np-calculate"
@@ -654,11 +683,12 @@ export default function UploadPage() {
             disabled={!canCalculate}
             aria-busy={calculating}
           >
+            <Icon name="calculator" size={17} />
             {calculating ? 'Calculating…' : 'Calculate plan'}
           </button>
           <p className="np-ready-note">Saved as a new plan you can reopen from Plans.</p>
-        </aside>
-      </div>
+        </div>
+      </section>
     </>
   )
 }

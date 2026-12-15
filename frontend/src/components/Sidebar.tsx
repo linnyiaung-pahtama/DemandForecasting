@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { foldedValue, readFolded, SIDEBAR_KEY } from '../lib/sidebar'
+import { applyTheme, loadTheme, type Theme } from '../lib/theme'
 import Icon, { BrandMark, type IconName } from './Icon'
 
 /** The pages, in order. New pages go here. */
@@ -27,7 +28,8 @@ function saveFolded(folded: boolean) {
 }
 
 /**
- * The dark sidebar: the brand, a link per page and a button that folds it to icons (remembered in the browser).
+ * The sidebar: the brand, a link per page, a dark/light theme switch and a button that folds it to icons (both
+ * remembered in the browser).
  * Folded, each link names its page on hover. On narrow screens (base.css) it is a slim bar whose menu button opens
  * the links as a panel; picking a page closes it. "Plans" is also the active item on a run's pages.
  */
@@ -36,6 +38,7 @@ export default function Sidebar() {
   const onRun = pathname.startsWith('/runs/')
   const [folded, setFolded] = useState(loadFolded)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [theme, setTheme] = useState<Theme>(loadTheme)
   const asideRef = useRef<HTMLElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -60,6 +63,15 @@ export default function Sidebar() {
     }
   }, [menuOpen])
 
+  // Shows the remembered theme on load (main.tsx sets it before the first paint, so this only keeps them in step).
+  useEffect(() => applyTheme(theme, false), [theme])
+
+  function toggleTheme() {
+    const next: Theme = theme === 'dark' ? 'light' : 'dark'
+    applyTheme(next)
+    setTheme(next)
+  }
+
   function toggleFolded() {
     saveFolded(!folded)
     setFolded(!folded)
@@ -70,7 +82,9 @@ export default function Sidebar() {
       <div className="sidebar-head">
         <span className="brand">
           <BrandMark />
-          <span className="sidebar-label">Order Plan</span>
+          <span className="sidebar-label">
+            Order <b>Plan</b>
+          </span>
         </span>
         <button
           ref={menuButtonRef}
@@ -100,6 +114,16 @@ export default function Sidebar() {
           </NavLink>
         ))}
       </nav>
+      <button
+        type="button"
+        className="sidebar-fold sidebar-theme"
+        aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+        title={folded ? (theme === 'dark' ? 'Light theme' : 'Dark theme') : undefined}
+        onClick={toggleTheme}
+      >
+        <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+        <span className="sidebar-label">{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
+      </button>
       <button
         type="button"
         className="sidebar-fold"

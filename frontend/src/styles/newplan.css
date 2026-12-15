@@ -1,135 +1,191 @@
 /*
- * New plan (pages/UploadPage.tsx; mockup docs/redesign/mockups/NewPlan.dc.html): numbered steps on the left, a
- * sticky "Ready to calculate" checklist on the right that moves under the steps on narrow screens.
+ * New plan (pages/UploadPage.tsx), laid out like the coworker's "Launch a planning cycle" page: a gradient caption
+ * over the title, a progress ring beside the five file pads, then (once the files are read) cards for what was read,
+ * the plan date, warnings, SKUs and commits, and a Calculate bar that sticks to the bottom of the window.
  */
-.np-layout {
+
+/* ---- Title -------------------------------------------------------------------------------- */
+
+.np-head h1 {
+  margin: 4px 0 0;
+  font-size: 30px;
+  letter-spacing: -0.035em;
+}
+
+.np-head p {
+  margin: 6px 0 0;
+  max-width: 80ch;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.np-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- Ring and file pads ------------------------------------------------------------------- */
+
+.np-launch {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-  align-items: start;
-  gap: 24px;
-}
-
-.np-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  min-width: 0;
-}
-
-/* ---- Steps -------------------------------------------------------------------------------- */
-
-.np-step-head h2 {
-  display: flex;
-  flex-wrap: wrap;
+  grid-template-columns: 190px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 22px;
 }
 
-.np-step-n {
+/* A conic ring that fills cyan → indigo → pink as files come in. */
+.np-ring {
+  position: relative;
   display: grid;
   place-items: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  font-size: 13px;
-  color: #fff;
-  background: var(--ink);
-  border-radius: 999px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    #22d3ee,
+    #818cf8 calc(var(--p) * 50%),
+    #e879f9 calc(var(--p) * 100%),
+    rgba(148, 163, 255, 0.1) 0
+  );
+  box-shadow: 0 0 50px -12px rgba(129, 140, 248, 0.8);
 }
 
-.np-step-n.optional {
+.np-ring::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  background: var(--ground);
+  border-radius: 50%;
+}
+
+.np-ring > div {
+  position: relative;
+  text-align: center;
+}
+
+.np-ring b {
+  display: block;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   color: var(--ink);
-  background: var(--line);
 }
 
-.np-optional {
-  font-family: var(--font-text);
-  font-size: 13px;
-  font-weight: 500;
+.np-ring small {
+  font-size: 12px;
   color: var(--muted);
 }
 
-.np-head-note {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.np-head-note.ok {
-  font-weight: 600;
-  color: var(--ok);
-}
-
-.np-step-body {
-  display: flex;
-  flex-direction: column;
+.np-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 12px;
-  padding: 16px 20px;
 }
 
-.np-not-yet {
-  margin: 0;
-  padding: 16px 20px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.np-not-yet.inline {
-  padding: 0;
-}
-
-/* ---- Step 1: file slots ------------------------------------------------------------------- */
-
+/* A drop pad: dashed until a file is read, then a solid edge in the file's state colour with a matching wash. */
 .np-slot {
   position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-content: start;
+  gap: 4px 12px;
+  padding: 14px;
+  background: var(--glass);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 14px;
+  backdrop-filter: blur(18px);
+  transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
 }
 
-.np-slot.warning {
-  background: #fffbf0;
-  border-color: var(--warn-line);
-}
-
-.np-slot.error {
-  background: var(--danger-tint);
-  border-color: var(--danger-line);
+.np-slot:hover,
+.np-slot.dragging {
+  border-color: var(--action);
+  box-shadow: 0 10px 30px -14px rgba(34, 211, 238, 0.6);
+  transform: translateY(-2px);
 }
 
 .np-slot.dragging {
   background: var(--action-tint);
-  border: 1.5px dashed var(--action);
+}
+
+.np-slot.waiting,
+.np-slot.reading {
+  border-style: solid;
+  border-color: var(--warn-line);
+}
+
+.np-slot.read {
+  border-style: solid;
+  border-color: var(--ok-line);
+  background: linear-gradient(135deg, var(--ok-tint), transparent 60%), var(--glass);
+}
+
+.np-slot.warning {
+  border-style: solid;
+  border-color: var(--warn-line);
+  background: linear-gradient(135deg, var(--warn-tint), transparent 60%), var(--glass);
+}
+
+.np-slot.error {
+  border-style: solid;
+  border-color: var(--danger-line);
+  background: linear-gradient(135deg, var(--danger-tint), transparent 60%), var(--glass);
+}
+
+/* While the files are read, a short gradient bar runs along the pad's bottom edge. */
+.np-slot.reading::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  height: 3px;
+  background: var(--grad);
+  border-radius: 3px;
+  animation: np-flow 1s linear infinite;
+}
+
+@keyframes np-flow {
+  from {
+    left: -40%;
+  }
+  to {
+    left: 100%;
+  }
 }
 
 .np-slot-icon {
   display: grid;
   place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
+  grid-row: span 2;
+  width: 46px;
+  height: 46px;
   color: var(--muted);
-  background: var(--surface-sunk);
-  border-radius: 999px;
+  background: rgba(148, 163, 255, 0.08);
+  border-radius: 12px;
 }
 
 .np-slot.waiting .np-slot-icon,
 .np-slot.reading .np-slot-icon {
-  color: var(--action);
-  background: var(--action-tint);
+  color: var(--warn);
+  background: var(--warn-tint);
 }
 
 .np-slot.read .np-slot-icon {
   color: var(--ok);
-  background: var(--ok-tint);
+  background: rgba(52, 211, 153, 0.16);
+  box-shadow: 0 0 18px -4px var(--ok);
 }
 
 .np-slot.read .np-slot-icon svg {
-  stroke-width: 2.4;
+  stroke-width: 2.6;
 }
 
 .np-slot.warning .np-slot-icon {
@@ -139,22 +195,20 @@
 
 .np-slot.error .np-slot-icon {
   color: var(--danger);
-  background: #fff;
+  background: rgba(251, 113, 133, 0.16);
 }
 
 .np-slot-text {
   display: flex;
-  flex: 1 1 260px;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
 .np-slot-name {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .np-slot-name strong {
@@ -162,125 +216,213 @@
   color: var(--ink);
 }
 
-.np-file-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 12px;
-  color: var(--muted);
-}
-
+.np-file-name,
 .np-no-file {
+  overflow: hidden;
   font-size: 12px;
   color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.np-slot-detail {
-  font-size: 13px;
+.np-slot.read .np-file-name {
   color: var(--text-2);
 }
 
-.np-slot.empty .np-slot-detail {
+.np-slot-detail {
+  font-size: 12px;
   color: var(--muted);
 }
 
+.np-slot.read .np-slot-detail {
+  color: var(--text-2);
+}
+
+/* Two lines at most on the pad: the full text is in the Warnings card. */
 .np-slot-warn {
-  font-size: 13px;
-  font-weight: 500;
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
   color: var(--warn);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .np-slot-error {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
   color: var(--danger);
 }
 
-/* A blank template of the file, laid out as the tool reads it. */
+/* Choose / Replace and Template: small links under the text, like the coworker's "template · sample". */
+.np-slot-links {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+  font-size: 11.5px;
+}
+
+.np-choose,
 .np-template {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  align-self: flex-start;
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--action);
+  color: var(--dim);
   text-decoration: none;
-}
-
-.np-template:hover {
-  text-decoration: underline;
-}
-
-/* Choose / Replace: a label for the visually hidden file input, styled as a secondary button. */
-.np-choose {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 12px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-2);
-  white-space: nowrap;
   cursor: pointer;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-}
-
-.np-choose:hover {
-  color: var(--ink);
-  background: var(--surface-alt);
-  border-color: var(--muted);
 }
 
 .np-slot.empty .np-choose {
   font-weight: 600;
   color: var(--action);
-  border-color: var(--action-line);
 }
 
-.np-slot.empty .np-choose:hover {
-  color: var(--action-dark);
-  background: var(--action-tint);
+/* The Choose label stretches over the whole pad, so a click anywhere on it opens the file dialog. */
+.np-choose::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* The template link sits above that stretched label, so it still downloads. */
+.np-template {
+  position: relative;
+  z-index: 1;
+}
+
+.np-choose:hover,
+.np-slot:hover .np-choose,
+.np-template:hover {
+  color: var(--action);
 }
 
 .np-choose.disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  pointer-events: none;
 }
 
-/* The input is visually hidden, so its focus ring shows on the label before it. */
-.np-slot:has(.np-file-input:focus-visible) .np-choose {
+/* The input is visually hidden, so its focus ring shows on the whole pad. */
+.np-slot:has(.np-file-input:focus-visible) {
   outline: 2px solid var(--action);
   outline-offset: 2px;
 }
 
-/* ---- Step 2: plan date and facts ---------------------------------------------------------- */
+/* ---- Cards -------------------------------------------------------------------------------- */
 
-.np-date-body {
-  gap: 18px;
-  padding-top: 18px;
-  padding-bottom: 18px;
+.np-card {
+  position: relative;
+  min-width: 0;
+  padding: 18px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+}
+
+.np-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.np-card-head h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 2px;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.np-card-sub {
+  margin: 0;
+  max-width: 90ch;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.np-optional,
+.np-title-note {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.np-count {
+  padding: 1px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--violet);
+  background: var(--violet-tint);
+  border-radius: 99px;
+}
+
+/* What was read and the plan date, side by side. */
+.np-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.np-not-yet,
+.np-intro {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---- Facts and plan date ------------------------------------------------------------------ */
+
+.np-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.np-facts > div {
+  padding: 10px 12px;
+  background: rgba(148, 163, 255, 0.05);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+
+.np-facts dt {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.np-facts dd {
+  margin: 0;
+}
+
+.np-fact-value {
+  margin: 2px 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.np-fact-sub {
+  font-size: 11.5px;
+  color: var(--muted);
 }
 
 .np-date-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 20px;
-}
-
-.np-date {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
+  align-items: center;
+  gap: 10px 14px;
 }
 
 .np-date input {
@@ -290,56 +432,19 @@
 }
 
 .np-date-note {
-  margin: 0 0 10px;
-  max-width: 56ch;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.np-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
-  gap: 1px;
   margin: 0;
-  overflow: hidden;
-  background: var(--line);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-}
-
-.np-facts > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  background: var(--surface);
-}
-
-.np-facts dt {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
-.np-facts dd {
-  margin: 0;
+/* ---- Warnings ----------------------------------------------------------------------------- */
+
+.np-warn-card {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.07), transparent 50%), var(--glass);
 }
 
-.np-fact-value {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.np-fact-sub {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-/* ---- Step 3: warnings --------------------------------------------------------------------- */
-
-.np-warnings {
-  gap: 0;
-  padding-top: 8px;
+.np-warn-card .np-card-head h2 svg {
+  color: var(--warn);
 }
 
 .np-warning-rows {
@@ -352,9 +457,9 @@
   display: grid;
   grid-template-columns: 170px minmax(0, 1fr);
   gap: 4px 16px;
-  padding: 12px 0;
-  font-size: 13px;
-  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+  font-size: 12.5px;
+  border-top: 1px solid var(--line);
 }
 
 .np-warning-rows strong {
@@ -362,25 +467,25 @@
 }
 
 .np-warning-rows span {
-  color: var(--text-2);
+  color: var(--muted);
 }
 
 .np-sku-warnings {
   font-size: 13px;
+  border-top: 1px solid var(--line);
 }
 
 .np-sku-warnings > summary {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 40px;
   font-weight: 600;
-  color: var(--action);
+  color: var(--text);
   cursor: pointer;
 }
 
 .np-sku-warnings > summary:hover {
-  color: var(--action-dark);
-  text-decoration: underline;
+  color: var(--action);
 }
 
 .np-sku-group h3 {
@@ -388,11 +493,11 @@
   align-items: center;
   gap: 8px;
   margin: 12px 0 8px;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .np-table-scroll {
-  max-height: 360px;
+  max-height: 260px;
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
@@ -403,7 +508,7 @@
   white-space: nowrap;
 }
 
-/* ---- Step 4: SKUs ------------------------------------------------------------------------- */
+/* ---- SKUs ------------------------------------------------------------------------------- */
 
 .np-skus {
   display: flex;
@@ -481,7 +586,7 @@
   cursor: pointer;
 }
 
-.np-skus-toggle:hover {
+.np-skus-toggle:hover:not(:disabled) {
   background: var(--line);
 }
 
@@ -513,69 +618,91 @@
   color: var(--muted);
 }
 
-/* ---- Step 5: commits ---------------------------------------------------------------------- */
+/* ---- Calculate bar ------------------------------------------------------------------------ */
 
-.np-commits {
-  padding-top: 12px;
-  padding-bottom: 18px;
-}
-
-.np-intro {
-  margin: 0;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-/* ---- Ready to calculate ------------------------------------------------------------------- */
-
-.np-ready {
+/* Sticks to the bottom of the window, with a thin cyan → pink edge like the coworker's "glow" cards. */
+.np-calc {
   position: sticky;
-  top: 24px;
+  bottom: 12px;
+  z-index: 5;
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  background: var(--surface);
+  align-items: center;
+  gap: 18px;
+  padding: 16px 18px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: blur(18px);
 }
 
-.np-ready h2 {
+.np-calc::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.55), transparent 40%, transparent 60%, rgba(232, 121, 249, 0.45));
+  border-radius: inherit;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.np-calc-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.np-calc h2 {
   margin: 0;
+  font-size: 15px;
+  font-weight: 700;
 }
 
+/* The checklist as a wrapping row of small items. */
 .np-checklist {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 18px;
   margin: 0;
   padding: 0;
-  font-size: 14px;
+  font-size: 12.5px;
+  color: var(--text-2);
   list-style: none;
 }
 
 .np-check {
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 6px;
 }
 
 .np-check-icon {
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
+  width: 16px;
+  height: 16px;
   border-radius: 999px;
+}
+
+.np-check-icon svg {
+  width: 11px;
+  height: 11px;
 }
 
 .np-check.ok .np-check-icon {
   color: var(--ok);
   background: var(--ok-tint);
+  box-shadow: 0 0 10px -3px var(--ok);
 }
 
 .np-check.ok .np-check-icon svg {
-  stroke-width: 2.4;
+  stroke-width: 2.8;
 }
 
 .np-check.warn .np-check-icon {
@@ -601,7 +728,7 @@
 }
 
 .np-bang {
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
 }
@@ -610,60 +737,56 @@
   font-weight: 600;
 }
 
+.np-calc-action {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
 button.np-calculate {
-  width: 100%;
-  height: 48px;
+  gap: 8px;
+  height: 46px;
+  padding: 0 22px;
   font-size: 15px;
-  border-radius: var(--radius-md);
+  border-radius: 12px;
 }
 
 .np-ready-note {
   margin: 0;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 11.5px;
+  color: var(--dim);
 }
 
 /* ---- Narrow screens ----------------------------------------------------------------------- */
 
-/* The page is a size container, so the checklist moves under the steps by the room beside the sidebar. */
 .page.page-form {
   container-type: inline-size;
 }
 
-@container (max-width: 936px) {
-  .np-layout {
+@container (max-width: 900px) {
+  .np-launch,
+  .np-pair {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .np-ready {
-    position: static;
+  .np-ring {
+    margin: auto;
+  }
+
+  .np-calc {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .np-calc-action {
+    align-items: stretch;
   }
 }
 
 @media (max-width: 720px) {
-  .np-step-body,
-  .np-not-yet {
-    padding-right: 14px;
-    padding-left: 14px;
-  }
-
-  .np-not-yet.inline {
-    padding: 0;
-  }
-
   .np-warning-rows li {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Icon beside the text; Choose / Replace on its own line under the text. */
-  .np-slot {
-    display: grid;
-    grid-template-columns: 30px minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .np-choose {
-    grid-column: 2;
-    justify-self: start;
   }
 }

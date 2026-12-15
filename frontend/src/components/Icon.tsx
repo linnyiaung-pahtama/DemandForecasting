@@ -34,6 +34,14 @@ const PATHS = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  calculator: <path d="M18 5H6l6.5 7L6 19h12" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+    </>
+  ),
+  moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   columns: <path d="M4 5h16M4 12h16M4 19h16M9 3v4M15 10v4M7 17v4" />,
@@ -91,12 +99,13 @@ export default function Icon({ name, size = 16, className, color = 'currentColor
   )
 }
 
-/** The brand mark: a carton outline. */
+/** The brand mark: a rising line in a dark rounded tile (styled in base.css). */
 export function BrandMark() {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <rect x="2.5" y="6" width="19" height="14" rx="2" fill="none" stroke="var(--brand-mark)" strokeWidth="1.8" />
-      <path d="M2.5 10.5h19M10 6v4.5h4V6" fill="none" stroke="var(--brand-mark)" strokeWidth="1.8" />
-    </svg>
+    <span className="brand-logo">
+      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <path d="M5 23l6-7 5 4 10-12" />
+      </svg>
+    </span>
   )
 }

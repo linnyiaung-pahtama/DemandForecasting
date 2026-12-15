@@ -1,17 +1,62 @@
-/* Runs (docs/redesign/README.md section 8, mockups/History.dc.html). */
+/*
+ * Plans (pages/HistoryPage.tsx), laid out like the coworker's Plans page: a gradient caption over the title, then
+ * each month's plans as glass cards on a glowing timeline (green dot when submitted, the latest card outlined cyan).
+ */
+
+/* ---- Title -------------------------------------------------------------------------------- */
+
+.rn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.rn-head > div {
+  flex: 1;
+}
+
+.rn-head h1 {
+  margin: 4px 0 0;
+  font-size: 30px;
+  letter-spacing: -0.035em;
+}
+
+.rn-head p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.rn-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 
 .rn-empty {
   margin: 0;
-  padding: 16px 18px;
+}
+
+/* ---- Toolbar ------------------------------------------------------------------------------ */
+
+.rn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .rn-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
+  gap: 10px 18px;
+  margin-bottom: 4px;
 }
 
 .rn-count {
@@ -20,100 +65,170 @@
   color: var(--muted);
 }
 
-/* At phone width the table scrolls inside its card. */
-.rn-table-wrap {
-  overflow-x: auto;
-}
-
-.rn-table {
-  min-width: 900px;
-}
-
-.rn-table th,
-.rn-table td {
-  padding: 12px 14px;
-}
-
-.rn-table thead th {
-  position: static;
-  padding-top: 9px;
-  padding-bottom: 9px;
-}
-
-.rn-table thead th:nth-child(1) {
-  width: 90px;
-}
-
-.rn-table thead th:nth-child(2),
-.rn-table thead th:nth-child(3) {
-  width: 160px;
-}
-
-.rn-table thead th:nth-child(5) {
-  width: 80px;
-}
-
-.rn-table thead th:nth-child(6) {
-  width: 210px;
-}
-
-/* Every group's last row keeps its rule, unlike base tables. */
-.rn-table tbody tr:last-child td {
-  border-bottom: 1px solid var(--line);
-}
-
-.rn-table tbody:last-child tr:last-child td {
-  border-bottom: none;
-}
-
-.rn-table tr.rn-month th {
-  position: static;
-  padding: 8px 14px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-  background: var(--ground);
-}
-
-.rn-table tbody tr.rn-month:hover {
-  background: transparent;
-}
-
-.rn-id {
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.rn-id:hover {
-  text-decoration: underline;
-}
-
-.rn-plan {
+.rn-legend {
   display: flex;
   flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.rn-legend > span {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.rn-plan strong {
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
+.rn-legend .rn-legend-block {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
 }
 
-.rn-plan .chip {
+.rn-no-match {
+  padding: 20px 0;
+}
+
+/* ---- Timeline ----------------------------------------------------------------------------- */
+
+.rn-month h2 {
+  margin: 10px 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.rn-timeline {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 26px;
+  list-style: none;
+}
+
+/* The line: cyan into violet, fading out at the bottom. */
+.rn-timeline::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: 2px;
+  background: linear-gradient(var(--action), var(--violet), transparent);
+  opacity: 0.5;
+}
+
+.rn-item {
+  position: relative;
+  margin-bottom: 14px;
+}
+
+.rn-dot {
+  position: absolute;
+  top: 20px;
+  left: -24px;
+  width: 14px;
+  height: 14px;
+  background: var(--warn);
+  border: 3px solid var(--ground);
+  border-radius: 50%;
+  box-shadow: 0 0 12px var(--warn);
+}
+
+.rn-dot.rn-dot-submitted {
+  background: var(--ok);
+  box-shadow: 0 0 12px var(--ok);
+}
+
+.rn-card {
+  padding: 16px 18px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+  transition: border-color 0.18s;
+}
+
+.rn-card:hover {
+  border-color: var(--line-strong);
+}
+
+.rn-item-latest .rn-card {
+  border-color: rgba(34, 211, 238, 0.45);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.2), var(--shadow);
+}
+
+.rn-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rn-id {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.rn-id:hover {
+  color: var(--action);
+}
+
+.rn-card-top .chip {
   padding: 1px 8px;
   font-size: 11px;
 }
 
 .rn-created {
-  color: var(--text-2);
-  white-space: nowrap;
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--dim);
 }
 
-/* ---- Input files: five small blocks ---------------------------------------------------------- */
+/* Small caps labels over bold values. */
+.rn-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 30px;
+  margin: 12px 0;
+}
+
+.rn-stats dt {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.rn-stats dd {
+  margin: 3px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.rn-card-bottom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rn-names {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---- Input files: five small blocks ------------------------------------------------------- */
 
 .rn-files {
   display: flex;
@@ -129,72 +244,92 @@
 
 .rn-block {
   display: block;
-  width: 10px;
-  height: 22px;
-  background: var(--action);
+  width: 9px;
+  height: 18px;
+  background: linear-gradient(180deg, #22d3ee, #818cf8);
   border-radius: 3px;
+  box-shadow: 0 0 8px -2px rgba(34, 211, 238, 0.7);
 }
 
 .rn-block.rn-block-off {
-  background: var(--surface);
+  background: transparent;
   border: 1.5px dashed var(--bar-actual);
+  box-shadow: none;
 }
 
 .rn-files-text {
-  font-size: 13px;
-  color: var(--text-2);
+  font-size: 14px;
+  color: var(--ink);
 }
 
 .rn-files-text.rn-files-partial {
   font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
 }
 
+/* ---- Buttons ------------------------------------------------------------------------------ */
+
 .rn-actions {
   display: flex;
+  flex: none;
   justify-content: flex-end;
   gap: 6px;
 }
 
 .rn-actions .btn {
-  height: 36px;
+  height: 32px;
   padding: 0 12px;
+  font-size: 13px;
 }
 
 .rn-actions .rn-open {
   font-weight: 600;
 }
 
-.rn-actions .rn-summary {
+.rn-actions .rn-summary,
+.rn-actions .rn-excel {
   color: var(--text-2);
 }
 
-.rn-no-match {
-  padding: 20px 16px;
-  text-align: center;
+.rn-actions .rn-excel {
+  gap: 5px;
 }
 
-/* ---- Legend -------------------------------------------------------------------------------- */
-
-.rn-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  padding: 12px 16px;
-  font-size: 13px;
-  color: var(--muted);
-  background: #fcfcfd;
-  border-top: 1px solid var(--line);
+/* Delete in red, like the coworker's danger buttons. */
+.rn-actions .rn-delete,
+.rn-actions .rn-delete-yes {
+  color: var(--danger);
+  background: var(--danger-tint);
+  border-color: var(--danger-line);
 }
 
-.rn-legend > span {
-  display: inline-flex;
+.rn-actions .rn-delete:hover,
+.rn-actions .rn-delete-yes:hover:not(:disabled) {
+  color: var(--on-accent);
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.rn-confirm {
   align-items: center;
-  gap: 6px;
 }
 
-.rn-legend .rn-legend-block {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
+.rn-confirm-text {
+  margin-right: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+@media (max-width: 720px) {
+  .rn-card-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rn-created {
+    margin-left: 0;
+    width: 100%;
+  }
 }

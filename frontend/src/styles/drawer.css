@@ -16,8 +16,8 @@
   overscroll-behavior: contain;
   color: var(--text);
   background: var(--surface);
-  border-left: 1px solid var(--line);
-  box-shadow: -12px 0 32px rgba(14, 23, 38, 0.1);
+  border-left: 1px solid var(--line-strong);
+  box-shadow: -30px 0 80px -20px rgba(0, 0, 0, 0.6);
   animation: dr-slide-in 180ms ease-out;
 }
 
@@ -137,7 +137,7 @@ button.icon-button.dr-close {
   flex-direction: column;
   gap: 2px;
   font-size: 13px;
-  color: #7a271a;
+  color: var(--text-2);
 }
 
 .dr-runout strong {
@@ -203,7 +203,7 @@ button.icon-button.dr-close {
 
 .dr-fig-order dt,
 .dr-fig-order .dr-fig-note {
-  color: #8f3a0a;
+  color: var(--text-2);
 }
 
 .dr-fig-order .dr-fig-value {
@@ -331,15 +331,18 @@ button.icon-button.dr-close {
   white-space: nowrap;
 }
 
+/* Stock bars: cyan fading to indigo, with a soft glow. */
 .dr-bar {
   display: block;
   width: 100%;
-  background: var(--action);
+  background: linear-gradient(180deg, #22d3ee, rgba(129, 140, 248, 0.75));
   border-radius: 4px 4px 0 0;
+  box-shadow: 0 0 14px -4px rgba(34, 211, 238, 0.6);
 }
 
 .dr-bar.low {
-  background: var(--danger);
+  background: linear-gradient(180deg, var(--danger), rgba(251, 113, 133, 0.6));
+  box-shadow: 0 0 14px -4px var(--danger);
 }
 
 .dr-buffer {
@@ -387,7 +390,7 @@ button.icon-button.dr-close {
 }
 
 .dr-tag-out {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--danger);
 }
 
@@ -473,7 +476,7 @@ button.icon-button.dr-close {
 
 .dr-demand-tile.forecast {
   background: var(--action-tint);
-  border-color: #c7d2fe;
+  border-color: var(--action-line);
 }
 
 .dr-demand-month {
