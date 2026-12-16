@@ -27,6 +27,8 @@ def test_each_plan_adds_its_sales_to_the_history_and_saved_plans_are_gathered_at
 
 def test_accuracy_and_baseline(client):
     run = client.post("/api/runs", files=files()).json()
+    assert client.get("/api/accuracy").json()["plans"] == 0  # a working copy isn't scored
+    client.post(f"/api/runs/{run['id']}/save")
     acc = client.get("/api/accuracy").json()
     # The fixture plan's forecast starts at its MTD month, which has no complete sales yet: nothing to score.
     assert acc["plans"] == 1 and acc["points"] == 0 and acc["accuracy"] is None

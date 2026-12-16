@@ -18,6 +18,7 @@ def client(db, monkeypatch):
 
 def test_submit_marks_the_plan_once(client):
     run = client.post("/api/runs", files=files()).json()
+    client.post(f"/api/runs/{run['id']}/save")
     assert run["submitted_at"] is None
     assert client.get("/api/runs").json()[0]["submitted_at"] is None
 
@@ -33,6 +34,7 @@ def test_submit_marks_the_plan_once(client):
 
 def test_submitted_plan_cannot_be_recalculated_or_have_its_commits_changed(client):
     run = client.post("/api/runs", files=files()).json()
+    client.post(f"/api/runs/{run['id']}/save")
     client.post(f"/api/runs/{run['id']}/submit")
 
     r = client.post(f"/api/runs/{run['id']}/recalculate")

@@ -329,6 +329,7 @@ def test_stored_sku_count_is_distinct_skus(db):
     stock = StockResult(pg=summary, pdg=summary.model_copy(update={"source": "PDG"}), skus_with_stock=0, warnings=[])
     run_id = repo.create_run("d", "s", "p", "q", "t", parsed,
                              ActualSales(months=ACT, cartons={}, skus_with_sales=0, warnings=[]), stock, result)
+    repo.save_run(run_id)
     assert repo.get_run(run_id).sku_count == 2 and repo.list_runs()[0].sku_count == 2
     repo.update_run_result(run_id, result)
     assert repo.get_run(run_id).sku_count == 2

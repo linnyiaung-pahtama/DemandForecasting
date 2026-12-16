@@ -15,8 +15,10 @@ interface Props {
   mode: PlanMode // kept on the tab links, so the plan mode carries over between tabs
   busy: boolean // recalculating
   submitting: boolean
+  saving: boolean
   onRecalculate: () => void
   onSubmit: () => void
+  onSave: () => void
   onShowVersion: (version: PlanVersion) => void
 }
 
@@ -30,8 +32,10 @@ export default function RunHeader({
   mode,
   busy,
   submitting,
+  saving,
   onRecalculate,
   onSubmit,
+  onSave,
   onShowVersion,
 }: Props) {
   const edits = run.edit_count ?? 0
@@ -42,6 +46,8 @@ export default function RunHeader({
   const [confirming, setConfirming] = useState(false)
   const [creatingPos, setCreatingPos] = useState(false)
   const submitted = run.submitted_at ?? null
+  // A working copy until saved: Plans doesn't list it, and it can't be submitted or ordered from.
+  const saved = run.saved_at != null
   const result = run.result
   const principals = new Set(result.skus.map((s) => s.supplier)).size
   const byCity = result.skus.some((s) => s.city !== null)
@@ -68,6 +74,14 @@ export default function RunHeader({
             <div className="run-title">
               <h1>Plan for {fmtDate(result.plan_date)}</h1>
               {isLatest && <span className="chip chip-green">Latest plan</span>}
+              {!saved && (
+                <span
+                  className="chip chip-amber"
+                  title="Plans doesn’t list this plan until you save it. Plans never saved are cleared away after a day."
+                >
+                  Not saved
+                </span>
+              )}
               {submitted && (
                 <span className="chip chip-blue">
                   <Icon name="check" size={14} /> Submitted {fmtDayMonth(submitted)}
@@ -175,7 +189,20 @@ export default function RunHeader({
                   <Icon name="refresh" />
                   {busy ? 'Recalculating…' : 'Recalculate'}
                 </button>
-                {!submitted && (
+                {!saved && (
+                  <button
+                    type="button"
+                    className="primary large"
+                    onClick={onSave}
+                    disabled={busy || saving}
+                    title="Keep this plan: Plans lists it, and it can be submitted"
+                    aria-label="Save plan"
+                  >
+                    <Icon name="check" />
+                    {saving ? 'Saving…' : 'Save plan'}
+                  </button>
+                )}
+                {saved && !submitted && (
                   <button type="button" className="large" onClick={() => setConfirming(true)} disabled={busy || submitting}>
                     <Icon name="check" />
                     {submitting ? 'Submitting…' : 'Submit'}
@@ -186,14 +213,20 @@ export default function RunHeader({
                     type="button"
                     className="large"
                     onClick={() => setCreatingPos(true)}
-                    disabled={busy || showingOriginal}
-                    title={showingOriginal ? 'POs are made from the updated order plan: switch to it first.' : undefined}
+                    disabled={busy || showingOriginal || !saved}
+                    title={
+                      !saved
+                        ? 'Save the plan first to make POs from it.'
+                        : showingOriginal
+                          ? 'POs are made from the updated order plan: switch to it first.'
+                          : undefined
+                    }
                   >
                     <Icon name="box" />
                     Create POs
                   </button>
                 )}
-                <a className="btn primary large" href={exportUrl(run.id, showingOriginal ? 'original' : undefined)}>
+                <a className={`btn${saved ? ' primary' : ''} large`} href={exportUrl(run.id, showingOriginal ? 'original' : undefined)}>
                   <Icon name="download" />
                   Export to Excel
                 </a>

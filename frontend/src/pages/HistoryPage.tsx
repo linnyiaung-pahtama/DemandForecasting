@@ -190,7 +190,10 @@ export default function HistoryPage() {
         <div>
           <div className="rn-eyebrow">History</div>
           <h1>Plans</h1>
-          <p>Every plan you&apos;ve calculated, exactly as it was. Open one to see its plan, summary and files.</p>
+          <p>
+            Every plan you&apos;ve saved, exactly as it was. Open one to see its plan, summary and files. A newly
+            calculated plan shows here once you press Save plan on it.
+          </p>
         </div>
         <Link to="/" className="btn primary">
           <Icon name="plus" size={15} />

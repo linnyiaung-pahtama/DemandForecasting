@@ -371,6 +371,7 @@ class RunListItem(BaseModel):
     plan_date: date
     sku_count: int
     submitted_at: datetime | None = None  # when the plan was submitted; None until then (and for older runs)
+    saved_at: datetime | None = None  # when the plan was saved; None for a working copy, not listed on Plans
 
 
 class OrderEdit(BaseModel):

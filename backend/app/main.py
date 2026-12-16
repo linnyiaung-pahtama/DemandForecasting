@@ -232,6 +232,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         result = plan_all(parsed, actual, repo.get_settings(), chosen)
+        repo.clear_working_copies()  # plans calculated but never saved, from before yesterday
         run_id = repo.create_run(data_file.filename or "", sales_file.filename or "",
                                  pg_file.filename or "", pdg_file.filename or "", sit_file.filename or "",
                                  parsed, actual, stock, result)
@@ -280,9 +281,22 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                 f"Plan {run.id} was submitted on {_when(run.submitted_at)}, so it can't be {action}. "
                 "Make a new plan to change it."))
 
+    def ensure_saved(run: RunRecord, action: str) -> None:
+        """A plan is a working copy until saved: Plans doesn't list it, and it can't be submitted or ordered from."""
+        if run.saved_at is None:
+            raise HTTPException(status_code=409, detail=f"Save plan {run.id} first, then {action} it.")
+
+    @app.post("/api/runs/{run_id}/save", response_model=RunRecord)
+    def save(run_id: int) -> RunRecord:
+        """Keep a calculated plan: Plans lists it from now on. Saving again changes nothing."""
+        get_run_or_404(run_id)
+        if repo.save_run(run_id):
+            repo.add_audit("Plan saved", f"Plan {run_id}", run_id)
+        return get_run_or_404(run_id)
+
     @app.post("/api/runs/{run_id}/submit", response_model=RunRecord)
     def submit(run_id: int) -> RunRecord:
-        get_run_or_404(run_id)
+        ensure_saved(get_run_or_404(run_id), "submit")
         if not repo.submit_run(run_id):   # the plan exists, so it was submitted already
             submitted = get_run_or_404(run_id).submitted_at
             raise HTTPException(status_code=409,
@@ -372,7 +386,9 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     @app.post("/api/runs/{run_id}/pos", response_model=list[PurchaseOrder])
     def create_pos(run_id: int, body: POCreate) -> list[PurchaseOrder]:
         """Draft POs from a plan's next orders, one per chosen principal that has any."""
-        groups = lines_by_supplier(get_run_or_404(run_id).result)
+        run = get_run_or_404(run_id)
+        ensure_saved(run, "create purchase orders from")
+        groups = lines_by_supplier(run.result)
         chosen = {s: groups[s] for s in groups if s in set(body.suppliers)}
         if not chosen:
             raise HTTPException(status_code=422, detail=(

@@ -235,6 +235,7 @@ def test_sit_file_required(client):
 def test_run_stores_sit_file_name_and_arrivals(client):
     run = client.post("/api/runs", files=files()).json()
     assert run["sit_file_name"] == "sit.xlsx" and isinstance(run["stock"]["sit_warnings"], list)
+    client.post(f"/api/runs/{run['id']}/save")
     assert client.get("/api/runs").json()[0]["sit_file_name"] == "sit.xlsx"
     sku = next(s for s in run["result"]["skus"] if s["sit"] > 0)
     assert sku["sit_arrivals"] == [{"date": "2026-10-12", "cartons": sku["sit"], "source": "sit"}]
@@ -276,6 +277,7 @@ def test_run_stores_stock_without_a_date_warning(client):
     assert not any("the plan date" in m for m in msgs)
     rec = client.post(f"/api/runs/{run['id']}/recalculate").json()
     assert rec["stock"] == run["stock"]
+    client.post(f"/api/runs/{run['id']}/save")
     assert client.get("/api/runs").json()[0]["pdg_file_name"] == "pdg.xlsx"
 
 

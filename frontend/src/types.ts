@@ -259,6 +259,7 @@ export interface RunListItem {
   plan_date: string
   sku_count: number
   submitted_at?: string | null // when the plan was submitted (Myanmar time); null until then
+  saved_at?: string | null // when the plan was saved; null for a working copy, which Plans doesn't list
 }
 
 export interface RunRecord extends RunListItem {

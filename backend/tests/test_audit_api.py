@@ -29,6 +29,7 @@ def test_changes_are_logged_newest_first(client):
 
     client.post(f"/api/runs/{rid}/recalculate")
     client.put(f"/api/runs/{rid}/commits", json=[])
+    client.post(f"/api/runs/{rid}/save")
     client.post(f"/api/runs/{rid}/submit")
     run = client.get(f"/api/runs/{rid}").json()
     sku = next(s for s in run["result"]["skus"] if (s["plan_order_qty"] or 0) > 0)
@@ -41,12 +42,13 @@ def test_changes_are_logged_newest_first(client):
 
     log = actions(client)
     assert [a for a, _ in log] == [
-        "PO deleted", "PO Approved", "POs created", "Submitted plan edited", "Plan submitted", "Commits saved",
+        "PO deleted", "PO Approved", "POs created", "Submitted plan edited", "Plan submitted", "Plan saved",
+        "Commits saved",
         "Plan recalculated", "Principal settings saved", "Plan calculated"]
     assert log[0][1] == f"{po['id']} · {sku['supplier']}"
     assert log[2][1] == f"1 from plan {rid}"
     assert log[3][1] == f"Plan {rid} · 1 order changed"
-    assert log[5][1] == f"Plan {rid} · 0 commits"
+    assert log[6][1] == f"Plan {rid} · 0 commits"
 
     draft = client.post("/api/runs", files=files()).json()
     client.delete(f"/api/runs/{draft['id']}")

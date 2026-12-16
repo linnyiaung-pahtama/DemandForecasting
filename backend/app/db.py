@@ -10,6 +10,8 @@ Plan (run) IDs are the time the plan was calculated, as yymmddhhmmss (2612071432
 a bigint column; plans saved under the old 1, 2, 3 ... numbers are renumbered from their created_at on startup.
 
 runs.submitted_at is when the planner submitted the plan (Myanmar time, like created_at), or NULL if not yet.
+runs.saved_at is when the planner saved it; NULL for a working copy, which Plans doesn't list and which is cleared
+away after a day. Plans from before saving existed get their created_at.
 
 plan_edits holds the current edits of submitted plans (one row per changed order: plan, SAP code, city, order date,
 quantity); plan_edit_log every change made, as JSON, in order. The plan as submitted (runs.result_json) never changes.
@@ -143,6 +145,18 @@ def free_run_id(t: datetime, taken) -> int:
 def init_schema(conn: psycopg.Connection) -> None:
     conn.execute(SCHEMA)
     _renumber_runs(conn)
+    _add_saved_at(conn)
+
+
+def _add_saved_at(conn: psycopg.Connection) -> None:
+    """Add runs.saved_at; plans already there were all listed on Plans, so they count as saved when they were made.
+    Does nothing once done."""
+    present = conn.execute(
+        "SELECT 1 FROM information_schema.columns"
+        " WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'saved_at'").fetchone()
+    if present is None:
+        conn.execute("ALTER TABLE runs ADD COLUMN saved_at text NULL")
+        conn.execute("UPDATE runs SET saved_at = created_at")
 
 
 def _renumber_runs(conn: psycopg.Connection) -> None:

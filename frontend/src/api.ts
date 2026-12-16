@@ -149,6 +149,11 @@ export function recalculate(id: number): Promise<RunRecord> {
 }
 
 /** Mark a plan as submitted. A submitted plan is frozen: it can't be recalculated or have its commits changed. */
+/** Keep a calculated plan: Plans lists it from then on, and it can be submitted. */
+export function saveRun(id: number): Promise<RunRecord> {
+  return request<RunRecord>(`/api/runs/${id}/save`, { method: 'POST' })
+}
+
 export function submitRun(id: number): Promise<RunRecord> {
   return request<RunRecord>(`/api/runs/${id}/submit`, { method: 'POST' })
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Outlet, useParams } from 'react-router-dom'
-import { errorText, getRun, listRuns, recalculate, submitRun } from '../api'
+import { errorText, getRun, listRuns, recalculate, saveRun, submitRun } from '../api'
 import RunHeader from '../components/RunHeader'
 import type { RunContext } from '../lib/runContext'
 import { usePlanMode } from '../lib/usePlanMode'
@@ -20,6 +20,7 @@ function RunView({ runId }: { runId: number }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [mode] = usePlanMode()
   // Ignore a slow response that arrives after the page has moved to another run.
   const mounted = useRef(true)
@@ -73,6 +74,22 @@ function RunView({ runId }: { runId: number }) {
     }
   }
 
+  async function onSave() {
+    setSaving(true)
+    setError(null)
+    try {
+      const done = await saveRun(runId)
+      if (mounted.current) {
+        setRun(done)
+        setLatestId((max) => (max === null || done.id > max ? done.id : max)) // now listed, it may be the latest
+      }
+    } catch (err) {
+      if (mounted.current) setError(errorText(err))
+    } finally {
+      if (mounted.current) setSaving(false)
+    }
+  }
+
   async function onRecalculate() {
     setBusy(true)
     setError(null)
@@ -109,8 +126,10 @@ function RunView({ runId }: { runId: number }) {
         mode={mode}
         busy={busy}
         submitting={submitting}
+        saving={saving}
         onRecalculate={onRecalculate}
         onSubmit={onSubmit}
+        onSave={() => void onSave()}
         onShowVersion={(v) => void showVersion(v)}
       />
       <main className="run-page">

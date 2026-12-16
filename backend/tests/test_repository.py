@@ -100,6 +100,8 @@ def test_run_round_trip(db):
     assert rec.pg_file_name == "pg.xlsx" and rec.pdg_file_name == "pdg.xlsx" and rec.stock == stock
     assert rec.result == result and rec.parsed == parsed and rec.actual == actual
     assert rec.sku_count == 1 and rec.plan_date == result.plan_date
+    assert repo.list_runs() == [] and rec.saved_at is None  # a working copy until saved
+    assert repo.save_run(run_id) and not repo.save_run(run_id) and repo.get_run(run_id).saved_at is not None
     assert [r.id for r in repo.list_runs()] == [run_id] and repo.latest_run_id() == run_id
     assert repo.list_runs()[0].sku_count == 1 and repo.list_runs()[0].sales_file_name == "sales.xlsx"
     assert repo.list_runs()[0].pg_file_name == "pg.xlsx" and repo.list_runs()[0].pdg_file_name == "pdg.xlsx"
@@ -112,6 +114,7 @@ def test_update_run_result_and_list_newest_first(db):
     parsed, actual, result = _build_run()
     first = repo.create_run("a.xlsx", "s.xlsx", "p.xlsx", "d.xlsx", "t.xlsx", parsed, actual, _stock(), result)
     second = repo.create_run("b.xlsx", "s.xlsx", "p.xlsx", "d.xlsx", "t.xlsx", parsed, actual, _stock(), result)
+    repo.save_run(first), repo.save_run(second)
     assert [r.id for r in repo.list_runs()] == [second, first]
     changed = result.model_copy(update={"counts": {**result.counts, "TO_ORDER": 0}})
     repo.update_run_result(first, changed)
@@ -150,6 +153,8 @@ def test_two_runs_in_the_same_second_get_the_next_free_id(db, monkeypatch):
     ids = [repo.create_run("a.xlsx", "s.xlsx", "p.xlsx", "d.xlsx", "t.xlsx", parsed, actual, _stock(), result)
            for _ in range(3)]
     assert ids == [261207143205, 261207143206, 261207143207]
+    for i in ids:
+        repo.save_run(i)
     assert [r.id for r in repo.list_runs()] == ids[::-1] and repo.latest_run_id() == 261207143207
     assert {repo.get_run(i).created_at.isoformat() for i in ids} == {"2026-12-07T14:32:05"}
 
