@@ -8,6 +8,7 @@ export interface SkuFilter {
   zeroForecastOnly: boolean
   city?: City | null // one city's rows only; null or missing for every row
   runOutOnly?: boolean // only rows flagged as running out before their stock in transit arrives
+  bu?: 'PG' | 'PDG' | null // one BU's rows (a "PG + PDG" SKU is in both); null or missing for every row
 }
 
 const STATUS_ORDER: Record<SkuStatus, number> = {
@@ -31,6 +32,7 @@ export function filterSkus(skus: SkuResult[], f: SkuFilter, mode: PlanMode = 'fo
     .filter((s) => suppliers.size === 0 || suppliers.has(s.supplier))
     .filter((s) => codes.size === 0 || codes.has(s.sap_code))
     .filter((s) => !f.city || s.city === f.city)
+    .filter((s) => !f.bu || (s.bu ?? '').split(' + ').includes(f.bu))
     .filter((s) => f.status === null || status(s) === f.status)
     .filter((s) => !f.zeroForecastOnly || s.zero_forecast)
     .filter((s) => !f.runOutOnly || !!s.runs_out_on)

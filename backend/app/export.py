@@ -76,7 +76,7 @@ def build_export(run: RunRecord) -> bytes:
         # SIT from the Stock in Transit file and the commits entered on New plan, apart (the SKU's sit is both).
         committed = sum(a.cartons for a in (sku.sit_arrivals or []) if a.source == "commit")
         sku_rows.append([
-            sku.supplier, sku.sap_code, _city(sku), sku.description, sku.status.value, _yes_no(sku.zero_forecast),
+            sku.supplier, sku.sap_code, _city(sku), sku.description, sku.bu, sku.status.value, _yes_no(sku.zero_forecast),
             sku.sellable, sku.pg_sellable, sku.pdg_sellable, sku.sit - committed, committed, sku.available,
             sku.pg_non_sellable, sku.pdg_non_sellable, *demand,
             sku.valid_count, sku.avg_sales, sku.holding_days, sku.buffer, sku.target, sku.required, sku.moq,
@@ -89,7 +89,7 @@ def build_export(run: RunRecord) -> bytes:
                                        "PG Non-Sellable", "PDG Non-Sellable", *month_headers, "Avg Sales", "Buffer",
                                        "Target"]}
     formats["Stock Cover (months)"] = ONE_DECIMAL
-    _write_sheet(ws, ["Principal", "SAP Code", "Region", "Description", "Status", "Zero Forecast", "Sellable",
+    _write_sheet(ws, ["Principal", "SAP Code", "Region", "Description", "BU", "Status", "Zero Forecast", "Sellable",
                       "PG Sellable", "PDG Sellable", "SIT", "Commit", "Inventory + In Transit", "PG Non-Sellable",
                       "PDG Non-Sellable", *month_headers, "Valid Values", "Avg Sales", "Holding (days)", "Buffer", "Target",
                       "Required", "MOQ", "MOQ Applied", "Order Qty", "Stock Cover (months)",
@@ -110,11 +110,11 @@ def build_export(run: RunRecord) -> bytes:
                       else [None] * len(plan_headers))
             total = None if months is None or sku.holding_days is None else sum(o or 0 for o in orders)
             status = status_of(sku)
-            rows.append([sku.supplier, sku.sap_code, _city(sku), sku.description, sku.moq, sku.holding_days,
+            rows.append([sku.supplier, sku.sap_code, _city(sku), sku.description, sku.bu, sku.moq, sku.holding_days,
                          sku.lead_time_days, sku.order_cycle_weeks, *demand_row(sku), sku.avg_sales, sku.buffer, sku.sellable, sku.sit,
                          level_of(sku), *orders, total, status.value if status else None])
         _write_sheet(wb.create_sheet(title),
-                     ["Principal", "SAP Code", "Region", "Description", "MOQ", "Holding (days)", "Lead Time (days)",
+                     ["Principal", "SAP Code", "Region", "Description", "BU", "MOQ", "Holding (days)", "Lead Time (days)",
                       "Order Cycle (weeks)", *month_headers, "Avg Sales", "Buffer", "Inventory", "In Transit", level,
                       *[f"{h} {column}" for h in plan_headers], "12-Month Total", "Status"], rows,
                      {name: TWO_DECIMALS for name in [*month_headers, "Avg Sales", "Buffer", "Inventory", "In Transit",
@@ -128,11 +128,11 @@ def build_export(run: RunRecord) -> bytes:
     # One row per planned order above 0, by principal and date: the purchase orders to place. Runs saved before
     # the weekly order cycle have no order plan, so the sheet has its headers only.
     order_rows = sorted(
-        ([sku.supplier, sku.sap_code, _city(sku), sku.description, line.date, line.qty, _yes_no(line.moq_applied)]
+        ([sku.supplier, sku.sap_code, _city(sku), sku.description, sku.bu, line.date, line.qty, _yes_no(line.moq_applied)]
          for sku in result.skus for month in (sku.order_plan or []) for line in month.orders if line.qty > 0),
-        key=lambda r: (r[0], r[4], r[3], r[1], r[2] or ""))
+        key=lambda r: (r[0], r[5], r[3], r[1], r[2] or ""))
     _write_sheet(wb.create_sheet("Order Dates"),
-                 ["Principal", "SAP Code", "Region", "Description", "Order Date", "Order Qty", "MOQ Applied"], order_rows)
+                 ["Principal", "SAP Code", "Region", "Description", "BU", "Order Date", "Order Qty", "MOQ Applied"], order_rows)
 
     # The commits entered on New plan (stock agreed with a principal, not yet in the Stock in Transit file).
     sku_info = {s.sap_code: s for s in run.parsed.skus}

@@ -77,6 +77,12 @@ import { usePlanMode } from '../lib/usePlanMode'
 import type { City, HoldingPlan, MonthPlan, RunRecord, SkuResult } from '../types'
 import '../styles/plan.css'
 
+const BUS: { bu: 'PG' | 'PDG' | null; label: string }[] = [
+  { bu: null, label: 'All BUs' },
+  { bu: 'PG', label: 'PG' },
+  { bu: 'PDG', label: 'PDG' },
+]
+
 const REGIONS: { city: City | null; label: string }[] = [
   { city: null, label: 'Both regions' },
   { city: 'YGN', label: 'Yangon' },
@@ -138,6 +144,7 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
   const [zeroForecastOnly, setZeroForecastOnly] = useState(false)
   const [runOutOnly, setRunOutOnly] = useState(false)
   const [city, setCity] = useState<City | null>(null)
+  const [bu, setBu] = useState<'PG' | 'PDG' | null>(null)
   // The selected plan row's key (SAP code + city; see rowKey).
   const [selected, setSelected] = useState<string | null>(null)
   const [mode, setMode] = usePlanMode()
@@ -234,16 +241,18 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
     () =>
       filterSkus(
         result.skus,
-        { suppliers: pickedSuppliers, skus: pickedSkus, status: null, zeroForecastOnly, city, runOutOnly },
+        { suppliers: pickedSuppliers, skus: pickedSkus, status: null, zeroForecastOnly, city, bu, runOutOnly },
         mode,
       ),
-    [result, pickedSuppliers, pickedSkus, zeroForecastOnly, city, runOutOnly, mode],
+    [result, pickedSuppliers, pickedSkus, zeroForecastOnly, city, bu, runOutOnly, mode],
   )
 
   const groups = useMemo(() => groupByPrincipal(rows, mode, result.blocked_suppliers), [rows, mode, result])
 
   // A run split by city has City values; older runs have one combined row per SKU and no region filter.
   const byCity = useMemo(() => result.skus.some((s) => s.city !== null), [result])
+  // Runs saved before the stock reports have no BU anywhere: no BU filter for them.
+  const hasBu = useMemo(() => result.skus.some((s) => s.bu), [result])
 
   const selectedSku = useMemo(
     () => (selected ? (result.skus.find((s) => rowKey(s) === selected) ?? null) : null),
@@ -268,10 +277,11 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
   }, [run, selectedSku])
 
   const filtersActive =
-    pickedSuppliers.length > 0 || pickedSkus.length > 0 || zeroForecastOnly || runOutOnly || city !== null
+    pickedSuppliers.length > 0 || pickedSkus.length > 0 || zeroForecastOnly || runOutOnly || city !== null || bu !== null
 
   function clearFilters() {
     setCity(null)
+    setBu(null)
     setPickedSuppliers([])
     setPickedSkus([])
     setZeroForecastOnly(false)
@@ -331,6 +341,15 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
               onChange={setPickedSkus}
               narrowed={pickedSuppliers.length > 0}
             />
+            {hasBu && (
+              <div role="group" aria-label="BU" className="toggle-group">
+                {BUS.map((b) => (
+                  <button key={b.label} type="button" aria-pressed={bu === b.bu} onClick={() => setBu(b.bu)}>
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {byCity && (
               <div role="group" aria-label="Region" className="toggle-group">
                 {REGIONS.map((r) => (
@@ -909,7 +928,7 @@ function PlanTable({
     : 1
   const planCols = weeks ? weekGroups.reduce((n, g) => n + g.weeks.length, 0) : plan.plan_months.length
   const columnCount =
-    2 + (byCity ? 1 : 0) + 1 + salesCols + (shown.settings ? 4 : 0) + (shown.stock ? 3 : 0) + planCols + 2
+    3 + (byCity ? 1 : 0) + 1 + salesCols + (shown.settings ? 4 : 0) + (shown.stock ? 3 : 0) + planCols + 2
   // A second header row holds the months of a column group, or the weeks under each month.
   const headRows = numbers || shown.settings || weeks ? 2 : 1
   // The last day of each period column, for the stock lines.
@@ -929,6 +948,9 @@ function PlanTable({
             </th>
             <th rowSpan={headRows} scope="col">
               Principal
+            </th>
+            <th rowSpan={headRows} scope="col" title="Business unit: from the stock report the SKU is in, else its principal's">
+              BU
             </th>
             {byCity && (
               <th rowSpan={headRows} scope="col">
@@ -1199,6 +1221,7 @@ function PlanRow({
       <td className="op-principal" title={settings ?? 'Holding not set'}>
         {s.supplier}
       </td>
+      <td className="op-region op-bu">{s.bu ?? '—'}</td>
       {byCity && <td className="op-region">{cityLabel(s.city)}</td>}
       <NextOrderCell next={next} q={q} />
       {numbers ? (

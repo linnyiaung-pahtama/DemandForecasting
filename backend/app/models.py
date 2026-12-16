@@ -297,6 +297,9 @@ class SkuResult(BaseModel):
     # avg sales, or a run saved before the weekly forecast (or between 8 and 13 Dec 2026, when shaping was off).
     demand_weeks: list[DemandWeek] | None = None
     edited: bool = False  # in the updated order plan of a submitted plan: one of this row's orders was edited
+    # "PG", "PDG" or "PG + PDG": from the stock report(s) the SKU is in, else its principal's (see bu.py). Worked out
+    # whenever a plan is read, so older runs get it too; None when it can't be told.
+    bu: str | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -358,6 +361,12 @@ class HoldingPlan(BaseModel):
     blocked_suppliers: list[str]
     counts: dict[str, int]  # TO_ORDER, NO_ORDER_NEEDED, HOLDING_NOT_SET, NO_DEMAND_DATA, ZERO_FORECAST
     plan_counts: dict[str, int] | None = None  # the same keys by order-plan status; None for older runs
+
+    @model_validator(mode="after")
+    def _fill_bu(self) -> "HoldingPlan":
+        from .bu import fill_bu
+        fill_bu(self.skus)
+        return self
 
 
 class RunListItem(BaseModel):

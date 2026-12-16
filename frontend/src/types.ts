@@ -198,6 +198,8 @@ export interface SkuResult {
   // demand is flat (no weekly forecast, or a run saved before it).
   demand_weeks?: DemandWeek[] | null
   edited?: boolean // in the updated order plan of a submitted plan: one of this row's orders was edited
+  // "PG", "PDG" or "PG + PDG": the stock report(s) the SKU is in, else its principal's BU; null when it can't be told.
+  bu?: string | null
 }
 
 /** One forecast week's demand: used on the week's Monday-to-Saturday days (all its days when it has none). */

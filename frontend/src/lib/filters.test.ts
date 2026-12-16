@@ -33,6 +33,18 @@ const none: SkuFilter = { suppliers: [], status: null, zeroForecastOnly: false }
 const codes = (rows: SkuResult[]) => rows.map((s) => s.sap_code)
 
 describe('filterSkus', () => {
+  it('keeps one BU: a PG + PDG SKU is in both, a SKU without a BU in neither', () => {
+    const rows = [
+      sku('p', 'A', 'TO_ORDER', 1, { bu: 'PG' }),
+      sku('d', 'B', 'TO_ORDER', 2, { bu: 'PDG' }),
+      sku('b', 'C', 'TO_ORDER', 3, { bu: 'PG + PDG' }),
+      sku('n', 'D', 'TO_ORDER', 4, { bu: null }),
+    ]
+    expect(codes(filterSkus(rows, { ...none, bu: 'PG' }))).toEqual(['b', 'p'])
+    expect(codes(filterSkus(rows, { ...none, bu: 'PDG' }))).toEqual(['b', 'd'])
+    expect(codes(filterSkus(rows, { ...none, bu: null }))).toEqual(['n', 'b', 'd', 'p'])
+  })
+
   it('sorts by status, then order qty descending, then supplier, then description', () => {
     // TO_ORDER: 4 (300), then 6 and 2 (50 each, same supplier, "alpha" before "item 2")
     expect(codes(filterSkus(skus, none))).toEqual(['4', '6', '2', '3', '5', '1'])
