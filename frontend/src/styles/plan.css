@@ -569,7 +569,7 @@ button.op-picker-on {
 }
 
 /*
- * Detail: each SKU is its own tbody with a row per stock figure (Opening, Order, Arriving, Sold, Closing). The SKU's
+ * Detail: each SKU is its own tbody with a row per stock figure (Opening, Order, In transit, Commit, Order lands, Sold, Closing). The SKU's
  * own cells span the rows; the figure rows sit close together with faint lines, and a full line ends each SKU.
  */
 .op-table tbody.op-block > tr > td {
@@ -662,11 +662,15 @@ button.op-picker-on {
   font-weight: 600;
 }
 
-.op-table td.op-led-in {
+.op-table td.op-led-sit {
   color: var(--ok);
 }
 
-.op-table td.op-led-in.op-led-lands {
+.op-table td.op-led-commit {
+  color: var(--pink);
+}
+
+.op-table td.op-led-lands {
   color: var(--action);
 }
 

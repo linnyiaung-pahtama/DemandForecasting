@@ -147,7 +147,7 @@ function saveDetail(detail: boolean) {
   }
 }
 
-/** Summary | Detail: one row per SKU, or a row per stock figure (opening, order, arriving, sold, closing). */
+/** Summary | Detail: one row per SKU, or a row per stock figure (opening, order, in transit, commit, order lands, sold, closing). */
 function StockRowsSwitch({ detail, onChange }: { detail: boolean; onChange: (detail: boolean) => void }) {
   return (
     <div className="segmented" role="group" aria-label="Stock rows">
@@ -158,7 +158,7 @@ function StockRowsSwitch({ detail, onChange }: { detail: boolean; onChange: (det
         type="button"
         aria-pressed={detail}
         onClick={() => onChange(true)}
-        title="A row per figure under each SKU: opening, order, arriving, sold and closing stock"
+        title="A row per figure under each SKU: opening, order, in transit, commit, order lands, sold and closing stock"
       >
         Detail
       </button>
@@ -1247,12 +1247,14 @@ function PlanTable({
   )
 }
 
-type Figure = 'opening' | 'order' | 'arriving' | 'sold' | 'closing'
+type Figure = 'opening' | 'order' | 'sit' | 'commit' | 'lands' | 'sold' | 'closing'
 
 const FIGURE_LABEL: Record<Figure, string> = {
   opening: 'Opening',
   order: 'Order',
-  arriving: 'Arriving',
+  sit: 'In transit',
+  commit: 'Commit',
+  lands: 'Order lands',
   sold: 'Sold',
   closing: 'Closing',
 }
@@ -1324,7 +1326,8 @@ function PlanRow({
     ? [
         'opening',
         'order',
-        ...(ledger.some((p) => p && p.sit + p.commit + p.lands !== 0) ? (['arriving'] as const) : []),
+        // Each arrival row only when something arrives that way in a shown column.
+        ...(['sit', 'commit', 'lands'] as const).filter((k) => ledger.some((p) => p && p[k] !== 0)),
         'sold',
         'closing',
       ]
@@ -1516,17 +1519,18 @@ function PlanRow({
     const p = ledger![i]
     if (!p) return <td key={c.key} className={cls} />
     if (f === 'opening') return <td key={c.key} className={cls}><LedgerQty q={q} unit={unit} cartons={p.opening} /></td>
-    if (f === 'arriving') {
-      const total = p.sit + p.commit + p.lands
-      if (total === 0) return <td key={c.key} className={cls}><Dot /></td>
-      const parts = [
-        p.sit !== 0 && `${q.fmt(p.sit)} ${q.word} in transit`,
-        p.commit !== 0 && `${q.fmt(p.commit)} ${q.word} committed`,
-        ...p.landings.map((l) => `${q.fmt(l.cartons)} ${q.word} order placed ${fmtDate(l.ordered)} lands ${fmtDate(l.lands)}`),
-      ].filter(Boolean)
+    if (f === 'sit' || f === 'commit' || f === 'lands') {
+      const value = p[f]
+      if (value === 0) return <td key={c.key} className={cls}><Dot /></td>
+      const title =
+        f === 'sit'
+          ? `${q.fmt(value)} ${q.word} in transit, from the Stock in Transit file`
+          : f === 'commit'
+            ? `${q.fmt(value)} ${q.word} committed on New plan`
+            : p.landings.map((l) => `${q.fmt(l.cartons)} ${q.word} ordered ${fmtDate(l.ordered)}, on hand ${fmtDate(l.lands)}`).join('; ')
       return (
-        <td key={c.key} className={`${cls} op-led-in${p.lands !== 0 ? ' op-led-lands' : ''}`} title={parts.join('; ')}>
-          +<LedgerQty q={q} unit={unit} cartons={total} />
+        <td key={c.key} className={`${cls} op-led-${f}`} title={title}>
+          +<LedgerQty q={q} unit={unit} cartons={value} />
         </td>
       )
     }
