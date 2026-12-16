@@ -4,18 +4,45 @@ import { foldedValue, readFolded, SIDEBAR_KEY } from '../lib/sidebar'
 import { applyTheme, loadTheme, type Theme } from '../lib/theme'
 import Icon, { BrandMark, type IconName } from './Icon'
 
-/** The pages, in order. New pages go here. */
-const PAGES: { to: string; name: string; icon: IconName; end?: boolean }[] = [
-  { to: '/', name: 'New plan', icon: 'plus', end: true },
-  { to: '/center', name: 'Command Center', icon: 'gauge' },
-  { to: '/inventory', name: 'Inventory health', icon: 'pulse' },
-  { to: '/scenario', name: 'Scenario lab', icon: 'flask' },
-  { to: '/forecast', name: 'Forecast intelligence', icon: 'target' },
-  { to: '/history', name: 'Plans', icon: 'list' },
-  { to: '/pos', name: 'Purchase orders', icon: 'box' },
-  { to: '/settings', name: 'Principal settings', icon: 'settings' },
-  { to: '/data', name: 'Data hub', icon: 'database' },
-  { to: '/audit', name: 'Audit trail', icon: 'clock' },
+interface Page {
+  to: string
+  name: string
+  icon: IconName
+  end?: boolean
+}
+
+/** The pages in their groups, in order. New pages go here. */
+const GROUPS: { name: string; pages: Page[] }[] = [
+  {
+    name: 'Cycle',
+    pages: [
+      { to: '/center', name: 'Command Center', icon: 'gauge' },
+      { to: '/', name: 'New plan', icon: 'plus', end: true },
+      { to: '/history', name: 'Plans', icon: 'list' },
+    ],
+  },
+  {
+    name: 'Intelligence',
+    pages: [
+      { to: '/forecast', name: 'Forecast intelligence', icon: 'target' },
+      { to: '/inventory', name: 'Inventory health', icon: 'pulse' },
+      { to: '/scenario', name: 'Scenario lab', icon: 'flask' },
+    ],
+  },
+  {
+    name: 'Execution',
+    pages: [
+      { to: '/pos', name: 'Purchase orders', icon: 'box' },
+      { to: '/settings', name: 'Principal settings', icon: 'settings' },
+    ],
+  },
+  {
+    name: 'System',
+    pages: [
+      { to: '/data', name: 'Data hub', icon: 'database' },
+      { to: '/audit', name: 'Audit trail', icon: 'clock' },
+    ],
+  },
 ]
 
 function loadFolded(): boolean {
@@ -35,9 +62,9 @@ function saveFolded(folded: boolean) {
 }
 
 /**
- * The sidebar: the brand, a link per page, a dark/light theme switch and a button that folds it to icons (both
+ * The sidebar: the brand, a link per page in four groups (Cycle, Intelligence, Execution, System), a dark/light theme switch and a button that folds it to icons (both
  * remembered in the browser).
- * Folded, each link names its page on hover. On narrow screens (base.css) it is a slim bar whose menu button opens
+ * Folded, the group names give way to thin lines and each link names its page on hover. On narrow screens (base.css) it is a slim bar whose menu button opens
  * the links as a panel; picking a page closes it. "Plans" is also the active item on a run's pages.
  */
 export default function Sidebar() {
@@ -106,19 +133,26 @@ export default function Sidebar() {
         </button>
       </div>
       <nav id="main-nav" aria-label="Main">
-        {PAGES.map((p) => (
-          <NavLink
-            key={p.to}
-            to={p.to}
-            end={p.end}
-            title={folded ? p.name : undefined}
-            aria-label={folded ? p.name : undefined}
-            className={({ isActive }) => (isActive || (p.to === '/history' && onRun) ? 'active' : undefined)}
-            onClick={() => setMenuOpen(false)}
-          >
-            <Icon name={p.icon} size={18} />
-            <span className="sidebar-label">{p.name}</span>
-          </NavLink>
+        {GROUPS.map((g) => (
+          <div key={g.name} className="sidebar-group" role="group" aria-label={g.name}>
+            <span className="sidebar-group-name sidebar-label" aria-hidden="true">
+              {g.name}
+            </span>
+            {g.pages.map((p) => (
+              <NavLink
+                key={p.to}
+                to={p.to}
+                end={p.end}
+                title={folded ? p.name : undefined}
+                aria-label={folded ? p.name : undefined}
+                className={({ isActive }) => (isActive || (p.to === '/history' && onRun) ? 'active' : undefined)}
+                onClick={() => setMenuOpen(false)}
+              >
+                <Icon name={p.icon} size={18} />
+                <span className="sidebar-label">{p.name}</span>
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
       <button

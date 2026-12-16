@@ -18,15 +18,29 @@ describe('Sidebar', () => {
   beforeEach(() => localStorage.clear())
   afterEach(cleanup)
 
+  it('groups the pages into Cycle, Intelligence, Execution and System', () => {
+    renderAt('/')
+    const groups = screen.getAllByRole('group').map((g) => ({
+      name: g.getAttribute('aria-label'),
+      links: [...g.querySelectorAll('a')].map((a) => a.textContent?.trim()),
+    }))
+    expect(groups).toEqual([
+      { name: 'Cycle', links: ['Command Center', 'New plan', 'Plans'] },
+      { name: 'Intelligence', links: ['Forecast intelligence', 'Inventory health', 'Scenario lab'] },
+      { name: 'Execution', links: ['Purchase orders', 'Principal settings'] },
+      { name: 'System', links: ['Data hub', 'Audit trail'] },
+    ])
+  })
+
   it('links to each page', () => {
     renderAt('/')
     const hrefs = {
-      'New plan': '/',
       'Command Center': '/center',
+      'New plan': '/',
+      Plans: '/history',
+      'Forecast intelligence': '/forecast',
       'Inventory health': '/inventory',
       'Scenario lab': '/scenario',
-      'Forecast intelligence': '/forecast',
-      Plans: '/history',
       'Purchase orders': '/pos',
       'Principal settings': '/settings',
       'Data hub': '/data',

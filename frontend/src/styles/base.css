@@ -321,7 +321,30 @@ p {
 .sidebar nav {
   display: flex;
   flex-direction: column;
+  gap: 14px;
+}
+
+/* The pages in groups (Cycle, Intelligence, Execution, System), each under a small name. */
+.sidebar-group {
+  display: flex;
+  flex-direction: column;
   gap: 2px;
+}
+
+.sidebar-group-name {
+  padding: 0 11px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Folded, a thin line takes the place of each group's name. */
+.sidebar[data-folded] .sidebar-group + .sidebar-group {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 /* Icon at 11px in from a 40px-wide row, so it stays put when the sidebar folds. */
@@ -400,6 +423,14 @@ p {
     min-height: 34px;
     padding-top: 5px;
     padding-bottom: 5px;
+  }
+
+  .sidebar nav {
+    gap: 8px;
+  }
+
+  .sidebar-group-name {
+    padding-bottom: 2px;
   }
 }
 
