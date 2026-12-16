@@ -6,6 +6,7 @@ import ModeSwitch from '../components/ModeSwitch'
 import { cityLabel, fmtDate, fmtDayMonth, fmtQty } from '../lib/format'
 import { hasOrderPlan, poLines, rowKey, skuView, summaryView, type PlanMode } from '../lib/mode'
 import {
+  flaggedSkus,
   isBlocked,
   monthBars,
   monthRangeLabel,
@@ -20,7 +21,9 @@ import {
   settingsTitle,
   splitPrincipals,
   summaryTotals,
+  type FlaggedSku,
 } from '../lib/principalSummary'
+import { ROW_PARAM } from '../lib/runContext'
 import { useRun } from '../lib/runContext'
 import { usePlanMode } from '../lib/usePlanMode'
 import type { SkuResult, SupplierSummary } from '../types'
@@ -65,6 +68,12 @@ export default function SupplierPage() {
   // A run split by city lists each line's city; older runs have one combined line per SKU.
   const byCity = useMemo(() => skus.some((s) => s.city !== null), [skus])
   const runOuts = useMemo(() => runOutCounts(skus), [skus])
+  // The SKUs behind each principal's flags, listed when the principal is expanded.
+  const flagged = useMemo(() => {
+    const bySupplier = new Map<string, SkuResult[]>()
+    for (const s of skus) bySupplier.set(s.supplier, [...(bySupplier.get(s.supplier) ?? []), s])
+    return new Map([...bySupplier].map(([supplier, rows]) => [supplier, flaggedSkus(rows)]))
+  }, [skus])
   const split = useMemo(() => splitPrincipals(summary ?? [], mode, noPlan), [summary, mode, noPlan])
   const totals = useMemo(() => summaryTotals(summary ?? [], linesBySupplier, mode), [summary, linesBySupplier, mode])
 
@@ -168,6 +177,9 @@ export default function SupplierPage() {
                       runOuts={runOuts.get(s.supplier) ?? 0}
                       open={expanded.has(s.supplier)}
                       onToggle={() => toggle(s.supplier)}
+                      onOpen={() => !expanded.has(s.supplier) && toggle(s.supplier)}
+                      flagged={flagged.get(s.supplier) ?? []}
+                      runId={runId}
                       lines={linesBySupplier.get(s.supplier) ?? []}
                       byCity={byCity}
                       planDate={run.result.plan_date}
@@ -212,12 +224,29 @@ interface RowProps {
   runOuts: number
   open: boolean
   onToggle: () => void
+  onOpen: () => void
+  flagged: FlaggedSku[]
+  runId: number
   lines: SkuResult[]
   byCity: boolean
   planDate: string
 }
 
-function PrincipalRow({ s, mode, noPlan, months, runOuts, open, onToggle, lines, byCity, planDate }: RowProps) {
+function PrincipalRow({
+  s,
+  mode,
+  noPlan,
+  months,
+  runOuts,
+  open,
+  onToggle,
+  onOpen,
+  flagged,
+  runId,
+  lines,
+  byCity,
+  planDate,
+}: RowProps) {
   const blocked = isBlocked(s)
   const view = summaryView(s, mode)
   const po = poQty(s, mode)
@@ -283,13 +312,20 @@ function PrincipalRow({ s, mode, noPlan, months, runOuts, open, onToggle, lines,
         </td>
         <td>
           {flags.length > 0 && (
-            <div className="chips">
+            <button
+              type="button"
+              className="chips ps-flags"
+              aria-label={`Show the flagged SKUs for ${s.supplier}`}
+              title="Show which SKUs"
+              aria-controls={open ? detailId : undefined}
+              onClick={onOpen}
+            >
               {flags.map((f) => (
                 <span key={f.label} className={`chip chip-${f.tone}`}>
                   {f.label}
                 </span>
               ))}
-            </div>
+            </button>
           )}
         </td>
       </tr>
@@ -297,10 +333,62 @@ function PrincipalRow({ s, mode, noPlan, months, runOuts, open, onToggle, lines,
         <tr className="ps-detail-row" id={detailId}>
           <td colSpan={COLUMNS}>
             <PoLines s={s} mode={mode} noPlan={noPlan} lines={lines} byCity={byCity} planDate={planDate} />
+            {flagged.length > 0 && <FlaggedList supplier={s.supplier} flagged={flagged} runId={runId} />}
           </td>
         </tr>
       )}
     </Fragment>
+  )
+}
+
+/** The SKUs behind the principal's flags, each linked to its row on the order plan. */
+function FlaggedList({ supplier, flagged, runId }: { supplier: string; flagged: FlaggedSku[]; runId: number }) {
+  return (
+    <div className="ps-detail ps-flagged">
+      <div className="ps-detail-head">
+        <strong>
+          Flagged SKUs · {flagged.length}
+        </strong>
+      </div>
+      <div className="ps-lines-wrap">
+        <table className="ps-lines" aria-label={`Flagged SKUs for ${supplier}`}>
+          <thead>
+            <tr>
+              <th scope="col">SAP code</th>
+              <th scope="col">Description</th>
+              <th scope="col">Flags</th>
+            </tr>
+          </thead>
+          <tbody>
+            {flagged.map((f) => (
+              <tr key={f.sap_code}>
+                <td className="mono ps-code">
+                  <Link
+                    to={`/runs/${runId}?${ROW_PARAM}=${encodeURIComponent(rowKey(f.row))}`}
+                    title="Open this SKU on the order plan"
+                  >
+                    {f.sap_code}
+                  </Link>
+                </td>
+                <td className="ps-desc" title={f.description}>
+                  {f.description}
+                </td>
+                <td>
+                  <div className="ps-flag-list">
+                    {f.flags.map((x) => (
+                      <span key={x.label} className="ps-flag-item">
+                        <span className={`chip chip-${x.tone}`}>{x.label}</span>
+                        {x.note && <span className="ps-flag-note">{x.note}</span>}
+                      </span>
+                    ))}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   )
 }
 

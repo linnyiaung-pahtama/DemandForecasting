@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  flaggedSkus,
   monthBars,
   monthRangeLabel,
   nameList,
@@ -206,5 +207,26 @@ describe('poLinesTsv', () => {
     expect(poLinesTsv(lines.slice(1), 'forecast', false, '2026-10-12')).toBe(
       'SAP Code\tDescription\tCartons\tOrder date\n3202111002\titem 3202111002\t7\t2026-10-12',
     )
+  })
+})
+
+describe('flaggedSkus', () => {
+  it('lists each flagged SKU once, with the same rules as the counts, run-outs first', () => {
+    const list = flaggedSkus([
+      sku('1', 'A', { city: 'YGN', status: 'TO_ORDER', runs_out_on: '2026-10-20', runs_out_arrival: '2026-10-26' }),
+      sku('1', 'A', { city: 'MDY', status: 'TO_ORDER', zero_forecast: true }),
+      sku('2', 'A', { city: 'YGN', status: 'NO_DEMAND_DATA' }),
+      sku('2', 'A', { city: 'MDY', status: 'NO_DEMAND_DATA' }),
+      sku('3', 'A', { city: 'YGN', status: 'NO_DEMAND_DATA' }), // demand in Mandalay: not "no demand"
+      sku('3', 'A', { city: 'MDY', status: 'TO_ORDER' }),
+      sku('4', 'A', { city: 'YGN', status: 'HOLDING_NOT_SET' }),
+    ])
+    expect(list.map((f) => [f.sap_code, f.flags.map((x) => x.label)])).toEqual([
+      ['1', ['Runs out before SIT', 'Zero forecast']],
+      ['4', ['Blocked']],
+      ['2', ['No demand']],
+    ])
+    expect(list[0].flags[0].note).toBe('Yangon: runs out 20 Oct, before SIT arriving 26 Oct')
+    expect(list[0].row.city).toBe('YGN') // the link opens the flagged region
   })
 })

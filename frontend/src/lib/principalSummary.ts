@@ -1,4 +1,4 @@
-import { cityLabel, fmtCycleShort, fmtQty, monthLabel } from './format'
+import { cityLabel, fmtCycleShort, fmtDayMonth, fmtQty, monthLabel } from './format'
 import { skuView, summaryView, type PlanMode } from './mode'
 import type { SkuResult, SupplierSummary } from '../types'
 
@@ -60,6 +60,55 @@ export function principalFlags(s: SupplierSummary, runOuts: number): Flag[] {
   return flags
 }
 
+export interface SkuFlag {
+  label: string
+  tone: FlagTone
+  note?: string // which region, and when (run-outs)
+}
+
+export interface FlaggedSku {
+  sap_code: string
+  description: string
+  row: SkuResult // the row the link opens: the first flagged region
+  flags: SkuFlag[]
+}
+
+/**
+ * The SKUs behind a principal's flags, one entry per SAP code, with the rules the counts use: runs out before SIT
+ * or blocked or zero forecast in any region, no demand in every region. Run-outs first, then blocked, then the rest.
+ */
+export function flaggedSkus(skus: SkuResult[]): FlaggedSku[] {
+  const byCode = new Map<string, SkuResult[]>()
+  for (const s of skus) byCode.set(s.sap_code, [...(byCode.get(s.sap_code) ?? []), s])
+  const out: FlaggedSku[] = []
+  for (const [code, rows] of byCode) {
+    const flags: SkuFlag[] = []
+    const where = (r: SkuResult) => (r.city === null ? '' : `${cityLabel(r.city)}: `)
+    const runOuts = rows.filter((r) => r.runs_out_on)
+    if (runOuts.length > 0) {
+      const note = runOuts
+        .map((r) => {
+          const arrives = r.runs_out_arrival ? `, before SIT arriving ${fmtDayMonth(r.runs_out_arrival)}` : ''
+          return `${where(r)}runs out ${fmtDayMonth(r.runs_out_on as string)}${arrives}`
+        })
+        .join('; ')
+      flags.push({ label: 'Runs out before SIT', tone: 'red-solid', note })
+    }
+    const blocked = rows.filter((r) => r.status === 'HOLDING_NOT_SET')
+    if (blocked.length > 0) flags.push({ label: 'Blocked', tone: 'red', note: 'Holding not set' })
+    if (rows.every((r) => r.status === 'NO_DEMAND_DATA')) flags.push({ label: 'No demand', tone: 'grey' })
+    const zero = rows.filter((r) => r.zero_forecast)
+    if (zero.length > 0) {
+      const regions = zero.filter((r) => r.city !== null).map((r) => cityLabel(r.city))
+      flags.push({ label: 'Zero forecast', tone: 'amber', note: regions.length ? regions.join(', ') : undefined })
+    }
+    if (flags.length === 0) continue
+    const first = runOuts[0] ?? blocked[0] ?? zero[0] ?? rows[0]
+    out.push({ sap_code: code, description: first.description, row: first, flags })
+  }
+  const rank = (f: FlaggedSku) => ['red-solid', 'red', 'grey', 'amber'].indexOf(f.flags[0].tone)
+  return out.sort((a, b) => rank(a) - rank(b) || a.sap_code.localeCompare(b.sap_code))
+}
 /** This cycle's (or month's) purchase order in cartons; null when it is not calculated. */
 export function poQty(s: SupplierSummary, mode: PlanMode): number | null {
   return isBlocked(s) ? null : summaryView(s, mode).totalOrderQty

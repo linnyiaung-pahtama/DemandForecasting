@@ -354,3 +354,39 @@ button.ps-more:hover:not(:disabled) {
     padding: 0 12px 12px;
   }
 }
+
+/* The flags cell opens the principal's flagged SKUs. */
+.ps-flags {
+  padding: 2px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+
+.ps-flags:hover .chip {
+  filter: brightness(1.2);
+}
+
+.ps-flagged {
+  margin-top: 14px;
+}
+
+.ps-flag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.ps-flag-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ps-flag-note {
+  font-size: 12px;
+  color: var(--muted);
+}
