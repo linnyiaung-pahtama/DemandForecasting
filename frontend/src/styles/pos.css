@@ -88,6 +88,13 @@
 
 /* ---- Create POs: the principal picker ---- */
 
+.po-pick-actions {
+  display: flex;
+  gap: 16px;
+  padding: 0 22px 6px;
+  font-size: 13px;
+}
+
 .po-pick {
   display: grid;
   gap: 6px;

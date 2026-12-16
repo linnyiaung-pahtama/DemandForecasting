@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import ColumnSwitch, { type ColumnView } from '../components/ColumnSwitch'
 import Icon from '../components/Icon'
 import ModeSwitch from '../components/ModeSwitch'
+import SelectAllButtons from '../components/SelectAllButtons'
 import SkuDetail from '../components/SkuDetail'
 import StatusChip from '../components/StatusChip'
 import QtyText from '../components/QtyText'
@@ -654,6 +655,14 @@ function ColumnsMenu({
       </button>
       <fieldset ref={popRef} id={id} className="op-pop op-columns" hidden={!open}>
         <legend>Show column groups</legend>
+        <div className="op-principals-actions">
+          <SelectAllButtons
+            shown={COLUMN_GROUPS.length}
+            selected={COLUMN_GROUPS.filter((g) => shown[g.key]).length}
+            onSelect={() => onChange(Object.fromEntries(COLUMN_GROUPS.map((g) => [g.key, true])) as typeof shown)}
+            onDeselect={() => onChange(Object.fromEntries(COLUMN_GROUPS.map((g) => [g.key, false])) as typeof shown)}
+          />
+        </div>
         {COLUMN_GROUPS.map((g) => (
           <label key={g.key}>
             <input
@@ -725,12 +734,13 @@ function PrincipalPicker({
           <input type="text" placeholder="Find a principal" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         <div className="op-principals-actions">
-          <button type="button" className="link-button" onClick={pickListed} disabled={listed.length === 0}>
-            {needle === '' ? 'Select all' : `Select ${listed.length} shown`}
-          </button>
-          <button type="button" className="link-button" onClick={() => onChange([])} disabled={picked.length === 0}>
-            Clear
-          </button>
+          <SelectAllButtons
+            shown={listed.length}
+            selected={listed.filter((p) => pickedSet.has(p)).length}
+            searching={needle !== ''}
+            onSelect={pickListed}
+            onDeselect={() => onChange(picked.filter((p) => !listed.includes(p)))}
+          />
         </div>
         <fieldset className="op-principals-list">
           <legend className="visually-hidden">Principals to show</legend>
@@ -815,17 +825,16 @@ function SkuPicker({
           />
         </label>
         <div className="op-principals-actions">
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => set(new Set([...pickedSet, ...listed.map((c) => c.code)]))}
-            disabled={listed.length === 0}
-          >
-            {needle === '' ? 'Select all' : `Select ${listed.length} shown`}
-          </button>
-          <button type="button" className="link-button" onClick={() => onChange([])} disabled={picked.length === 0}>
-            Clear
-          </button>
+          <SelectAllButtons
+            shown={listed.length}
+            selected={listed.filter((c) => pickedSet.has(c.code)).length}
+            searching={needle !== ''}
+            onSelect={() => set(new Set([...pickedSet, ...listed.map((c) => c.code)]))}
+            onDeselect={() => {
+              const off = new Set(listed.map((c) => c.code))
+              set(new Set(picked.filter((code) => !off.has(code))))
+            }}
+          />
         </div>
         <fieldset className="op-principals-list">
           <legend className="visually-hidden">SKUs to show</legend>

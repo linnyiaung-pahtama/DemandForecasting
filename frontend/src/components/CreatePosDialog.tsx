@@ -5,6 +5,7 @@ import { fmtQty } from '../lib/format'
 import { principalOrders } from '../lib/purchaseOrders'
 import type { SkuResult } from '../types'
 import Icon from './Icon'
+import SelectAllButtons from './SelectAllButtons'
 import '../styles/pos.css'
 
 interface Props {
@@ -102,6 +103,14 @@ export default function CreatePosDialog({ runId, skus, onClose }: Props) {
           <Icon name="close" />
         </button>
       </header>
+      <div className="po-pick-actions">
+        <SelectAllButtons
+          shown={principals.length}
+          selected={ticked.size}
+          onSelect={() => setTicked(new Set(principals.map((p) => p.supplier)))}
+          onDeselect={() => setTicked(new Set())}
+        />
+      </div>
       <ul className="po-pick">
         {principals.map((p) => {
           const has = existing.get(p.supplier)

@@ -118,6 +118,17 @@ describe('CreatePosDialog', () => {
     expect(create().disabled).toBe(true)
   })
 
+  it('selects and deselects every principal at once', async () => {
+    show()
+    await waitFor(() => expect((screen.getByRole('checkbox', { name: /Beta/ }) as HTMLInputElement).checked).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }))
+    expect(screen.getAllByRole('checkbox').every((c) => (c as HTMLInputElement).checked)).toBe(true)
+    expect(screen.getByRole('button', { name: 'Create 2 draft POs' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect all' }))
+    expect(screen.getAllByRole('checkbox').some((c) => (c as HTMLInputElement).checked)).toBe(false)
+    expect((screen.getByRole('button', { name: 'Create 0 draft POs' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('cannot create with nothing ticked', async () => {
     show()
     fireEvent.click(await screen.findByRole('checkbox', { name: /Alpha/ }))

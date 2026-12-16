@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { groupByPrincipal, matchesSku, toggleCodes } from '../lib/skuSelection'
 import type { SkuOption } from '../types'
+import SelectAllButtons from './SelectAllButtons'
 
 /** A checkbox that can show "some ticked" (a principal with only part of its SKUs in the plan). */
 function GroupBox({ checked, mixed, label, onChange, disabled }: {
@@ -61,22 +62,14 @@ export default function SkuPicker({ skus, leftOut, onChange, disabled }: {
         <span className="np-skus-count" aria-live="polite">
           {inPlan === skus.length ? `All ${skus.length} SKUs in the plan` : `${inPlan} of ${skus.length} SKUs in the plan`}
         </span>
-        <button
-          type="button"
-          className="link-button"
-          disabled={disabled || shownCodes.every((c) => !leftOut.has(c))}
-          onClick={() => onChange(toggleCodes(leftOut, shownCodes, true))}
-        >
-          {searching ? 'Tick shown' : 'Tick all'}
-        </button>
-        <button
-          type="button"
-          className="link-button"
-          disabled={disabled || shownCodes.every((c) => leftOut.has(c))}
-          onClick={() => onChange(toggleCodes(leftOut, shownCodes, false))}
-        >
-          {searching ? 'Untick shown' : 'Untick all'}
-        </button>
+        <SelectAllButtons
+          shown={shownCodes.length}
+          selected={shownCodes.filter((c) => !leftOut.has(c)).length}
+          searching={searching}
+          disabled={disabled}
+          onSelect={() => onChange(toggleCodes(leftOut, shownCodes, true))}
+          onDeselect={() => onChange(toggleCodes(leftOut, shownCodes, false))}
+        />
       </div>
       {shown.length === 0 ? (
         <p className="np-intro">No SKU matches “{query.trim()}”.</p>

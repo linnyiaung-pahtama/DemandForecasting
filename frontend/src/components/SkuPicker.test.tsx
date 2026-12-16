@@ -44,11 +44,21 @@ describe('SkuPicker', () => {
     expect(screen.getByText('Pai Cheese Ring 10g')).toBeTruthy()
   })
 
-  it('untick all applies only to the SKUs the search shows', () => {
+  it('deselects all, then selects all again', () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<SkuPicker skus={skus} leftOut={new Set()} onChange={onChange} disabled={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect all' }))
+    expect([...onChange.mock.calls[0][0]].sort()).toEqual(['3102111001', '4801111001', '4801111002'])
+    rerender(<SkuPicker skus={skus} leftOut={new Set(onChange.mock.calls[0][0])} onChange={onChange} disabled={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }))
+    expect([...onChange.mock.calls[1][0]]).toEqual([])
+  })
+
+  it('deselect applies only to the SKUs the search shows', () => {
     const onChange = vi.fn()
     render(<SkuPicker skus={skus} leftOut={new Set()} onChange={onChange} disabled={false} />)
     fireEvent.change(screen.getByPlaceholderText(/Search by SAP code/), { target: { value: 'ring' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Untick shown' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect 1 shown' }))
     expect([...onChange.mock.calls[0][0]]).toEqual(['4801111001'])
   })
 })
