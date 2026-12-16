@@ -25,7 +25,7 @@ interface Props {
 
 /**
  * The white band on every run page: breadcrumb, title, what the run holds, its input files, the run actions and
- * the tabs (Order plan, Principal summary, Commits, Inputs and warnings).
+ * the tabs (Plan, Principal summary, Commits, Inputs and warnings).
  */
 export default function RunHeader({
   run,
@@ -243,7 +243,7 @@ export default function RunHeader({
         </div>
         <nav className="run-tabs" aria-label="Plan sections">
           <NavLink to={`${base}${q}`} end>
-            Order plan
+            Plan
           </NavLink>
           <NavLink to={`${base}/suppliers${q}`}>Principal summary</NavLink>
           <NavLink to={`${base}/commits${q}`}>

@@ -47,6 +47,19 @@ function show(run: RunRecord, handlers: { onSave?: () => void; onSubmit?: () => 
 
 afterEach(cleanup)
 
+describe('RunHeader tabs', () => {
+  it('names the tabs Plan, Principal summary, Commits, Inputs and warnings', () => {
+    show(plan({}))
+    const tabs = screen.getByRole('navigation', { name: 'Plan sections' }).querySelectorAll('a')
+    expect([...tabs].map((a) => a.textContent?.replace(/\d+/g, '').trim())).toEqual([
+      'Plan',
+      'Principal summary',
+      'Commits',
+      'Inputs and warnings',
+    ])
+  })
+})
+
 describe('RunHeader settings note', () => {
   it('says which principals’ settings changed since the plan was calculated', () => {
     show(plan({ saved_at: '2026-12-16T10:05:00', settings_changed: ['CFC', 'Nestle'] }))
