@@ -274,6 +274,8 @@ export interface RunRecord extends RunListItem {
   version?: PlanVersion
   // Principals whose settings changed since the plan was calculated; empty once submitted. Recalculate to use them.
   settings_changed?: string[]
+  // The other plan for this plan date that is submitted; null if none (or this one is). Only one per date is.
+  date_submitted_by?: number | null
 }
 
 export type PlanVersion = 'original' | 'updated'

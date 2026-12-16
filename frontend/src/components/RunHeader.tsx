@@ -47,6 +47,8 @@ export default function RunHeader({
   const [confirming, setConfirming] = useState(false)
   const [creatingPos, setCreatingPos] = useState(false)
   const submitted = run.submitted_at ?? null
+  // Only one plan per plan date is submitted: the one that already is, if it's another plan.
+  const heldBy = submitted ? null : (run.date_submitted_by ?? null)
   // A working copy until saved: Plans doesn't list it, and it can't be submitted or ordered from.
   const saved = run.saved_at != null
   const result = run.result
@@ -150,6 +152,12 @@ export default function RunHeader({
                 </button>
               </div>
             )}
+            {!submitted && heldBy !== null && (
+              <div className="muted">
+                <Link to={`/runs/${heldBy}`}>Plan #{heldBy}</Link> is already submitted for this plan date, so this
+                plan can’t be submitted. Only one plan per plan date is submitted.
+              </div>
+            )}
             {!submitted && (run.settings_changed?.length ?? 0) > 0 && (
               <div className="muted" role="status">
                 Principal settings changed since this plan was calculated ({nameList(run.settings_changed ?? [])}).
@@ -210,7 +218,13 @@ export default function RunHeader({
                   </button>
                 )}
                 {saved && !submitted && (
-                  <button type="button" className="large" onClick={() => setConfirming(true)} disabled={busy || submitting}>
+                  <button
+                    type="button"
+                    className="large"
+                    onClick={() => setConfirming(true)}
+                    disabled={busy || submitting || heldBy !== null}
+                    title={heldBy !== null ? `Plan #${heldBy} is already submitted for this plan date.` : undefined}
+                  >
                     <Icon name="check" />
                     {submitting ? 'Submitting…' : 'Submit'}
                   </button>

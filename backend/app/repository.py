@@ -207,11 +207,23 @@ class Repository:
             return cur.rowcount
 
     def submit_run(self, run_id: int) -> bool:
-        """Mark a plan as submitted now (Myanmar time). False if it is missing or was already submitted."""
+        """Mark a plan as submitted now (Myanmar time). False if it is missing, was already submitted, or another plan
+        for its plan date is submitted: only one plan per plan date is. The lock keeps two submits from both passing."""
         with self._conn() as conn:
-            cur = conn.execute("UPDATE runs SET submitted_at = %s WHERE id = %s AND submitted_at IS NULL",
-                               (_now(), run_id))
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext('runs.submit'))")
+            cur = conn.execute(
+                "UPDATE runs r SET submitted_at = %s WHERE r.id = %s AND r.submitted_at IS NULL AND NOT EXISTS"
+                " (SELECT 1 FROM runs o WHERE o.plan_date = r.plan_date AND o.submitted_at IS NOT NULL AND o.id <> r.id)",
+                (_now(), run_id))
             return cur.rowcount == 1
+
+    def submitted_for_date(self, plan_date: date, except_id: int) -> int | None:
+        """The submitted plan for this plan date, other than the given plan; None if there is none."""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT id FROM runs WHERE plan_date = %s AND submitted_at IS NOT NULL AND id <> %s ORDER BY id LIMIT 1",
+                (plan_date.isoformat(), except_id)).fetchone()
+        return row["id"] if row else None
 
     def delete_run(self, run_id: int) -> bool:
         """Delete a plan that was never submitted. False if it is missing or was submitted (submitted plans stay)."""

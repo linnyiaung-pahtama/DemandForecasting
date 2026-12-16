@@ -190,7 +190,9 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                                       "result": drop_monthly_order_plan(result),
                                       "edit_count": len(edits), "edit_log": log,
                                       "version": "updated" if updated else "original",
-                                      "settings_changed": [] if run.submitted_at else settings_changed(run.result)})
+                                      "settings_changed": [] if run.submitted_at else settings_changed(run.result),
+                                      "date_submitted_by": None if run.submitted_at
+                                      else repo.submitted_for_date(run.plan_date, run.id)})
 
     def settings_changed(result: HoldingPlan) -> list[str]:
         """Principals whose current settings differ from those the plan was calculated with. A setting the plan
@@ -312,9 +314,15 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
 
     @app.post("/api/runs/{run_id}/submit", response_model=RunRecord)
     def submit(run_id: int) -> RunRecord:
-        ensure_saved(get_run_or_404(run_id), "submit")
-        if not repo.submit_run(run_id):   # the plan exists, so it was submitted already
-            submitted = get_run_or_404(run_id).submitted_at
+        run = get_run_or_404(run_id)
+        ensure_saved(run, "submit")
+        if not repo.submit_run(run_id):   # the plan exists: it, or another plan for its date, is submitted already
+            run = get_run_or_404(run_id)
+            if run.date_submitted_by is not None:
+                raise HTTPException(status_code=409, detail=(
+                    f"Plan {run.date_submitted_by} for {_day(run.plan_date)} is already submitted. "
+                    "Only one plan per plan date can be submitted."))
+            submitted = run.submitted_at
             raise HTTPException(status_code=409,
                                 detail=f"Plan {run_id} was already submitted on {_when(submitted)}.")
         repo.add_audit("Plan submitted", f"Plan {run_id}", run_id)

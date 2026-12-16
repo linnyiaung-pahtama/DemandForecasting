@@ -60,6 +60,18 @@ describe('RunHeader tabs', () => {
   })
 })
 
+describe('RunHeader one submitted plan per date', () => {
+  it('turns Submit off and links to the plan already submitted for the date', () => {
+    show(plan({ saved_at: '2026-12-16T10:05:00', date_submitted_by: 261216090000 }))
+    const submit = screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement
+    expect(submit.disabled).toBe(true)
+    expect(screen.getByText(/is already submitted for this plan date/).textContent).toMatch(
+      /Plan #261216090000 is already submitted for this plan date, so this plan can’t be submitted\./,
+    )
+    expect(screen.getByRole('link', { name: 'Plan #261216090000' }).getAttribute('href')).toBe('/runs/261216090000')
+  })
+})
+
 describe('RunHeader settings note', () => {
   it('says which principals’ settings changed since the plan was calculated', () => {
     show(plan({ saved_at: '2026-12-16T10:05:00', settings_changed: ['CFC', 'Nestle'] }))

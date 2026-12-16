@@ -408,6 +408,8 @@ class RunRecord(RunListItem):
     version: Literal["original", "updated"] = "original"
     # Principals whose settings changed since this plan was calculated (empty once submitted): recalculate to use them.
     settings_changed: list[str] = []
+    # The other plan for this plan date that is submitted (None once this one is): only one plan per date is.
+    date_submitted_by: int | None = None
 
 
 class SupplierSummary(BaseModel):
