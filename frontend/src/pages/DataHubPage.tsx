@@ -118,11 +118,18 @@ export default function DataHubPage() {
 
         <section className="card dh-card" aria-labelledby="dh-templates">
           <h2 id="dh-templates">Templates</h2>
-          <p className="dh-sub">Blank input files with a sheet on how to fill them. The sales file comes from the ERP.</p>
+          <p className="dh-sub">
+            Blank input files with a sheet on how to fill them, each with a sample filled in with made-up SKUs. The sales
+            file comes from the ERP.
+          </p>
           <ul className="dh-links">
             {TEMPLATES.map(([name, kind]) => (
               <li key={kind}>
                 <a href={`/api/templates/${kind}`}>{name}</a>
+                {' · '}
+                <a href={`/api/templates/${kind}/sample`} aria-label={`${name} sample`}>
+                  sample
+                </a>
               </li>
             ))}
           </ul>

@@ -8,6 +8,7 @@ import {
   plural,
   SLOTS,
   slotFact,
+  sampleUrl,
   templateUrl,
   slotState,
   slotWarnings,
@@ -210,6 +211,18 @@ describe('templateUrl', () => {
       ['pg', '/api/templates/pg'],
       ['pdg', '/api/templates/pdg'],
       ['sit', '/api/templates/sit'],
+    ])
+  })
+})
+
+describe('sampleUrl', () => {
+  it('offers a filled-in sample next to each template', () => {
+    expect(SLOTS.map((s) => [s.key, sampleUrl(s.key)])).toEqual([
+      ['data', '/api/templates/forecast/sample'],
+      ['sales', null],
+      ['pg', '/api/templates/pg/sample'],
+      ['pdg', '/api/templates/pdg/sample'],
+      ['sit', '/api/templates/sit/sample'],
     ])
   })
 })

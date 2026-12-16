@@ -27,6 +27,12 @@ export function templateUrl(key: SlotKey): string | null {
   return kind === null ? null : `/api/templates/${kind}`
 }
 
+/** Where to download the template filled with made-up sample SKUs, or null when the file has no template. */
+export function sampleUrl(key: SlotKey): string | null {
+  const template = templateUrl(key)
+  return template === null ? null : `${template}/sample`
+}
+
 /**
  * A file slot's state: nothing chosen, chosen but not read yet (waiting for the other files, or for a file with a
  * problem to be replaced), being read, read cleanly, read with file-level warnings, or the file that could not be read.

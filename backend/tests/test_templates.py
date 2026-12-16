@@ -12,7 +12,7 @@ from app.months import next_months
 from app.parsing import parse_input
 from app.sit import parse_sit
 from app.stock import parse_pdg, parse_pg
-from app.templates import build_template
+from app.templates import build_sample, build_template
 from app.weekly import forecast_weeks
 from tests.helpers import make_sales_workbook
 
@@ -130,3 +130,76 @@ def test_filled_templates_pass_the_new_plan_check(client):
     }
     res = client.post("/api/inspect", files={k: (f"{k}.xlsx", v) for k, v in files.items()})
     assert res.status_code == 200, res.text
+
+
+# ---- Samples: the templates filled with made-up SKUs, to show how each file is filled in ----------------------------
+
+SAMPLE_CODES = {"9999900001", "9999900002", "9999900003", "9999900004"}
+
+
+def test_sales_forecast_sample_reads_cleanly_with_made_up_skus():
+    name, content = build_sample("forecast", TODAY)
+    assert name == "Sales Forecast sample.xlsx"
+    parsed = parse_input(content)
+    assert parsed.warnings == [] and parsed.mtd_month == "2026-12"
+    assert {s.sap_code for s in parsed.skus} == SAMPLE_CODES
+    assert {s.supplier for s in parsed.skus} == {"Sample Principal A", "Sample Principal B"}
+    assert all(s.description.startswith("Sample ") and s.packing_size for s in parsed.skus)
+    for sku in parsed.skus:   # a forecast in both regions for all 12 months
+        for city in ("YGN", "MDY"):
+            assert list(sku.cities[city].weekly) == next_months("2026-12", 12)
+            assert all(v > 0 for v in sku.cities[city].forecast.values())
+
+
+def test_pg_sample_has_principal_a_stock_in_both_regions():
+    name, content = build_sample("pg", TODAY)
+    assert name == "PG Expiry Check sample.xlsx"
+    report = parse_pg(content)
+    assert report.warnings == []
+    assert {l.code for l in report.lines} == {"9999900001", "9999900002"}
+    assert {l.city for l in report.lines} == {"YGN", "MDY"} and {l.sellable for l in report.lines} == {True, False}
+
+
+def test_pdg_sample_has_principal_b_stock_in_pieces():
+    name, content = build_sample("pdg", TODAY)
+    assert name == "PDG Stock List sample.xlsx"
+    report = parse_pdg(content)
+    assert report.warnings == []
+    assert {l.code for l in report.lines} == {"9999900003", "9999900004"}
+    assert {l.city for l in report.lines} == {"YGN", "MDY"} and {l.sellable for l in report.lines} == {True, False}
+    assert all(float(l.cartons).is_integer() for l in report.lines)   # Bin_Qty a whole number of cartons
+
+
+def test_sit_sample_has_arrivals_in_both_regions():
+    name, content = build_sample("sit", TODAY)
+    assert name == "Stock in Transit sample.xlsx"
+    report = parse_sit(content)
+    assert report.warnings == []
+    assert {l.code for l in report.lines} <= SAMPLE_CODES and {l.city for l in report.lines} == {"YGN", "MDY"}
+
+
+def test_samples_say_they_are_made_up():
+    for kind in ("forecast", "pg", "pdg", "sit"):
+        notes = load_workbook(BytesIO(build_sample(kind, TODAY)[1]))["How to fill"]
+        assert "made-up" in notes["A1"].value and "template" in notes["A1"].value, kind
+
+
+def test_sample_download(client):
+    res = client.get("/api/templates/pg/sample")
+    assert res.status_code == 200
+    assert res.headers["content-disposition"] == 'attachment; filename="PG Expiry Check sample.xlsx"'
+    assert parse_pg(res.content).lines
+    assert client.get("/api/templates/sales/sample").status_code == 404
+
+
+def test_the_four_samples_make_a_plan_together(client):
+    """The four samples plus an Actual Sales file for the same SKUs read together without an error."""
+    files = {kind: build_sample(kind, TODAY)[1] for kind in ("forecast", "pg", "pdg", "sit")}
+    sales = make_sales_workbook([["PG", "Yangon", "P", "B", code, "x", 2026, m, 240, 0]
+                                 for code in sorted(SAMPLE_CODES) for m in ("Sep", "Oct", "Nov")])
+    res = client.post("/api/inspect", files={
+        "data_file": ("f.xlsx", files["forecast"]), "pg_file": ("pg.xlsx", files["pg"]),
+        "pdg_file": ("pdg.xlsx", files["pdg"]), "sit_file": ("sit.xlsx", files["sit"]),
+        "sales_file": ("s.xlsx", sales)})
+    assert res.status_code == 200, res.text
+

@@ -54,6 +54,9 @@ describe('DataHubPage', () => {
     expect(await within(history).findByText('3 months')).toBeTruthy()
     expect(within(history).getByText('Jul 2026 to Sep 2026')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Stock in Transit' }).getAttribute('href')).toBe('/api/templates/sit')
+    expect(screen.getByRole('link', { name: 'Stock in Transit sample' }).getAttribute('href')).toBe(
+      '/api/templates/sit/sample',
+    )
     const stored = screen.getByRole('region', { name: 'Stored' })
     expect(await within(stored).findByText('Purchase orders')).toBeTruthy()
     expect(stored.textContent).toMatch(/Plans2.*Purchase orders1.*Principals3.*Audit trail lines4/)

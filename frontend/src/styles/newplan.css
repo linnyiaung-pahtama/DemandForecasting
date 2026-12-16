@@ -287,7 +287,7 @@
   border-radius: inherit;
 }
 
-/* The template link sits above that stretched label, so it still downloads. */
+/* The template and sample links sit above that stretched label, so they still download. */
 .np-template {
   position: relative;
   z-index: 1;

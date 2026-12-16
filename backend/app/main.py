@@ -31,7 +31,7 @@ from app.scenario import ScenarioRequest, ScenarioResult, run_scenario
 from app.sit import SIT_NAME, apply_sit, parse_sit
 from app.stock import PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg
 from app.summary import summarize_suppliers
-from app.templates import build_template
+from app.templates import build_sample, build_template
 
 Version = Literal["original", "updated"]   # a submitted plan as submitted, or with its edits
 MIN_HOLDING, MAX_HOLDING = 15, 720  # days (half a month to 24 months)
@@ -397,6 +397,16 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             filename, content = build_template(kind, now_myanmar().date())
         except KeyError:
             raise HTTPException(status_code=404, detail="No template for that file") from None
+        return Response(content=content, media_type=XLSX_MEDIA_TYPE,
+                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+    @app.get("/api/templates/{kind}/sample")
+    def template_sample(kind: str):
+        """The template for kind filled with made-up sample SKUs, to show how the file is filled in."""
+        try:
+            filename, content = build_sample(kind, now_myanmar().date())
+        except KeyError:
+            raise HTTPException(status_code=404, detail="No sample for that file") from None
         return Response(content=content, media_type=XLSX_MEDIA_TYPE,
                         headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 

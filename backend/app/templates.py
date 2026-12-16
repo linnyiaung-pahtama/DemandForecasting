@@ -1,6 +1,9 @@
 """Blank templates for the inputs the planners prepare themselves: the Sales Forecast file, the two stock reports and
 the Stock in Transit file (the Actual Sales file is a system export, so it has none). Each template has exactly the
-layout and headers its parser looks for, dated from the day it is downloaded, and no data rows."""
+layout and headers its parser looks for, dated from the day it is downloaded, and no data rows.
+
+Each also has a sample: the same file filled with made-up SKUs (codes 99999…, "Sample" names) to show how it is
+filled in. The four samples match each other, so together they make a small plan."""
 import calendar
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -141,6 +144,108 @@ def _sit(wb: Workbook, today: date) -> None:
     ])
 
 
+# ---- Samples ---------------------------------------------------------------------------------------------------------
+
+# (SAP code, principal, description, UOM, weekly cartons in Yangon, in Mandalay). Principal A is PG, B is PDG.
+_SAMPLE_SKUS = [
+    ("9999900001", "Sample Principal A", "Sample Green Tea 20 bags", 24, 12, 5),
+    ("9999900002", "Sample Principal A", "Sample Coffee Mix 30 sticks", 12, 8, 3),
+    ("9999900003", "Sample Principal B", "Sample Red Wine 750 ml", 6, 4, 2),
+    ("9999900004", "Sample Principal B", "Sample Chili Sauce 300 g", 24, 10, 4),
+]
+
+
+def _rows(ws: Worksheet, first_row: int, rows: list[list]) -> None:
+    for r, values in enumerate(rows, start=first_row):
+        for c, v in enumerate(values, start=1):
+            if v is not None:
+                ws.cell(row=r, column=c, value=v)
+
+
+def _headers(ws: Worksheet, row: int) -> list[str]:
+    return [str(c.value) for c in ws[row]]
+
+
+def _sample_forecast(wb: Workbook, today: date) -> None:
+    """Every week of every month for both regions: the SKU's weekly cartons, a little higher in alternate months."""
+    ws = wb["Data"]
+    headers = _headers(ws, 2)
+    weeks = [h for h in headers if " IMS week " in h]
+    half = len(weeks) // 2   # Yangon's weeks, then Mandalay's
+
+    def week_value(base: int, header: str) -> int:
+        month_index = list(dict.fromkeys(w.rsplit(" week ", 1)[0] for w in weeks[:half])).index(
+            header.rsplit(" week ", 1)[0])
+        return base + (month_index % 2) * max(1, base // 4)
+
+    rows = []
+    for code, principal, description, uom, ygn, mdy in _SAMPLE_SKUS:
+        rows.append([code, principal, description, uom, (ygn + mdy) * 2,
+                     *[week_value(ygn, w) for w in weeks[:half]], *[week_value(mdy, w) for w in weeks[half:]]])
+    _rows(ws, 3, rows)
+
+
+def _sample_pg(wb: Workbook, today: date) -> None:
+    """Principal A's stock: Yangon and Mandalay branches (Taunggyi counts as Mandalay) and a non-sellable line."""
+    _rows(wb[PG_NAME], 2, [
+        ["9999900001", "Yangon", "Sellable", 40],
+        ["9999900001", "Mandalay", "Sellable", 15],
+        ["9999900001", "Yangon", "Non-Sellable", 2],
+        ["9999900002", "Yangon", "Sellable", 25],
+        ["9999900002", "Taunggyi", "Sellable", 6],
+    ])
+
+
+def _sample_pdg(wb: Workbook, today: date) -> None:
+    """Principal B's stock in pieces (Bin_Qty) with pieces per carton (U_Ratio), and a non-sellable line."""
+    _rows(wb[PDG_NAME], 2, [
+        ["9999900003", "Yangon", 120, 6, None],
+        ["9999900003", "Mandalay", 36, 6, None],
+        ["9999900004", "Yangon", 480, 24, None],
+        ["9999900004", "Yangon", 48, 24, "Non"],
+    ])
+
+
+def _sample_sit(wb: Workbook, today: date) -> None:
+    """A few deliveries: this month and next, in both regions."""
+    ws = wb[SIT_NAME.removesuffix(" file")]
+    headers = _headers(ws, 2)
+    first = next(i for i, h in enumerate(headers) if h.endswith(" Arrival"))
+    half = sum(1 for h in headers if h.endswith(" Arrival")) // 2
+    ygn, mdy = first, first + half   # where each region's arrival columns start (same names in both)
+    month = f"{today.year:04d}-{today.month:02d}"
+    this, after = (_mon(m) for m in next_months(month, 2))
+
+    def column(start: int, label: str) -> int:
+        return headers.index(label, start) + 1
+
+    deliveries = [  # (SAP code, description, region's first column, header, cartons)
+        ("9999900001", "Sample Green Tea 20 bags", ygn, f"{this} W3 Arrival", 30),
+        ("9999900003", "Sample Red Wine 750 ml", mdy, f"{after} W1 Arrival", 12),
+        ("9999900004", "Sample Chili Sauce 300 g", ygn, f"{after} W2 Arrival", 20),
+    ]
+    for r, (code, description, start, label, cartons) in enumerate(deliveries, start=3):
+        ws.cell(row=r, column=1, value=code)
+        ws.cell(row=r, column=2, value=description)
+        ws.cell(row=r, column=column(start, label), value=cartons)
+
+
+def _sample_note(wb: Workbook, name: str) -> None:
+    """The sample's How to fill sheet starts by saying the data is made up."""
+    ws = wb["How to fill"]
+    ws.insert_rows(1, 2)
+    ws.cell(row=1, column=1, value=f"This is a sample: the SKUs and numbers are made-up, to show how the {name} is "
+                                   "filled in. Use the template for your real data.")
+    ws.cell(row=1, column=1).font = _BOLD
+
+
+_SAMPLES: dict[str, Callable[[Workbook, date], None]] = {
+    "forecast": _sample_forecast,
+    "pg": _sample_pg,
+    "pdg": _sample_pdg,
+    "sit": _sample_sit,
+}
+
 _BUILDERS: dict[str, tuple[str, Callable[[Workbook, date], None]]] = {
     "forecast": ("Sales Forecast", _sales_forecast),
     "pg": (PG_NAME, _pg),
@@ -157,3 +262,16 @@ def build_template(kind: str, today: date) -> tuple[str, bytes]:
     out = BytesIO()
     wb.save(out)
     return f"{name} template.xlsx", out.getvalue()
+
+
+def build_sample(kind: str, today: date) -> tuple[str, bytes]:
+    """(file name, .xlsx bytes) of the template for kind filled with the made-up sample SKUs; KeyError for any other
+    kind."""
+    name, build = _BUILDERS[kind]
+    wb = Workbook()
+    build(wb, today)
+    _SAMPLES[kind](wb, today)
+    _sample_note(wb, name)
+    out = BytesIO()
+    wb.save(out)
+    return f"{name} sample.xlsx", out.getvalue()

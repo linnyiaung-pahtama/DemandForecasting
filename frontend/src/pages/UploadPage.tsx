@@ -19,6 +19,7 @@ import {
   slotState,
   slotWarnings,
   splitInspectWarnings,
+  sampleUrl,
   templateUrl,
   type Slot,
   type SlotKey,
@@ -115,6 +116,7 @@ function FileSlot({
   const inputId = useId()
   const [dragging, setDragging] = useState(false)
   const template = templateUrl(slot.key)
+  const sample = sampleUrl(slot.key)
 
   function onDragOver(e: DragEvent) {
     if (disabled || !e.dataTransfer.types.includes('Files')) return
@@ -180,6 +182,13 @@ function FileSlot({
           <a className="np-template" href={template} download>
             <Icon name="download" size={13} />
             Template
+            <span className="visually-hidden"> for {slot.label}</span>
+          </a>
+        )}
+        {sample && (
+          <a className="np-template" href={sample} download>
+            <Icon name="download" size={13} />
+            Sample
             <span className="visually-hidden"> for {slot.label}</span>
           </a>
         )}
