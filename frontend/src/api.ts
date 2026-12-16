@@ -158,7 +158,7 @@ export function submitRun(id: number): Promise<RunRecord> {
   return request<RunRecord>(`/api/runs/${id}/submit`, { method: 'POST' })
 }
 
-/** Delete a plan that was never submitted (a submitted plan is refused with a 409). */
+/** Delete a plan, draft or submitted (refused with a 409 while POs made from it exist). */
 export function deleteRun(id: number): Promise<void> {
   return request<void>(`/api/runs/${id}`, { method: 'DELETE' })
 }

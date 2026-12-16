@@ -226,10 +226,17 @@ class Repository:
         return row["id"] if row else None
 
     def delete_run(self, run_id: int) -> bool:
-        """Delete a plan that was never submitted. False if it is missing or was submitted (submitted plans stay)."""
+        """Delete a plan, draft or submitted, with its order edits. False if it is missing or has purchase orders,
+        which must be deleted first. Its PO numbering is kept, so a PO number is never used twice."""
         with self._conn() as conn:
-            cur = conn.execute("DELETE FROM runs WHERE id = %s AND submitted_at IS NULL", (run_id,))
-            return cur.rowcount == 1
+            cur = conn.execute(
+                "DELETE FROM runs WHERE id = %s AND NOT EXISTS (SELECT 1 FROM purchase_orders WHERE run_id = %s)",
+                (run_id, run_id))
+            if cur.rowcount != 1:
+                return False
+            conn.execute("DELETE FROM plan_edits WHERE run_id = %s", (run_id,))
+            conn.execute("DELETE FROM plan_edit_log WHERE run_id = %s", (run_id,))
+            return True
 
     def latest_run_id(self) -> int | None:
         with self._conn() as conn:

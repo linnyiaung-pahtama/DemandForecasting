@@ -60,12 +60,32 @@ describe('Plans page', () => {
     )
   })
 
-  it('offers Delete only on plans that were not submitted', async () => {
+  it('offers Delete on submitted plans too, with a stronger warning', async () => {
     show()
-    const draft = await screen.findByRole('article', { name: 'Plan 2' })
-    const submitted = screen.getByRole('article', { name: 'Plan 1' })
-    expect(within(draft).getByRole('button', { name: 'Delete plan 2' })).toBeTruthy()
-    expect(within(submitted).queryByRole('button', { name: /Delete/ })).toBeNull()
+    const submitted = await screen.findByRole('article', { name: 'Plan 1' })
+    fireEvent.click(within(submitted).getByRole('button', { name: 'Delete plan 1' }))
+    expect(within(submitted).getByText(/^Delete this submitted plan\?/).textContent).toBe(
+      'Delete this submitted plan? Its submitted orders and their edits go with it. This can’t be undone.',
+    )
+  })
+
+  it('shows why the server kept a plan, and keeps its card', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'DELETE') {
+          const detail = 'Plan 1 has 1 purchase order (PO-1-1). Delete it on Purchase orders first, then delete the plan.'
+          return new Response(JSON.stringify({ detail }), { status: 409, headers: { 'Content-Type': 'application/json' } })
+        }
+        return new Response(JSON.stringify([plan(2), plan(1, '2026-12-10T10:00:00')]), { status: 200 })
+      }),
+    )
+    show()
+    const submitted = await screen.findByRole('article', { name: 'Plan 1' })
+    fireEvent.click(within(submitted).getByRole('button', { name: 'Delete plan 1' }))
+    fireEvent.click(within(submitted).getByRole('button', { name: 'Yes, delete plan 1' }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Delete it on Purchase orders first/)
+    expect(screen.getByRole('article', { name: 'Plan 1' })).toBeTruthy()
   })
 
   it('asks before deleting, then removes the plan', async () => {

@@ -311,12 +311,18 @@
   border-color: var(--danger);
 }
 
+/* The question wraps instead of pushing the buttons out of the card (a submitted plan's warning is long). */
 .rn-confirm {
+  flex: 1 1 auto;
   align-items: center;
+  min-width: 0;
 }
 
 .rn-confirm-text {
+  flex: 1 1 auto;
+  min-width: 0;
   margin-right: 4px;
+  text-align: right;
   font-size: 13px;
   font-weight: 600;
   color: var(--danger);

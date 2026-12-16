@@ -402,7 +402,7 @@ plan** on its header. Plans and the plan pickers list saved plans only; Submit n
 Working copies older than a day are deleted when the next plan is calculated. The first start after the update adds
 the column and counts every existing plan as saved.
 
-**Submitted plans** have their submission time in `runs.submitted_at` (Myanmar time, ISO text like `created_at`; empty until submitted). The first start after the update adds the column; existing runs start as not submitted.
+**Submitted plans** have their submission time in `runs.submitted_at` (Myanmar time, ISO text like `created_at`; empty until submitted). The first start after the update adds the column; existing runs start as not submitted. Only one plan per plan date can be submitted. **Delete** on Plans works on draft and submitted plans (a submitted one asks more firmly) and takes the plan's order edits with it; a plan that POs were made from stays until those POs are deleted on Purchase orders.
 
 **Moving from the old SQLite file.** Up to version 8 the tool kept everything in `backend/data/orderplan.db`. To move it into PostgreSQL once, stop the backend, set the settings above, and from `backend/` run:
 

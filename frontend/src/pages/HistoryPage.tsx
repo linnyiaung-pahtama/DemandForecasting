@@ -40,7 +40,8 @@ function InputFiles({ run }: { run: RunListItem }) {
 
 /**
  * One plan on the timeline: a glowing dot on the line, and a card with its number, facts, file names and buttons.
- * Delete (only on a plan that was never submitted) asks once more on the card before anything is deleted.
+ * Delete asks once more on the card before anything is deleted, more firmly for a submitted plan. The server keeps a
+ * plan that POs were made from; the page then shows why.
  */
 function PlanCard({
   run: r,
@@ -103,7 +104,11 @@ function PlanCard({
           </span>
           {confirming ? (
             <span className="rn-actions rn-confirm" role="group" aria-label={`Delete plan ${r.id}`}>
-              <span className="rn-confirm-text">Delete this plan? This can&apos;t be undone.</span>
+              <span className="rn-confirm-text">
+                {r.submitted_at
+                  ? 'Delete this submitted plan? Its submitted orders and their edits go with it. This can’t be undone.'
+                  : 'Delete this plan? This can’t be undone.'}
+              </span>
               <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={deleting}>
                 Cancel
               </button>
@@ -129,16 +134,14 @@ function PlanCard({
                 <Icon name="download" size={14} />
                 Excel
               </a>
-              {!r.submitted_at && (
-                <button
-                  type="button"
-                  className="btn rn-delete"
-                  onClick={() => setConfirming(true)}
-                  aria-label={`Delete plan ${r.id}`}
-                >
-                  Delete
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn rn-delete"
+                onClick={() => setConfirming(true)}
+                aria-label={`Delete plan ${r.id}`}
+              >
+                Delete
+              </button>
             </span>
           )}
         </div>

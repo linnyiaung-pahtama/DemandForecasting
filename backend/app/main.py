@@ -330,10 +330,19 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
 
     @app.delete("/api/runs/{run_id}", status_code=204)
     def delete_run(run_id: int) -> Response:
-        """Delete a draft plan from Plans. A submitted plan is frozen and can't be deleted."""
-        ensure_not_submitted(get_run_or_404(run_id), "deleted")
-        repo.delete_run(run_id)
-        repo.add_audit("Plan deleted", f"Plan {run_id}", run_id)
+        """Delete a plan from Plans, draft or submitted, with its order edits. A plan that POs were made from stays
+        until they are deleted, so no PO is left without its plan."""
+        run = get_run_or_404(run_id)
+        pos = [p.id for p in repo.list_pos() if p.run_id == run_id]
+        if pos or not repo.delete_run(run_id):
+            pos = pos or [p.id for p in repo.list_pos() if p.run_id == run_id]
+            if not pos:   # deleted meanwhile by someone else
+                raise HTTPException(status_code=404, detail=f"Run {run_id} not found.")
+            raise HTTPException(status_code=409, detail=(
+                f"Plan {run_id} has {_count(len(pos), 'purchase order')} "
+                f"({', '.join(sorted(pos, key=lambda p: int(p.rsplit('-', 1)[1]))[:3])}{f' and {len(pos) - 3} more' if len(pos) > 3 else ''}). "
+                f"Delete {'it' if len(pos) == 1 else 'them'} on Purchase orders first, then delete the plan."))
+        repo.add_audit("Plan deleted", f"Plan {run_id}" + (" (submitted)" if run.submitted_at else ""), run_id)
         return Response(status_code=204)
 
     @app.post("/api/runs/{run_id}/recalculate", response_model=RunRecord)
