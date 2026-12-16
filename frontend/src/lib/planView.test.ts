@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buChoices,
+  busLabel,
   principalsLabel,
   skuChoices,
   skusLabel,
@@ -294,5 +296,25 @@ describe('skusLabel', () => {
 
   it('counts two or more', () => {
     expect(skusLabel(['1', '2'])).toBe('2 SKUs')
+  })
+})
+
+describe('buChoices', () => {
+  it('lists PG and PDG with their rows (a PG + PDG row counts in both), and No BU only when some row has none', () => {
+    const rows = [{ bu: 'PG' }, { bu: 'PG' }, { bu: 'PDG' }, { bu: 'PG + PDG' }, { bu: null }, {}] as SkuResult[]
+    expect(buChoices(rows)).toEqual([
+      { key: 'PG', label: 'PG', rows: 3 },
+      { key: 'PDG', label: 'PDG', rows: 2 },
+      { key: 'NONE', label: 'No BU', rows: 2 },
+    ])
+    expect(buChoices([{ bu: 'PDG' }] as SkuResult[]).map((c) => c.key)).toEqual(['PG', 'PDG'])
+  })
+})
+
+describe('busLabel', () => {
+  it('reads "All BUs", or the picked BUs by name', () => {
+    expect(busLabel([])).toBe('All BUs')
+    expect(busLabel(['PDG'])).toBe('PDG')
+    expect(busLabel(['PG', 'NONE'])).toBe('PG, No BU')
   })
 })

@@ -44,6 +44,9 @@ import {
   type WeekArrivals,
 } from '../lib/mode'
 import {
+  buChoices,
+  busLabel,
+  type BuChoice,
   principalsLabel,
   skuChoices,
   skusLabel,
@@ -76,12 +79,6 @@ import { qtyFor, readUnit, UNIT_KEY, type Qty, type QtyUnit } from '../lib/units
 import { usePlanMode } from '../lib/usePlanMode'
 import type { City, HoldingPlan, MonthPlan, RunRecord, SkuResult } from '../types'
 import '../styles/plan.css'
-
-const BUS: { bu: 'PG' | 'PDG' | null; label: string }[] = [
-  { bu: null, label: 'All BUs' },
-  { bu: 'PG', label: 'PG' },
-  { bu: 'PDG', label: 'PDG' },
-]
 
 const REGIONS: { city: City | null; label: string }[] = [
   { city: null, label: 'Both regions' },
@@ -144,7 +141,7 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
   const [zeroForecastOnly, setZeroForecastOnly] = useState(false)
   const [runOutOnly, setRunOutOnly] = useState(false)
   const [city, setCity] = useState<City | null>(null)
-  const [bu, setBu] = useState<'PG' | 'PDG' | null>(null)
+  const [pickedBus, setPickedBus] = useState<string[]>([])
   // The selected plan row's key (SAP code + city; see rowKey).
   const [selected, setSelected] = useState<string | null>(null)
   const [mode, setMode] = usePlanMode()
@@ -241,10 +238,10 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
     () =>
       filterSkus(
         result.skus,
-        { suppliers: pickedSuppliers, skus: pickedSkus, status: null, zeroForecastOnly, city, bu, runOutOnly },
+        { suppliers: pickedSuppliers, skus: pickedSkus, status: null, zeroForecastOnly, city, bus: pickedBus, runOutOnly },
         mode,
       ),
-    [result, pickedSuppliers, pickedSkus, zeroForecastOnly, city, bu, runOutOnly, mode],
+    [result, pickedSuppliers, pickedSkus, zeroForecastOnly, city, pickedBus, runOutOnly, mode],
   )
 
   const groups = useMemo(() => groupByPrincipal(rows, mode, result.blocked_suppliers), [rows, mode, result])
@@ -253,6 +250,7 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
   const byCity = useMemo(() => result.skus.some((s) => s.city !== null), [result])
   // Runs saved before the stock reports have no BU anywhere: no BU filter for them.
   const hasBu = useMemo(() => result.skus.some((s) => s.bu), [result])
+  const buList = useMemo(() => buChoices(result.skus), [result])
 
   const selectedSku = useMemo(
     () => (selected ? (result.skus.find((s) => rowKey(s) === selected) ?? null) : null),
@@ -277,11 +275,11 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
   }, [run, selectedSku])
 
   const filtersActive =
-    pickedSuppliers.length > 0 || pickedSkus.length > 0 || zeroForecastOnly || runOutOnly || city !== null || bu !== null
+    pickedSuppliers.length > 0 || pickedSkus.length > 0 || zeroForecastOnly || runOutOnly || city !== null || pickedBus.length > 0
 
   function clearFilters() {
     setCity(null)
-    setBu(null)
+    setPickedBus([])
     setPickedSuppliers([])
     setPickedSkus([])
     setZeroForecastOnly(false)
@@ -341,15 +339,7 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
               onChange={setPickedSkus}
               narrowed={pickedSuppliers.length > 0}
             />
-            {hasBu && (
-              <div role="group" aria-label="BU" className="toggle-group">
-                {BUS.map((b) => (
-                  <button key={b.label} type="button" aria-pressed={bu === b.bu} onClick={() => setBu(b.bu)}>
-                    {b.label}
-                  </button>
-                ))}
-              </div>
-            )}
+            {hasBu && <BuPicker choices={buList} picked={pickedBus} onChange={setPickedBus} />}
             {byCity && (
               <div role="group" aria-label="Region" className="toggle-group">
                 {REGIONS.map((r) => (
@@ -694,6 +684,76 @@ function ColumnsMenu({
         ))}
         <p className="op-columns-note">With Actual sales or Sales forecast on, their monthly figures replace the mini chart.</p>
       </fieldset>
+    </div>
+  )
+}
+
+/**
+ * BU filter, like the principal and SKU ones: a button that opens a checklist of BUs (PG, PDG, and No BU when some
+ * SKUs have none). Ticking none shows every BU; a PG + PDG SKU shows under either.
+ */
+function BuPicker({
+  choices,
+  picked,
+  onChange,
+}: {
+  choices: BuChoice[]
+  picked: string[]
+  onChange: (picked: string[]) => void
+}) {
+  const { open, setOpen, wrapRef, buttonRef, popRef } = usePopover()
+  const id = useId()
+  const pickedSet = new Set(picked)
+
+  // Keep the picked BUs in list order.
+  function set(next: Set<string>) {
+    onChange(choices.filter((c) => next.has(c.key)).map((c) => c.key))
+  }
+
+  function toggle(key: string, on: boolean) {
+    const next = new Set(pickedSet)
+    if (on) next.add(key)
+    else next.delete(key)
+    set(next)
+  }
+
+  return (
+    <div className="op-pop-wrap" ref={wrapRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={picked.length > 0 ? 'op-picker-on' : undefined}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="muted">BU</span> {busLabel(picked)}
+        <Icon name="chevronDown" size={14} />
+      </button>
+      <div ref={popRef} id={id} className="op-pop op-principals op-bus" hidden={!open}>
+        <div className="op-principals-actions">
+          <SelectAllButtons
+            shown={choices.length}
+            selected={choices.filter((c) => pickedSet.has(c.key)).length}
+            onSelect={() => set(new Set(choices.map((c) => c.key)))}
+            onDeselect={() => onChange([])}
+          />
+        </div>
+        <fieldset className="op-principals-list">
+          <legend className="visually-hidden">BUs to show</legend>
+          {choices.map((c) => (
+            <label key={c.key}>
+              <input type="checkbox" checked={pickedSet.has(c.key)} onChange={(e) => toggle(c.key, e.target.checked)} />
+              <span className="op-principals-name">{c.label}</span>
+              <span className="op-principals-count">{c.rows}</span>
+            </label>
+          ))}
+        </fieldset>
+        <p className="op-principals-note">
+          {picked.length === 0 ? 'None ticked: every BU is shown.' : `${picked.length} ticked.`} Numbers are rows in
+          this run.
+        </p>
+      </div>
     </div>
   )
 }

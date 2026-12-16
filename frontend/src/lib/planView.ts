@@ -182,6 +182,29 @@ export function principalsLabel(picked: string[]): string {
   return `${picked.length} principals`
 }
 
+/** One BU in the BU filter's checklist: "PG", "PDG", or "NONE" (No BU); `rows` is how many plan rows it has. */
+export interface BuChoice {
+  key: string
+  label: string
+  rows: number
+}
+
+const BU_LABEL: Record<string, string> = { PG: 'PG', PDG: 'PDG', NONE: 'No BU' }
+
+/** The BU filter's checklist: PG and PDG always, No BU only when some row has no BU. A PG + PDG row counts in both. */
+export function buChoices(skus: SkuResult[]): BuChoice[] {
+  const rows: Record<string, number> = { PG: 0, PDG: 0, NONE: 0 }
+  for (const s of skus) for (const b of s.bu ? s.bu.split(' + ') : ['NONE']) rows[b] = (rows[b] ?? 0) + 1
+  return (['PG', 'PDG', 'NONE'] as const)
+    .filter((key) => key !== 'NONE' || rows.NONE > 0)
+    .map((key) => ({ key, label: BU_LABEL[key], rows: rows[key] }))
+}
+
+/** The BU filter's button text: "All BUs", or the picked BUs by name ("PG, No BU"). */
+export function busLabel(picked: string[]): string {
+  return picked.length === 0 ? 'All BUs' : picked.map((b) => BU_LABEL[b] ?? b).join(', ')
+}
+
 /** One SKU in the SKU filter's checklist: `rows` is how many plan rows it has (one per region). */
 export interface SkuChoice {
   code: string

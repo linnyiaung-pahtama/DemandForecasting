@@ -40,9 +40,11 @@ describe('filterSkus', () => {
       sku('b', 'C', 'TO_ORDER', 3, { bu: 'PG + PDG' }),
       sku('n', 'D', 'TO_ORDER', 4, { bu: null }),
     ]
-    expect(codes(filterSkus(rows, { ...none, bu: 'PG' }))).toEqual(['b', 'p'])
-    expect(codes(filterSkus(rows, { ...none, bu: 'PDG' }))).toEqual(['b', 'd'])
-    expect(codes(filterSkus(rows, { ...none, bu: null }))).toEqual(['n', 'b', 'd', 'p'])
+    expect(codes(filterSkus(rows, { ...none, bus: ['PG'] }))).toEqual(['b', 'p'])
+    expect(codes(filterSkus(rows, { ...none, bus: ['PDG'] }))).toEqual(['b', 'd'])
+    expect(codes(filterSkus(rows, { ...none, bus: ['NONE'] }))).toEqual(['n'])
+    expect(codes(filterSkus(rows, { ...none, bus: ['PDG', 'NONE'] }))).toEqual(['n', 'b', 'd'])
+    expect(codes(filterSkus(rows, { ...none, bus: [] }))).toEqual(['n', 'b', 'd', 'p'])
   })
 
   it('sorts by status, then order qty descending, then supplier, then description', () => {
