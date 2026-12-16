@@ -409,9 +409,12 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
 
     @app.post("/api/runs/{run_id}/pos", response_model=list[PurchaseOrder])
     def create_pos(run_id: int, body: POCreate) -> list[PurchaseOrder]:
-        """Draft POs from a plan's next orders, one per chosen principal that has any."""
+        """Draft POs from a submitted plan's next orders, one per chosen principal that has any. A plan not yet
+        submitted can still change, so no PO is made from it."""
         run = get_run_or_404(run_id)
-        ensure_saved(run, "create purchase orders from")
+        if run.submitted_at is None:
+            raise HTTPException(status_code=409,
+                                detail=f"Submit plan {run_id} first, then create purchase orders from it.")
         groups = lines_by_supplier(run.result)
         chosen = {s: groups[s] for s in groups if s in set(body.suppliers)}
         if not chosen:

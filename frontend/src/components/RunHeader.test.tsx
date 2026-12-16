@@ -60,6 +60,20 @@ describe('RunHeader tabs', () => {
   })
 })
 
+describe('RunHeader Create POs', () => {
+  it('is off until the plan is submitted, and says so', () => {
+    show(plan({ saved_at: '2026-12-16T10:05:00' }))
+    const button = screen.getByRole('button', { name: 'Create POs' }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(button.title).toBe('Submit the plan first to make POs from it.')
+  })
+
+  it('is on once the plan is submitted', () => {
+    show(plan({ saved_at: '2026-12-16T10:05:00', submitted_at: '2026-12-16T11:00:00' }))
+    expect((screen.getByRole('button', { name: 'Create POs' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+})
+
 describe('RunHeader one submitted plan per date', () => {
   it('turns Submit off and links to the plan already submitted for the date', () => {
     show(plan({ saved_at: '2026-12-16T10:05:00', date_submitted_by: 261216090000 }))

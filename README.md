@@ -341,7 +341,7 @@ its submitted quantity removes that edit. Edits are kept in the `plan_edits` and
 
 ## Purchase orders
 
-**Create POs** in a plan's header makes **draft purchase orders**, one per principal, from the plan's **next order** in the Order plan (the "Next order" column): one line per SKU and region with an order above 0, holding its cartons, pieces (cartons x packing size), the MOQ mark and that order's date. The dialog lists every principal with an order, ticked; a principal that already has a PO from this plan that isn't cancelled starts unticked and shows "already has PO-…" (tick it again to make a second one). Works on draft and submitted plans; plans saved before the order plan don't offer it.
+**Create POs** in a plan's header makes **draft purchase orders**, one per principal, from the plan's **next order** in the Order plan (the "Next order" column): one line per SKU and region with an order above 0, holding its cartons, pieces (cartons x packing size), the MOQ mark and that order's date. The dialog lists every principal with an order, ticked; a principal that already has a PO from this plan that isn't cancelled starts unticked and shows "already has PO-…" (tick it again to make a second one). Only a submitted plan makes POs: a draft can still change, so its button is off and the server refuses it. Plans saved before the order plan don't offer it.
 
 - **Numbers** are `PO-<plan number>-<n>`, counting from 1 per plan. A number is never given out twice, even after a delete.
 - **A PO is a copy:** recalculating, submitting or deleting its plan doesn't change it.
@@ -398,7 +398,7 @@ The tables mirror the SQLite layout the tool used up to version 8, in the same s
 **Run IDs** are the time the run was calculated, in Myanmar time (UTC+6:30, whatever the server's clock is set to), written as `yymmddhhmmss`: run #261207143205 was calculated on 7 Dec 2026 at 14:32:05. Two runs calculated in the same second get the next free second (…06, …07). Recalculating a run keeps its ID. Runs saved before this change were numbered 1, 2, 3 …; the first start after the update renumbers them once from their own calculated time (`created_at`) and widens `runs.id` to `bigint`, so links such as `/runs/30` stop working. Those older runs kept their calculated time in the server's own clock, so on a server set to UTC (usual on AWS) their IDs are 6½ hours behind Myanmar time.
 
 **Saved plans** have their save time in `runs.saved_at`; a calculated plan is a working copy (empty) until **Save
-plan** on its header. Plans and the plan pickers list saved plans only; Submit and Create POs need a saved plan.
+plan** on its header. Plans and the plan pickers list saved plans only; Submit needs a saved plan, and Create POs a submitted one.
 Working copies older than a day are deleted when the next plan is calculated. The first start after the update adds
 the column and counts every existing plan as saved.
 

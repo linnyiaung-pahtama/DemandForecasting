@@ -77,7 +77,7 @@ export default function PurchaseOrdersPage() {
       {pos === null && !error && <p className="muted">Loading purchase orders…</p>}
 
       {pos !== null && pos.length === 0 && (
-        <div className="po-empty">No purchase orders yet. Open a plan and click Create POs.</div>
+        <div className="po-empty">No purchase orders yet. Open a submitted plan and click Create POs.</div>
       )}
 
       {pos !== null && pos.length > 0 && (

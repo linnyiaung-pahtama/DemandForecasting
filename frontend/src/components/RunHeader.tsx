@@ -234,10 +234,10 @@ export default function RunHeader({
                     type="button"
                     className="large"
                     onClick={() => setCreatingPos(true)}
-                    disabled={busy || showingOriginal || !saved}
+                    disabled={busy || showingOriginal || !submitted}
                     title={
-                      !saved
-                        ? 'Save the plan first to make POs from it.'
+                      !submitted
+                        ? 'Submit the plan first to make POs from it.'
                         : showingOriginal
                           ? 'POs are made from the updated order plan: switch to it first.'
                           : undefined

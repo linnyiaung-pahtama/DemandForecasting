@@ -13,11 +13,13 @@ def client(db):
 
 @pytest.fixture
 def run(client):
-    """The fixture plan with holding set for every principal, so each has next orders."""
+    """The fixture plan with holding set for every principal, so each has next orders; saved and submitted, since
+    POs are only made from a submitted plan."""
     run = client.post("/api/runs", files=files()).json()
     client.post(f"/api/runs/{run['id']}/save")
     client.put("/api/settings", json=[row(s["supplier"], 90, lead=7) for s in client.get("/api/settings").json()])
-    return client.post(f"/api/runs/{run['id']}/recalculate").json()
+    client.post(f"/api/runs/{run['id']}/recalculate")
+    return client.post(f"/api/runs/{run['id']}/submit").json()
 
 
 def suppliers_with_orders(run):
@@ -33,6 +35,17 @@ def test_create_makes_one_draft_per_chosen_principal(client, run):
     assert [h["status"] for h in made[0]["history"]] == ["Draft"]
     assert made[0]["lines"] and made[0]["order_date"] == min(l["order_date"] for l in made[0]["lines"])
     assert {p["id"] for p in client.get("/api/pos").json()} == {p["id"] for p in made}
+
+
+def test_pos_need_a_submitted_plan(client):
+    run = client.post("/api/runs", files=files()).json()
+    client.post(f"/api/runs/{run['id']}/save")
+    client.put("/api/settings", json=[row(s["supplier"], 90, lead=7) for s in client.get("/api/settings").json()])
+    run = client.post(f"/api/runs/{run['id']}/recalculate").json()
+    r = client.post(f"/api/runs/{run['id']}/pos", json={"suppliers": suppliers_with_orders(run)[:1]})
+    assert r.status_code == 409
+    assert r.json()["detail"] == f"Submit plan {run['id']} first, then create purchase orders from it."
+    assert client.get("/api/pos").json() == []
 
 
 def test_create_with_no_lines_is_422(client, run):

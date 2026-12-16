@@ -38,7 +38,7 @@ def test_submit_and_pos_need_a_saved_plan(client):
     assert r.status_code == 409 and "Save" in r.json()["detail"]
     supplier = run["result"]["skus"][0]["supplier"]
     r = client.post(f"/api/runs/{run['id']}/pos", json={"suppliers": [supplier]})
-    assert r.status_code == 409 and "Save" in r.json()["detail"]
+    assert r.status_code == 409 and "Submit" in r.json()["detail"]
     client.post(f"/api/runs/{run['id']}/save")
     assert client.post(f"/api/runs/{run['id']}/submit").status_code == 200
 
