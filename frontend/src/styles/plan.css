@@ -568,6 +568,122 @@ button.op-picker-on {
   border-radius: var(--radius-sm);
 }
 
+/*
+ * Detail: each SKU is its own tbody with a row per stock figure (Opening, Order, Arriving, Sold, Closing). The SKU's
+ * own cells span the rows; the figure rows sit close together with faint lines, and a full line ends each SKU.
+ */
+.op-table tbody.op-block > tr > td {
+  border-bottom: none;
+}
+
+.op-table tbody.op-block > tr:last-child > td,
+.op-table tbody.op-block > tr > td[rowspan] {
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.op-table tbody.op-block > tr.op-led-row:not(:last-child) > td.op-led {
+  border-bottom: 1px dashed var(--line);
+}
+
+.op-table tbody.op-block.op-principal-start > tr:first-child > td,
+.op-table tbody.op-block.op-principal-start > tr:first-child > th {
+  border-top: 2px solid var(--line-strong);
+}
+
+/* Hovering any of a SKU's rows lights all of them; the selected SKU is tinted as a whole. */
+.op-table tbody.op-block:hover > tr.op-row {
+  background: var(--hover);
+}
+
+.op-table tbody.op-block:hover > tr.op-row > td.op-sku {
+  background: var(--surface-alt);
+}
+
+.op-table tbody.op-block:has(> tr.is-selected) > tr.op-row {
+  background: var(--action-tint);
+}
+
+/* The sticky figure names lay the row's tint over a solid colour, like the SKU cell. */
+.op-table tbody.op-block:hover > tr.op-row > th.op-measure {
+  background: var(--surface-alt);
+}
+
+.op-table tbody.op-block:has(> tr.is-selected) > tr.op-row > th.op-measure {
+  background: linear-gradient(var(--action-tint), var(--action-tint)), var(--surface);
+}
+
+.op-table tr.op-led-row > td.op-led {
+  padding-top: 3px;
+  padding-bottom: 3px;
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+
+.op-table tr.op-led-row > td.op-led:first-of-type {
+  padding-top: 6px;
+}
+
+/* The figure names: a short, quiet column that stays in view when scrolling sideways. */
+.op-table th.op-measure,
+.op-table th.op-measure-head,
+.op-table td.op-measure-empty {
+  position: sticky;
+  left: 300px;
+  z-index: 1;
+  min-width: 72px;
+  padding: 3px 10px;
+  background: var(--surface);
+  box-shadow: inset -1px 0 0 var(--line);
+}
+
+.op-table th.op-measure-head {
+  z-index: 2;
+  background: var(--surface-alt);
+}
+
+.op-table th.op-measure {
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: none;
+}
+
+.op-table tbody.op-block > tr:last-child > th.op-measure {
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.op-table tr.op-led-closing > th.op-measure,
+.op-table tr.op-led-order > th.op-measure {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.op-table td.op-led-in {
+  color: var(--ok);
+}
+
+.op-table td.op-led-in.op-led-lands {
+  color: var(--action);
+}
+
+.op-table td.op-led-sold {
+  color: var(--muted);
+}
+
+.op-table td.op-led-close {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.op-table td.op-led-close.out {
+  color: var(--danger);
+  background-color: var(--danger-tint);
+}
+
 .op-principal {
   max-width: 180px;
   overflow: hidden;
@@ -750,6 +866,12 @@ button.op-picker-on {
     width: 200px;
     min-width: 200px;
     max-width: 200px;
+  }
+
+  .op-table th.op-measure,
+  .op-table th.op-measure-head,
+  .op-table td.op-measure-empty {
+    left: 200px;
   }
 
   .op-legend .op-legend-end {
