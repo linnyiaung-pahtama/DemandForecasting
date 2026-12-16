@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { exportUrl } from '../api'
 import { fmtDate, fmtDayMonth, fmtTime, isLegacyRun } from '../lib/format'
 import { hasOrderPlan, modeQuery, type PlanMode } from '../lib/mode'
+import { nameList } from '../lib/principalSummary'
 import { runFiles, runWarnings } from '../lib/runInfo'
 import type { PlanVersion, RunRecord } from '../types'
 import CreatePosDialog from './CreatePosDialog'
@@ -147,6 +148,12 @@ export default function RunHeader({
                 >
                   Updated order plan · {edits} {edits === 1 ? 'edit' : 'edits'}
                 </button>
+              </div>
+            )}
+            {!submitted && (run.settings_changed?.length ?? 0) > 0 && (
+              <div className="muted" role="status">
+                Principal settings changed since this plan was calculated ({nameList(run.settings_changed ?? [])}).
+                Recalculate to use them.
               </div>
             )}
             {isLegacyRun(result) && !submitted && (

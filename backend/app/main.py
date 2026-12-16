@@ -16,7 +16,7 @@ from app.selection import exclude_skus
 from app.holding import drop_monthly_order_plan, forecast_window, plan_all, plan_date_bounds, validate_plan_date
 from app.export import XLSX_MEDIA_TYPE, build_export, build_po_export
 from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, AuditEntry, Commit, InputFileError,
-                        HistoryImportResult, HistorySummary, InspectResponse, ParsedInput,
+                        HistoryImportResult, HistorySummary, HoldingPlan, InspectResponse, ParsedInput,
                         OrderEdit, POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
                         RunRecord, SettingsLogEntry, SkuOption, StockResult, SupplierSettings,
                         SupplierSettingView, SupplierSummary)
@@ -189,7 +189,23 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         return run.model_copy(update={"parsed": drop_unused_warnings(run.parsed),
                                       "result": drop_monthly_order_plan(result),
                                       "edit_count": len(edits), "edit_log": log,
-                                      "version": "updated" if updated else "original"})
+                                      "version": "updated" if updated else "original",
+                                      "settings_changed": [] if run.submitted_at else settings_changed(run.result)})
+
+    def settings_changed(result: HoldingPlan) -> list[str]:
+        """Principals whose current settings differ from those the plan was calculated with. A setting the plan
+        didn't record (plans from before it existed) isn't compared: those plans already ask for a recalculation."""
+        stored = repo.get_settings()
+        changed = []
+        for used in result.settings_used:
+            now = stored.get(used.supplier)
+            current = (now.holding_days if now else None, (now.moq or 0.0) if now else 0.0,
+                       now.lead_time_days if now else None,
+                       (now.order_cycle_weeks or DEFAULT_ORDER_CYCLE_WEEKS) if now else DEFAULT_ORDER_CYCLE_WEEKS)
+            then = (used.holding_days, used.moq, used.lead_time_days, used.order_cycle_weeks)
+            if any(t is not None and t != c for t, c in zip(then[1:], current[1:])) or then[0] != current[0]:
+                changed.append(used.supplier)
+        return sorted(changed)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

@@ -1,9 +1,8 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { errorText, getSettings, getSettingsLog, listRuns, recalculate, saveSettings } from '../api'
+import { errorText, getSettings, getSettingsLog, saveSettings } from '../api'
 import Icon from '../components/Icon'
 import { fmtCycle, fmtTime } from '../lib/format'
-import { latestRunId } from '../lib/runsList'
 import {
   changedSettings,
   filterSettingsRows,
@@ -23,14 +22,8 @@ import {
   type Parsed,
   type SettingsFilter,
 } from '../lib/settings'
-import type { RunListItem, SettingsLogEntry, SupplierSettingView } from '../types'
+import type { SettingsLogEntry, SupplierSettingView } from '../types'
 import '../styles/settings.css'
-
-interface Saved {
-  runId: number
-  file: string
-  submitted: boolean // the latest plan was submitted, so it was left as it is
-}
 
 interface Draft {
   holding: string
@@ -101,11 +94,9 @@ export default function SettingsPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState<Saved | 'plain' | null>(null)
+  const [saved, setSaved] = useState(false)
   const [log, setLog] = useState<SettingsLogEntry[] | null>(null)
   const [logError, setLogError] = useState<string | null>(null)
-  // The latest run, recalculated on save: undefined while unknown, null when there are no runs.
-  const [latest, setLatest] = useState<RunListItem | null | undefined>(undefined)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<SettingsFilter>('all')
 
@@ -126,16 +117,6 @@ export default function SettingsPage() {
       })
       .catch((err) => {
         if (!cancelled) setLogError(errorText(err))
-      })
-    // Only for the run number in the intro and on the save button; saving looks the latest run up again.
-    listRuns()
-      .then((runs) => {
-        if (cancelled) return
-        const id = latestRunId(runs)
-        setLatest(runs.find((r) => r.id === id) ?? null)
-      })
-      .catch(() => {
-        // The page works without it; the copy then says "the latest run".
       })
     return () => {
       cancelled = true
@@ -210,7 +191,7 @@ export default function SettingsPage() {
 
   function edit(supplier: string, field: keyof Draft, value: string) {
     setDrafts((prev) => ({ ...prev, [supplier]: { ...(prev[supplier] ?? EMPTY), [field]: value } }))
-    setSaved(null)
+    setSaved(false)
   }
 
   function discard() {
@@ -231,36 +212,14 @@ export default function SettingsPage() {
     if (!rows || hasErrors || changes.length === 0) return
     setSaving(true)
     setSaveError(null)
-    setSaved(null)
+    setSaved(false)
     try {
+      // Only the settings: no plan is recalculated. A plan uses them once recalculated, and a new plan from the start.
       const fresh = await saveSettings(changes)
       setRows(fresh)
       setDrafts(toDrafts(fresh))
+      setSaved(true)
       await refreshLog()
-      let newest
-      try {
-        const runs = await listRuns()
-        newest = runs.reduce((a, b) => (b.id > a.id ? b : a), runs[0])
-        setLatest(newest ?? null)
-      } catch (err) {
-        setSaveError(`Saved, but could not look up the latest plan to recalculate: ${errorText(err)}`)
-        return
-      }
-      if (!newest) {
-        setSaved('plain')
-        return
-      }
-      // A submitted plan is frozen; the new settings apply to the next plan.
-      if (newest.submitted_at) {
-        setSaved({ runId: newest.id, file: newest.file_name, submitted: true })
-        return
-      }
-      try {
-        await recalculate(newest.id)
-        setSaved({ runId: newest.id, file: newest.file_name, submitted: false })
-      } catch (err) {
-        setSaveError(`Saved, but recalculating the plan for ${newest.file_name} failed: ${errorText(err)}`)
-      }
     } catch (err) {
       // A 422 detail already names the supplier, so it is shown as is.
       setSaveError(errorText(err))
@@ -270,20 +229,9 @@ export default function SettingsPage() {
   }
 
   const intro =
-    latest === null
-      ? 'Holding, MOQ, lead time and order cycle per principal.'
-      : latest === undefined
-        ? 'Holding, MOQ, lead time and order cycle per principal. Saving recalculates the latest plan.'
-        : latest.submitted_at
-          ? `Holding, MOQ, lead time and order cycle per principal. The latest plan, #${latest.id}, is submitted, so saving doesn't recalculate it; the next plan uses the new settings.`
-          : `Holding, MOQ, lead time and order cycle per principal. Saving recalculates the latest plan, #${latest.id}.`
-  const saveLabel = saving
-    ? 'Saving…'
-    : latest === null || latest?.submitted_at
-      ? 'Save'
-      : latest === undefined
-        ? 'Save and recalculate'
-        : `Save and recalculate plan #${latest.id}`
+    'Holding, MOQ, lead time and order cycle per principal. Saving changes no plan: new plans use these settings, ' +
+    'and a plan already made uses them once you recalculate it.'
+  const saveLabel = saving ? 'Saving…' : 'Save settings'
 
   return (
     <>
@@ -475,16 +423,9 @@ export default function SettingsPage() {
                       <span className="st-dot" aria-hidden="true" />
                       {plural(changeCount, 'unsaved change', 'unsaved changes')}
                     </span>
-                  ) : saved === 'plain' ? (
-                    <span role="status">Saved.</span>
-                  ) : saved?.submitted ? (
-                    <span role="status">
-                      Saved. The plan for {saved.file} is submitted, so it wasn&apos;t recalculated.
-                    </span>
                   ) : saved ? (
                     <span role="status">
-                      Saved. Plan for {saved.file} recalculated.{' '}
-                      <Link to={`/runs/${saved.runId}`}>Open the plan</Link>
+                      Saved. Plans keep their numbers until you recalculate them; new plans use these settings.
                     </span>
                   ) : (
                     <span className="st-quiet">No unsaved changes</span>

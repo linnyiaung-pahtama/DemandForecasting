@@ -47,6 +47,23 @@ function show(run: RunRecord, handlers: { onSave?: () => void; onSubmit?: () => 
 
 afterEach(cleanup)
 
+describe('RunHeader settings note', () => {
+  it('says which principals’ settings changed since the plan was calculated', () => {
+    show(plan({ saved_at: '2026-12-16T10:05:00', settings_changed: ['CFC', 'Nestle'] }))
+    expect(screen.getByRole('status').textContent).toMatch(
+      /Principal settings changed since this plan was calculated \(CFC and Nestle\)\. Recalculate to use them\./,
+    )
+  })
+
+  it('stays quiet when nothing changed or the plan is submitted', () => {
+    show(plan({ settings_changed: [] }))
+    expect(screen.queryByText(/settings changed/)).toBeNull()
+    cleanup()
+    show(plan({ submitted_at: '2026-12-16T11:00:00', settings_changed: ['CFC'] }))
+    expect(screen.queryByText(/settings changed/)).toBeNull()
+  })
+})
+
 describe('RunHeader saving', () => {
   it('a working copy is marked Not saved and offers Save, not Submit', () => {
     const onSave = vi.fn()

@@ -272,6 +272,8 @@ export interface RunRecord extends RunListItem {
   edit_count?: number
   edit_log?: EditLogEntry[]
   version?: PlanVersion
+  // Principals whose settings changed since the plan was calculated; empty once submitted. Recalculate to use them.
+  settings_changed?: string[]
 }
 
 export type PlanVersion = 'original' | 'updated'
