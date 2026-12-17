@@ -161,6 +161,20 @@ class Repository:
                  result.model_dump_json(), run_id),
             )
 
+    def replace_run_file(self, run_id: int, column: str, file_name: str, parsed: ParsedInput, actual: ActualSales,
+                         stock: StockResult | None, result: HoldingPlan) -> None:
+        """Save a plan with one input file replaced: that file's name, the inputs read from it, and the result
+        recalculated from them, in place."""
+        assert column in ("sales_file_name", "pg_file_name", "pdg_file_name", "sit_file_name")
+        with self._conn() as conn:
+            conn.execute(
+                f"UPDATE runs SET {column} = %s, parsed_json = %s, actual_json = %s, stock_json = %s,"
+                " plan_date = %s, sku_count = %s, result_json = %s WHERE id = %s",
+                (file_name, parsed.model_dump_json(), actual.model_dump_json(),
+                 stock.model_dump_json() if stock is not None else None, result.plan_date.isoformat(),
+                 len({s.sap_code for s in result.skus}), result.model_dump_json(), run_id),
+            )
+
     def get_run(self, run_id: int) -> RunRecord | None:
         with self._conn() as conn:
             row = conn.execute("SELECT * FROM runs WHERE id = %s", (run_id,)).fetchone()

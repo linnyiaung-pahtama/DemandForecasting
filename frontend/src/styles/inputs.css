@@ -9,6 +9,21 @@
   background: none;
 }
 
+/* Replace / Add for each file, at the row's right end. */
+.inputs-files td.inputs-action {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.inputs-files td.inputs-action .muted {
+  font-size: 13px;
+}
+
+.inputs-note {
+  margin: 12px 20px 16px;
+}
+
 .warnings-list > table th {
   position: static;
 }

@@ -30,7 +30,8 @@ from app.repository import Repository, now_myanmar
 from app.sales import actual_cartons, parse_sales
 from app.scenario import ScenarioRequest, ScenarioResult, run_scenario
 from app.sit import SIT_NAME, apply_sit, parse_sit
-from app.stock import PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg, uncovered_skus
+from app.stock import (PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg, replace_stock_report,
+                       uncovered_skus)
 from app.summary import summarize_suppliers
 from app.templates import build_sample, build_template
 
@@ -41,6 +42,11 @@ MIN_ORDER_CYCLE, MAX_ORDER_CYCLE = 1, 52  # weeks
 
 
 ONE_STOCK_FILE = "Upload the PG Expiry Check, the PDG Stock List, or both."
+# The input files a draft plan can take a new copy of, with the column keeping its name and how it is called.
+# The Sales Forecast isn't one: its rows are the plan's rows.
+REPLACEABLE = {"sales": ("sales_file_name", "Actual Sales"), "pg": ("pg_file_name", PG_NAME),
+               "pdg": ("pdg_file_name", PDG_NAME), "sit": ("sit_file_name", SIT_NAME)}
+NEW_FORECAST = "A new Sales Forecast needs a new plan: make one on New plan."
 
 
 def _parse_uploads(data_file: UploadFile, sales_file: UploadFile, pg_file: UploadFile | None,
@@ -389,6 +395,43 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         result = plan_all(parsed, stored.actual, repo.get_settings(), plan_date)
         repo.update_run_inputs(run_id, parsed, result)
         repo.add_audit("Commits saved", f"Plan {run_id} · {_count(len(commits), 'commit')}", run_id)
+        return get_run_or_404(run_id)
+
+    @app.post("/api/runs/{run_id}/files/{kind}", response_model=RunRecord)
+    def replace_file(run_id: int, kind: str, file: UploadFile = File(...)) -> RunRecord:
+        """Swap one input file of a draft plan for a new copy (or add the stock report it was made without) and
+        recalculate the plan in place with the current settings. Its plan date, the SKUs left out and its commits
+        stay. The other files' data is used as the plan holds it: nothing else is uploaded again."""
+        if kind not in REPLACEABLE:
+            raise HTTPException(status_code=422, detail=NEW_FORECAST if kind == "forecast"
+                                else f"'{kind}' is not an input file that can be replaced.")
+        run = get_run_or_404(run_id)
+        ensure_not_submitted(run, "changed")
+        stored = repo.get_run(run_id)   # as saved (get_run_or_404 drops unused warnings for display)
+        parsed, actual, stock = stored.parsed, stored.actual, stored.stock
+        column, name = REPLACEABLE[kind]
+        if kind != "sales" and stock is None:
+            raise HTTPException(status_code=409, detail=(
+                f"Plan {run_id} was made before the stock reports were used, so its {name} can't be replaced. "
+                "Make a new plan instead."))
+        data = file.file.read()
+        try:
+            if kind == "sales":
+                actual = actual_cartons(parse_sales(data), parsed)
+            elif kind == "sit":
+                commits = parsed.commits
+                parsed, summary, warnings = apply_sit(remove_commits(parsed), parse_sit(data))
+                parsed = apply_commits(parsed, commits, run.result.plan_date)
+                stock = stock.model_copy(update={"sit": summary, "sit_warnings": warnings})
+            else:
+                parsed, stock = replace_stock_report(parsed, stock, (parse_pg if kind == "pg" else parse_pdg)(data))
+        except InputFileError as exc:
+            raise HTTPException(status_code=400, detail=f"{name}: {exc}") from exc
+        result = plan_all(parsed, actual, repo.get_settings(), run.result.plan_date)
+        repo.replace_run_file(run_id, column, file.filename or "", parsed, actual, stock, result)
+        if kind == "sales":
+            repo.save_history(history_from_actual(actual))
+        repo.add_audit("Input file replaced", f"Plan {run_id} · {name}: {file.filename or ''}", run_id)
         return get_run_or_404(run_id)
 
     @app.get("/api/runs/{run_id}/suppliers", response_model=list[SupplierSummary])

@@ -216,35 +216,105 @@ def apply_stock(parsed: ParsedInput, pg: StockReport | None,
 
     warnings = [*pg.warnings, *pdg.warnings]
     if by_city:
-        for report, name in ((pg, PG_NAME), (pdg, PDG_NAME)):
-            if not report.has_city:
-                warnings.append(ParseWarning(sap_code=None, column=None, message=(
-                    f"{name} has no {CITY_COLUMN[report.source]} column; all its stock counts as Yangon")))
+        warnings += [w for report in (pg, pdg) for w in _city_warning(report)]
     summaries = []
-    for report, name, totals in ((pg, PG_NAME, pg_totals), (pdg, PDG_NAME, pdg_totals)):
-        not_in_data = {line.code for line in report.lines if line.code not in data_codes}
-        if not_in_data:
-            warnings.append(ParseWarning(sap_code=None, column=None,
-                                         message=f"{name}: {len(not_in_data)} stock codes are not in the Data sheet; ignored"))
-        if not totals and uploaded[report.source]:
-            warnings.append(ParseWarning(
-                sap_code=None, column=None,
-                message=f"{name} has no stock for any SKU in the Data sheet — check that it is the right report"))
-        for code in report.skipped_codes:
-            if code in data_codes:
-                warnings.append(ParseWarning(
-                    sap_code=code, column="Stock",
-                    message=f"{name}: a stock row for this SKU could not be read and was skipped"))
-        summaries.append(StockFileSummary(
-            source=report.source, as_of=report.as_of, skus_with_stock=len(totals),
-            sellable_cartons=sum(t[0] for t in totals.values()),
-            non_sellable_cartons=sum(t[1] for t in totals.values()), uploaded=uploaded[report.source]))
-    for sku in skus:
-        if sku.sellable < 0:
-            warnings.append(ParseWarning(sap_code=sku.sap_code, column="Total Sellable",
-                                         message="negative stock — check the stock report"))
+    for report, totals in ((pg, pg_totals), (pdg, pdg_totals)):
+        warnings += _merge_warnings(report, totals, data_codes, uploaded[report.source])
+        summaries.append(_summary(report, totals, uploaded[report.source]))
+    warnings += _negative_stock(skus)
 
     result = StockResult(pg=summaries[0], pdg=summaries[1],
                          skus_with_stock=len(pg_totals.keys() | pdg_totals.keys()), warnings=warnings)
     return parsed.model_copy(update={"skus": skus}), result
 
+
+
+_NAMES = {"PG": PG_NAME, "PDG": PDG_NAME}
+
+
+def _city_warning(report: StockReport) -> list[ParseWarning]:
+    """For a plan by region: the report has no branch column, so all its stock counts as Yangon."""
+    if report.has_city:
+        return []
+    return [ParseWarning(sap_code=None, column=None, message=(
+        f"{_NAMES[report.source]} has no {CITY_COLUMN[report.source]} column; all its stock counts as Yangon"))]
+
+
+def _merge_warnings(report: StockReport, totals: dict, data_codes: set[str], uploaded: bool) -> list[ParseWarning]:
+    """What matching the report's lines to the Sales Forecast SKUs found: codes not in it, no stock at all, rows of a
+    SKU that couldn't be read."""
+    name = _NAMES[report.source]
+    warnings = []
+    not_in_data = {line.code for line in report.lines if line.code not in data_codes}
+    if not_in_data:
+        warnings.append(ParseWarning(sap_code=None, column=None,
+                                     message=f"{name}: {len(not_in_data)} stock codes are not in the Data sheet; ignored"))
+    if not totals and uploaded:
+        warnings.append(ParseWarning(
+            sap_code=None, column=None,
+            message=f"{name} has no stock for any SKU in the Data sheet — check that it is the right report"))
+    for code in report.skipped_codes:
+        if code in data_codes:
+            warnings.append(ParseWarning(
+                sap_code=code, column="Stock",
+                message=f"{name}: a stock row for this SKU could not be read and was skipped"))
+    return warnings
+
+
+def _summary(report: StockReport, totals: dict, uploaded: bool) -> StockFileSummary:
+    return StockFileSummary(
+        source=report.source, as_of=report.as_of, skus_with_stock=len(totals),
+        sellable_cartons=sum(t[0] for t in totals.values()),
+        non_sellable_cartons=sum(t[1] for t in totals.values()), uploaded=uploaded)
+
+
+def _negative_stock(skus) -> list[ParseWarning]:
+    return [ParseWarning(sap_code=sku.sap_code, column="Total Sellable",
+                         message="negative stock — check the stock report")
+            for sku in skus if sku.sellable < 0]
+
+
+def _is_from(warning: ParseWarning, source: StockSource) -> bool:
+    """A stock warning about this report: every one of them starts with the report's name."""
+    return warning.message.startswith(_NAMES[source])
+
+
+def replace_stock_report(parsed: ParsedInput, stock: StockResult,
+                         report: StockReport) -> tuple[ParsedInput, StockResult]:
+    """A plan's SKUs and stock summary with one stock report swapped for a new one (or added, when the plan was made
+    without it). The other report's stock, summary and warnings stay as they were. SKUs left out of the plan still
+    count as Sales Forecast SKUs, so their codes aren't reported as unknown."""
+    source = report.source
+    other = "PDG" if source == "PG" else "PG"
+    mine, theirs = source.lower(), other.lower()
+    data_codes = {s.sap_code for s in parsed.skus} | {s.sap_code for s in parsed.excluded_skus}
+    totals = _totals(report, data_codes)
+    city_totals = {city: _totals(report, data_codes, city) for city in CITIES}
+
+    def with_report(base, sell: float, non: float):
+        return base.model_copy(update={
+            f"{mine}_sellable": sell, f"{mine}_non_sellable": non,
+            "sellable": sell + getattr(base, f"{theirs}_sellable"),
+            "non_sellable": non + getattr(base, f"{theirs}_non_sellable")})
+
+    skus = []
+    for sku in parsed.skus:
+        updated = with_report(sku, *totals.get(sku.sap_code, (0.0, 0.0)))
+        if sku.cities is not None:
+            updated = updated.model_copy(update={"cities": {
+                city: with_report(sku.cities.get(city) or CityInput(),
+                                  *city_totals[city].get(sku.sap_code, (0.0, 0.0)))
+                for city in CITIES}})
+        skus.append(updated)
+
+    kept = [w for w in stock.warnings if not _is_from(w, source) and w.column != "Total Sellable"]
+    new = [*report.warnings, *(_city_warning(report) if any(s.cities is not None for s in skus) else []),
+           *_merge_warnings(report, totals, data_codes, True)]
+    other_summary = getattr(stock, theirs)
+    with_other = {s.sap_code for s in skus
+                  if getattr(s, f"{theirs}_sellable") or getattr(s, f"{theirs}_non_sellable")}
+    result = stock.model_copy(update={
+        mine: _summary(report, totals, True),
+        "skus_with_stock": len(set(totals) | with_other) if other_summary.uploaded else len(totals),
+        "warnings": [*kept, *new, *_negative_stock(skus)]})
+    return parsed.model_copy(update={"skus": skus}), result

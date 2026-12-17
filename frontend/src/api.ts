@@ -151,6 +151,13 @@ export function listRuns(): Promise<RunListItem[]> {
   return request<RunListItem[]>('/api/runs')
 }
 
+/** Swap one input file of a draft plan for a new copy (or add a missing stock report); the plan is recalculated in place. */
+export function replaceFile(id: number, kind: 'sales' | 'pg' | 'pdg' | 'sit', file: File): Promise<RunRecord> {
+  const body = new FormData()
+  body.append('file', file)
+  return request<RunRecord>(`/api/runs/${id}/files/${kind}`, { method: 'POST', body })
+}
+
 export function recalculate(id: number): Promise<RunRecord> {
   return request<RunRecord>(`/api/runs/${id}/recalculate`, { method: 'POST' })
 }
