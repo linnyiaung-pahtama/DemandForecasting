@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { createRun, errorText, getSettings, inspectFiles, type UploadFiles } from '../api'
+import { createRun, errorText, getSettings, inspectFiles } from '../api'
 import CommitEditor from '../components/CommitEditor'
 import Icon from '../components/Icon'
 import { commitProblem, toCommits, type CommitLine } from '../lib/commits'
@@ -11,6 +11,8 @@ import {
   blockedPrincipals,
   errorSlot,
   errorWithoutPrefix,
+  filesNeeded,
+  missingStock,
   monthRange,
   planDateNote,
   plural,
@@ -21,23 +23,19 @@ import {
   splitInspectWarnings,
   sampleUrl,
   templateUrl,
+  uploadFiles,
+  type Files,
   type Slot,
-  type SlotKey,
   type SlotState,
 } from '../lib/newPlan'
 import { groupWarnings, type SourcedWarning, type WarningSource } from '../lib/warnings'
 import type { InspectResponse, ParseWarning, SupplierSettingView } from '../types'
 import '../styles/newplan.css'
 
-type Files = Record<SlotKey, File | null>
-
 const NO_FILES: Files = { data: null, sales: null, pg: null, pdg: null, sit: null }
 
-/** All five files when every slot has one, for the API. */
-function uploadFiles(files: Files): UploadFiles | null {
-  const { data, sales, pg, pdg, sit } = files
-  return data && sales && pg && pdg && sit ? { data, sales, pg, pdg, sit } : null
-}
+// The stock reports' names, for saying which one a plan is made from.
+const STOCK_NAME = { pg: 'PG Expiry Check', pdg: 'PDG Stock List' } as const
 
 /** A glass card with a small heading, an optional note under it and an optional item on the right. */
 function Card({
@@ -102,10 +100,12 @@ function FileSlot({
   warnings,
   error,
   disabled,
+  optional = false,
   onFile,
 }: {
   slot: Slot
   file: File | null
+  optional?: boolean // the stock report not needed because the other one is chosen
   state: SlotState
   detail: string
   warnings: ParseWarning[]
@@ -150,6 +150,7 @@ function FileSlot({
       <div className="np-slot-text">
         <div className="np-slot-name">
           <strong>{slot.label}</strong>
+          {optional && <span className="np-optional">optional</span>}
           {file ? (
             <span className="mono np-file-name">{file.name}</span>
           ) : (
@@ -255,7 +256,12 @@ function Facts({ info }: { info: InspectResponse }) {
     {
       label: 'Sellable stock',
       value: `${fmtQty(info.stock.pg.sellable_cartons + info.stock.pdg.sellable_cartons)} cartons`,
-      sub: `PG ${fmtQty(info.stock.pg.sellable_cartons)} · PDG ${fmtQty(info.stock.pdg.sellable_cartons)}`,
+      sub:
+        info.stock.pg.uploaded === false
+          ? 'PDG only · PG Expiry Check not uploaded'
+          : info.stock.pdg.uploaded === false
+            ? 'PG only · PDG Stock List not uploaded'
+            : `PG ${fmtQty(info.stock.pg.sellable_cartons)} · PDG ${fmtQty(info.stock.pdg.sellable_cartons)}`,
     },
     sit === null || sit.skus_with_sit === 0
       ? { label: 'Stock in transit', value: 'None', sub: 'No stock in transit' }
@@ -312,7 +318,7 @@ export default function UploadPage() {
       )
     : null
 
-  // Inspect whenever all five files are chosen or any changes. The cleanup flag drops a
+  // Inspect once enough files are chosen (one stock report will do) and whenever any changes. The cleanup flag drops a
   // response that arrives after the files have changed again.
   useEffect(() => {
     setInfo(null)
@@ -329,6 +335,8 @@ export default function UploadPage() {
       .then((result) => {
         if (!current) return
         setInfo(result)
+        // With one stock report, the SKUs it doesn't cover (the other BU's) start unticked.
+        setLeftOut(new Set(result.left_out_skus ?? []))
         setPlanDate(result.default_plan_date)
         setInspecting(false)
       })
@@ -382,7 +390,11 @@ export default function UploadPage() {
   const failedSlot = inspectError ? errorSlot(inspectError) : null
   const blocked = info && settings ? blockedPrincipals(planSkus, settings) : null
   const chosen = SLOTS.filter((s) => files[s.key] !== null).length
-  const allChosen = chosen === SLOTS.length
+  const needed = filesNeeded(files)
+  const skipped = missingStock(files) // the stock report left out, the other one being chosen
+  const allChosen = uploadFiles(files) !== null
+  const onlyStock = skipped === null ? null : STOCK_NAME[skipped === 'pg' ? 'pdg' : 'pg']
+  const suggestedOut = info?.left_out_skus?.length ?? 0
   const canCalculate =
     info !== null && !calculating && planDate !== '' && commitIssue === null && planSkus.length > 0
 
@@ -392,16 +404,20 @@ export default function UploadPage() {
     if (state === 'waiting') {
       return allChosen
         ? 'Chosen. It is read again once the file with a problem is replaced.'
-        : 'Chosen. Files are read once all five are chosen.'
+        : 'Chosen. Files are read once the others are chosen (one of the two stock reports will do).'
     }
+    if (slot.key === skipped && onlyStock) {
+      return `Not needed: the plan is made from the ${onlyStock} only, and SKUs it doesn't cover are left out. Add this file to plan both.`
+    }
+    if (slot.key === 'pg' || slot.key === 'pdg') return 'Choose or drop an .xlsx file. One of the two stock reports is enough.'
     return slot.key === 'data' ? 'Only its Data sheet is read.' : 'Choose or drop an .xlsx file.'
   }
 
   const fileLevel = grouped?.fileLevel ?? []
   const perSku = grouped?.perSku ?? []
   const warningCount = fileLevel.length + perSku.length
-  // The ring fills as files are chosen and is full once all five are read.
-  const ringDone = info ? SLOTS.length : chosen
+  // The ring fills as files are chosen and is full once they are read (four with one stock report, else five).
+  const ringDone = info ? needed : Math.min(chosen, needed)
   const ringWord = info ? 'files read' : inspecting ? 'reading…' : 'files chosen'
 
   return (
@@ -411,7 +427,7 @@ export default function UploadPage() {
           <div className="np-eyebrow">New plan · step {info ? 2 : 1} of 2</div>
           <h1>Launch a planning cycle</h1>
           <p>
-            Add this cycle&apos;s five files, check what was read, then calculate. Nothing is saved until you click
+            Add this cycle&apos;s files (one of the two stock reports is enough), check what was read, then calculate. Nothing is saved until you click
             Calculate plan.
           </p>
         </div>
@@ -420,13 +436,13 @@ export default function UploadPage() {
       <section className="np-launch" aria-label="Input files">
         <div
           className="np-ring"
-          style={{ '--p': ringDone / SLOTS.length } as CSSProperties}
+          style={{ '--p': ringDone / needed } as CSSProperties}
           role="img"
-          aria-label={`${ringDone} of ${SLOTS.length} ${ringWord}`}
+          aria-label={`${ringDone} of ${needed} ${ringWord}`}
         >
           <div aria-hidden="true">
             <b>
-              {ringDone}/{SLOTS.length}
+              {ringDone}/{needed}
             </b>
             <small>{ringWord}</small>
           </div>
@@ -450,13 +466,14 @@ export default function UploadPage() {
                 warnings={perSlot?.[slot.key] ?? []}
                 error={inspectError && failedSlot === slot.key ? errorWithoutPrefix(inspectError, slot.key) : null}
                 disabled={calculating}
+                optional={slot.key === skipped}
                 onFile={(file) => setFiles((prev) => ({ ...prev, [slot.key]: file }))}
               />
             )
           })}
         </div>
         <span className="visually-hidden" aria-live="polite">
-          {info ? '5 of 5 read' : inspecting ? 'Reading files…' : `${chosen} of ${SLOTS.length} chosen`}
+          {info ? `${needed} of ${needed} read` : inspecting ? 'Reading files…' : `${chosen} of ${needed} chosen`}
         </span>
       </section>
       {inspectError && failedSlot === null && (
@@ -561,10 +578,18 @@ export default function UploadPage() {
             title="SKUs"
             optional
             sub={
-              <>
-                Every SKU from the files is in the plan. Untick the ones to leave out: they won&apos;t be in the plan,
-                its totals or the Excel export.
-              </>
+              suggestedOut > 0 && onlyStock ? (
+                <>
+                  The {plural(suggestedOut, 'SKU')} not in the {onlyStock}, whose principals aren&apos;t in it either,
+                  start unticked: their stock isn&apos;t known without the other report. Tick one back to plan it with
+                  no stock from that report.
+                </>
+              ) : (
+                <>
+                  Every SKU from the files is in the plan. Untick the ones to leave out: they won&apos;t be in the plan,
+                  its totals or the Excel export.
+                </>
+              )
             }
           >
             <SkuPicker skus={info.skus} leftOut={leftOut} onChange={setLeftOut} disabled={calculating} />
@@ -600,10 +625,10 @@ export default function UploadPage() {
 
       <section className="np-calc" aria-labelledby="np-ready-title">
         <div className="np-calc-text">
-          <h2 id="np-ready-title">{info ? 'Ready to calculate' : 'Waiting for all five files'}</h2>
+          <h2 id="np-ready-title">{info ? 'Ready to calculate' : 'Waiting for the files'}</h2>
           <ul className="np-checklist">
             {info ? (
-              <CheckItem state="ok">All 5 files read</CheckItem>
+              <CheckItem state="ok">All {needed} files read</CheckItem>
             ) : inspecting ? (
               <CheckItem state="todo">Reading files…</CheckItem>
             ) : inspectError ? (
@@ -614,7 +639,14 @@ export default function UploadPage() {
               </CheckItem>
             ) : (
               <CheckItem state="todo">
-                {chosen} of {SLOTS.length} files chosen
+                {Math.min(chosen, needed)} of {needed} files chosen
+              </CheckItem>
+            )}
+
+            {info && onlyStock && (
+              <CheckItem state="warn">
+                Stock from the {onlyStock} only
+                {suggestedOut > 0 && <>: {plural(suggestedOut, 'SKU')} it doesn&apos;t cover start unticked under SKUs</>}
               </CheckItem>
             )}
 

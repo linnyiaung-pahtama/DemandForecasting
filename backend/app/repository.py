@@ -109,7 +109,7 @@ class Repository:
             ).fetchall()
         return [_log_entry(r) for r in rows]
 
-    def create_run(self, file_name: str, sales_file_name: str, pg_file_name: str, pdg_file_name: str,
+    def create_run(self, file_name: str, sales_file_name: str, pg_file_name: str | None, pdg_file_name: str | None,
                    sit_file_name: str, parsed: ParsedInput, actual: ActualSales, stock: StockResult,
                    result: HoldingPlan) -> int:
         """Save a new plan; its ID is the time it is saved, as yymmddhhmmss (Myanmar time). Two plans in the same

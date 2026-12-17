@@ -85,8 +85,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export interface UploadFiles {
   data: File
   sales: File
-  pg: File
-  pdg: File
+  pg: File | null // one of the two stock reports may be left out (a plan for the other BU)
+  pdg: File | null
   sit: File
 }
 
@@ -94,8 +94,8 @@ function filesForm(files: UploadFiles): FormData {
   const form = new FormData()
   form.append('data_file', files.data)
   form.append('sales_file', files.sales)
-  form.append('pg_file', files.pg)
-  form.append('pdg_file', files.pdg)
+  if (files.pg) form.append('pg_file', files.pg)
+  if (files.pdg) form.append('pdg_file', files.pdg)
   form.append('sit_file', files.sit)
   return form
 }
@@ -117,7 +117,6 @@ export function createRun(
   return request<RunRecord>('/api/runs', { method: 'POST', body: form })
 }
 
-/** Replace a calculated plan's commits; the plan is recalculated in place with the current settings. */
 /** The commits in an Excel file (the Commits template), as commits for the editor to check. Nothing is saved. */
 export function readCommitFile(file: File): Promise<Commit[]> {
   const form = new FormData()
@@ -125,6 +124,7 @@ export function readCommitFile(file: File): Promise<Commit[]> {
   return request<Commit[]>('/api/commits/read', { method: 'POST', body: form })
 }
 
+/** Replace a calculated plan's commits; the plan is recalculated in place with the current settings. */
 export function saveCommits(runId: number, commits: Commit[]): Promise<RunRecord> {
   return request<RunRecord>(`/api/runs/${runId}/commits`, {
     method: 'PUT',

@@ -167,8 +167,26 @@ def _totals(report: StockReport, data_codes: set[str], city: str | None = None) 
     return totals
 
 
-def apply_stock(parsed: ParsedInput, pg: StockReport, pdg: StockReport) -> tuple[ParsedInput, StockResult]:
-    """A copy of parsed whose SKUs carry the PG and PDG stock, plus a summary and the merge warnings."""
+def uncovered_skus(parsed: ParsedInput, report: StockReport) -> list[str]:
+    """The SKUs a plan made from this one stock report doesn't cover: not in it, and their principal has no SKU in it
+    either (a principal's SKUs are one BU, so an out-of-stock SKU of a principal in the file is kept). In file order."""
+    in_file = {line.code for line in report.lines}
+    principals = {s.supplier for s in parsed.skus if s.sap_code in in_file}
+    return [s.sap_code for s in parsed.skus if s.sap_code not in in_file and s.supplier not in principals]
+
+
+def _not_uploaded(source: StockSource) -> StockReport:
+    """An empty report for the stock file left out: has_city so it adds no "no city column" warning."""
+    return StockReport(source=source, lines=[], as_of=None, skipped_codes=[], warnings=[], has_city=True)
+
+
+def apply_stock(parsed: ParsedInput, pg: StockReport | None,
+                pdg: StockReport | None) -> tuple[ParsedInput, StockResult]:
+    """A copy of parsed whose SKUs carry the PG and PDG stock, plus a summary and the merge warnings. A report given
+    as None wasn't uploaded: it counts as no stock, without warnings, and its summary says so."""
+    uploaded = {"PG": pg is not None, "PDG": pdg is not None}
+    pg = pg if pg is not None else _not_uploaded("PG")
+    pdg = pdg if pdg is not None else _not_uploaded("PDG")
     data_codes = {s.sap_code for s in parsed.skus}
     pg_totals, pdg_totals = _totals(pg, data_codes), _totals(pdg, data_codes)
 
@@ -208,7 +226,7 @@ def apply_stock(parsed: ParsedInput, pg: StockReport, pdg: StockReport) -> tuple
         if not_in_data:
             warnings.append(ParseWarning(sap_code=None, column=None,
                                          message=f"{name}: {len(not_in_data)} stock codes are not in the Data sheet; ignored"))
-        if not totals:
+        if not totals and uploaded[report.source]:
             warnings.append(ParseWarning(
                 sap_code=None, column=None,
                 message=f"{name} has no stock for any SKU in the Data sheet — check that it is the right report"))
@@ -220,7 +238,7 @@ def apply_stock(parsed: ParsedInput, pg: StockReport, pdg: StockReport) -> tuple
         summaries.append(StockFileSummary(
             source=report.source, as_of=report.as_of, skus_with_stock=len(totals),
             sellable_cartons=sum(t[0] for t in totals.values()),
-            non_sellable_cartons=sum(t[1] for t in totals.values())))
+            non_sellable_cartons=sum(t[1] for t in totals.values()), uploaded=uploaded[report.source]))
     for sku in skus:
         if sku.sellable < 0:
             warnings.append(ParseWarning(sap_code=sku.sap_code, column="Total Sellable",

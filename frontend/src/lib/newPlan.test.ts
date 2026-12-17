@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  filesNeeded,
+  missingStock,
+  uploadFiles,
   blockedPrincipals,
   errorSlot,
   errorWithoutPrefix,
@@ -224,5 +227,33 @@ describe('sampleUrl', () => {
       ['pdg', '/api/templates/pdg/sample'],
       ['sit', '/api/templates/sit/sample'],
     ])
+  })
+})
+
+describe('choosing one stock file or both', () => {
+  const f = (name: string) => new File(['x'], name)
+  const three = { data: f('d'), sales: f('s'), sit: f('t') }
+
+  it('reads the files once the other three and one stock file are chosen', () => {
+    expect(uploadFiles({ ...three, pg: f('pg'), pdg: null })).toMatchObject({ pg: { name: 'pg' }, pdg: null })
+    expect(uploadFiles({ ...three, pg: null, pdg: f('pdg') })).toMatchObject({ pg: null, pdg: { name: 'pdg' } })
+    expect(uploadFiles({ ...three, pg: f('pg'), pdg: f('pdg') })).not.toBeNull()
+  })
+
+  it('waits while neither stock file, or another file, is missing', () => {
+    expect(uploadFiles({ ...three, pg: null, pdg: null })).toBeNull()
+    expect(uploadFiles({ ...three, sit: null, pg: f('pg'), pdg: f('pdg') })).toBeNull()
+  })
+
+  it('names the stock file left out when the other is chosen', () => {
+    expect(missingStock({ ...three, pg: f('pg'), pdg: null })).toBe('pdg')
+    expect(missingStock({ ...three, pg: null, pdg: f('pdg') })).toBe('pg')
+    expect(missingStock({ ...three, pg: null, pdg: null })).toBeNull()
+    expect(missingStock({ ...three, pg: f('pg'), pdg: f('pdg') })).toBeNull()
+  })
+
+  it('needs four files with one stock file, five otherwise', () => {
+    expect(filesNeeded({ ...three, pg: f('pg'), pdg: null })).toBe(4)
+    expect(filesNeeded({ data: null, sales: null, sit: null, pg: null, pdg: null })).toBe(5)
   })
 })

@@ -116,3 +116,11 @@ describe('monthHeading', () => {
     expect(monthHeading('oops')).toBe('oops')
   })
 })
+
+describe('a run made from one stock file', () => {
+  it('says the other stock file was not uploaded, not that the run is old', () => {
+    const slots = runFileSlots(run(1, '2026-12-17T09:00:00', { pdg_file_name: null }))
+    expect(filesSummary(slots)).toBe('4 of 5 · PDG Stock List not uploaded')
+    expect(fileSlotText(slots[3])).toBe('PDG Stock List: not uploaded (planned from the PG Expiry Check only)')
+  })
+})

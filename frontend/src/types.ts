@@ -75,6 +75,7 @@ export interface StockFileSummary {
   skus_with_stock: number // Data SKUs with at least one line in this file
   sellable_cartons: number // summed over Data SKUs only
   non_sellable_cartons: number
+  uploaded?: boolean // false when the plan was made without this report (the other one was enough)
 }
 
 export interface StockResult {
@@ -97,8 +98,8 @@ export interface SitFileSummary {
 export interface InspectResponse {
   file_name: string
   sales_file_name: string
-  pg_file_name: string
-  pdg_file_name: string
+  pg_file_name: string | null // null when that stock report wasn't uploaded (one of the two is enough)
+  pdg_file_name: string | null
   sit_file_name: string
   sku_count: number
   supplier_count: number
@@ -115,6 +116,7 @@ export interface InspectResponse {
   warnings: ParseWarning[] // Data file, sales export, stock report and merge, stock date, then SIT file warnings
   skus: SkuOption[] // every Sales Forecast SKU, for the commit picker
   weekly_months?: string[] // plan months with a weekly forecast for both regions; empty without one
+  left_out_skus?: string[] // with one stock report only: the SKUs it doesn't cover (the other BU's), left out
 }
 
 export type SkuStatus = 'TO_ORDER' | 'NO_ORDER_NEEDED' | 'HOLDING_NOT_SET' | 'NO_DEMAND_DATA'

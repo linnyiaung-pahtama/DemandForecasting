@@ -30,7 +30,7 @@ from app.repository import Repository, now_myanmar
 from app.sales import actual_cartons, parse_sales
 from app.scenario import ScenarioRequest, ScenarioResult, run_scenario
 from app.sit import SIT_NAME, apply_sit, parse_sit
-from app.stock import PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg
+from app.stock import PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg, uncovered_skus
 from app.summary import summarize_suppliers
 from app.templates import build_sample, build_template
 
@@ -40,9 +40,15 @@ MAX_LEAD_TIME_DAYS = 365
 MIN_ORDER_CYCLE, MAX_ORDER_CYCLE = 1, 52  # weeks
 
 
-def _parse_uploads(data_file: UploadFile, sales_file: UploadFile, pg_file: UploadFile,
-                   pdg_file: UploadFile, sit_file: UploadFile) -> tuple[ParsedInput, ActualSales, StockResult]:
-    """Parse the five uploads in order; the first unusable file is reported under its own name."""
+ONE_STOCK_FILE = "Upload the PG Expiry Check, the PDG Stock List, or both."
+
+
+def _parse_uploads(data_file: UploadFile, sales_file: UploadFile, pg_file: UploadFile | None,
+                   pdg_file: UploadFile | None, sit_file: UploadFile) -> tuple[ParsedInput, ActualSales, StockResult, list[str]]:
+    """Parse the uploads in order; the first unusable file is reported under its own name. One of the two stock
+    reports may be left out (a plan for the other BU only): the last item is then the SKUs it doesn't cover."""
+    if pg_file is None and pdg_file is None:
+        raise HTTPException(status_code=400, detail=ONE_STOCK_FILE)
     try:
         parsed = parse_input(data_file.file.read())
     except InputFileError as exc:
@@ -56,11 +62,11 @@ def _parse_uploads(data_file: UploadFile, sales_file: UploadFile, pg_file: Uploa
     except InputFileError as exc:
         raise HTTPException(status_code=400, detail=f"Actual Sales file: {exc}") from exc
     try:
-        pg = parse_pg(pg_file.file.read())
+        pg = parse_pg(pg_file.file.read()) if pg_file is not None else None
     except InputFileError as exc:
         raise HTTPException(status_code=400, detail=f"{PG_NAME}: {exc}") from exc
     try:
-        pdg = parse_pdg(pdg_file.file.read())
+        pdg = parse_pdg(pdg_file.file.read()) if pdg_file is not None else None
     except InputFileError as exc:
         raise HTTPException(status_code=400, detail=f"{PDG_NAME}: {exc}") from exc
     try:
@@ -69,7 +75,13 @@ def _parse_uploads(data_file: UploadFile, sales_file: UploadFile, pg_file: Uploa
         raise HTTPException(status_code=400, detail=f"{SIT_NAME}: {exc}") from exc
     parsed, stock = apply_stock(parsed, pg, pdg)
     parsed, sit_summary, sit_warnings = apply_sit(parsed, sit)
-    return parsed, actual, stock.model_copy(update={"sit": sit_summary, "sit_warnings": sit_warnings})
+    stock = stock.model_copy(update={"sit": sit_summary, "sit_warnings": sit_warnings})
+    return parsed, actual, stock, (uncovered_skus(parsed, pg or pdg) if pg is None or pdg is None else [])
+
+
+def _name(file: UploadFile | None) -> str | None:
+    """An uploaded file's name ("" when the browser gave none); None for a stock report left out."""
+    return None if file is None else file.filename or ""
 
 
 def _parse_plan_date(text: str | None) -> date | None:
@@ -216,14 +228,14 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
 
     @app.post("/api/inspect", response_model=InspectResponse)
     def inspect(data_file: UploadFile = File(...), sales_file: UploadFile = File(...),
-                pg_file: UploadFile = File(...), pdg_file: UploadFile = File(...),
+                pg_file: UploadFile | None = File(None), pdg_file: UploadFile | None = File(None),
                 sit_file: UploadFile = File(...)) -> InspectResponse:
-        parsed, actual, stock = _parse_uploads(data_file, sales_file, pg_file, pdg_file, sit_file)
+        parsed, actual, stock, left_out = _parse_uploads(data_file, sales_file, pg_file, pdg_file, sit_file)
         min_date, max_date = plan_date_bounds(parsed)
         return InspectResponse(
             file_name=data_file.filename or "", sales_file_name=sales_file.filename or "",
-            pg_file_name=pg_file.filename or "", pdg_file_name=pdg_file.filename or "",
-            sit_file_name=sit_file.filename or "", stock=stock,
+            pg_file_name=_name(pg_file), pdg_file_name=_name(pdg_file),
+            sit_file_name=sit_file.filename or "", stock=stock, left_out_skus=left_out,
             sku_count=len(parsed.skus), supplier_count=len({s.supplier for s in parsed.skus}),
             forecast_months=parsed.forecast_months, actual_months=actual.months,
             forecast_window=forecast_window(parsed),
@@ -237,10 +249,12 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
 
     @app.post("/api/runs", response_model=RunRecord)
     def create_run(data_file: UploadFile = File(...), sales_file: UploadFile = File(...),
-                   pg_file: UploadFile = File(...), pdg_file: UploadFile = File(...),
+                   pg_file: UploadFile | None = File(None), pdg_file: UploadFile | None = File(None),
                    sit_file: UploadFile = File(...), plan_date: str | None = Form(None),
                    commits: str | None = Form(None), excluded_skus: str | None = Form(None)) -> RunRecord:
-        parsed, actual, stock = _parse_uploads(data_file, sales_file, pg_file, pdg_file, sit_file)
+        # With one stock report, New plan sends the SKUs it doesn't cover among excluded_skus (the planner may tick
+        # some back in: they are then planned with that report's stock only).
+        parsed, actual, stock, _ = _parse_uploads(data_file, sales_file, pg_file, pdg_file, sit_file)
         chosen = _parse_plan_date(plan_date) or parsed.default_plan_date
         try:
             validate_plan_date(parsed, chosen)
@@ -253,7 +267,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         result = plan_all(parsed, actual, repo.get_settings(), chosen)
         repo.clear_working_copies()  # plans calculated but never saved, from before yesterday
         run_id = repo.create_run(data_file.filename or "", sales_file.filename or "",
-                                 pg_file.filename or "", pdg_file.filename or "", sit_file.filename or "",
+                                 _name(pg_file), _name(pdg_file), sit_file.filename or "",
                                  parsed, actual, stock, result)
         repo.save_history(history_from_actual(actual))
         repo.add_audit("Plan calculated", f"Plan {run_id} · plan date {_day(chosen)} · {len(result.skus)} rows · "

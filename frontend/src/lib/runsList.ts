@@ -17,29 +17,43 @@ const MONTH_NAMES = [
 
 export interface RunFileSlot {
   label: string
-  name: string | null // null: the run was saved before this file was used
+  name: string | null // null: the run was saved before this file was used, or (onlyFrom) it wasn't uploaded
+  onlyFrom?: string // a stock report left out: the other one, which the plan was made from
 }
 
-/** A run's five input files in upload order; a null name means the run was saved before that file was used. */
+/**
+ * A run's five input files in upload order. A null name means the run was saved before that file was used, or, for
+ * one stock report while the other has a name, that it was left out (the plan is for the other BU).
+ */
 export function runFileSlots(run: RunListItem): RunFileSlot[] {
+  const stock = (label: string, name: string | null, other: string, otherName: string | null): RunFileSlot =>
+    name === null && otherName !== null ? { label, name, onlyFrom: other } : { label, name }
   return [
     { label: 'Sales Forecast', name: run.file_name },
     { label: 'Actual Sales', name: run.sales_file_name },
-    { label: 'PG Expiry Check', name: run.pg_file_name },
-    { label: 'PDG Stock List', name: run.pdg_file_name },
+    stock('PG Expiry Check', run.pg_file_name, 'PDG Stock List', run.pdg_file_name),
+    stock('PDG Stock List', run.pdg_file_name, 'PG Expiry Check', run.pg_file_name),
     { label: 'Stock in Transit', name: run.sit_file_name },
   ]
 }
 
-/** "All 5", or e.g. "4 of 5 · Stock in Transit not used yet". */
+/** "All 5", or e.g. "4 of 5 · Stock in Transit not used yet" or "4 of 5 · PDG Stock List not uploaded". */
 export function filesSummary(slots: RunFileSlot[]): string {
-  const missing = slots.filter((s) => s.name === null).map((s) => s.label)
-  if (missing.length === 0) return `All ${slots.length}`
-  return `${slots.length - missing.length} of ${slots.length} · ${missing.join(', ')} not used yet`
+  const absent = slots.filter((s) => s.name === null)
+  if (absent.length === 0) return `All ${slots.length}`
+  const names = (list: RunFileSlot[]) => list.map((s) => s.label).join(', ')
+  const skipped = absent.filter((s) => s.onlyFrom)
+  const old = absent.filter((s) => !s.onlyFrom)
+  const parts = [
+    ...(skipped.length > 0 ? [`${names(skipped)} not uploaded`] : []),
+    ...(old.length > 0 ? [`${names(old)} not used yet`] : []),
+  ]
+  return `${slots.length - absent.length} of ${slots.length} · ${parts.join(' · ')}`
 }
 
 /** One line per file, e.g. "PG Expiry Check: pg.xlsx" or "Stock in Transit: saved before this file was used". */
 export function fileSlotText(slot: RunFileSlot): string {
+  if (slot.name === null && slot.onlyFrom) return `${slot.label}: not uploaded (planned from the ${slot.onlyFrom} only)`
   return `${slot.label}: ${slot.name ?? 'saved before this file was used'}`
 }
 

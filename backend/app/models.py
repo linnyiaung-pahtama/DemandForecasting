@@ -141,6 +141,7 @@ class StockFileSummary(BaseModel):
     skus_with_stock: int  # Data SKUs with at least one line in this file
     sellable_cartons: float  # summed over Data SKUs only
     non_sellable_cartons: float
+    uploaded: bool = True  # False when the plan was made without this report (the other one was enough)
 
 
 class StockResult(BaseModel):
@@ -181,8 +182,8 @@ StockResult.model_rebuild()  # its `sit` field refers to SitFileSummary, defined
 class InspectResponse(BaseModel):
     file_name: str
     sales_file_name: str
-    pg_file_name: str
-    pdg_file_name: str
+    pg_file_name: str | None  # None when that stock report wasn't uploaded (one of the two is enough)
+    pdg_file_name: str | None
     sit_file_name: str
     sku_count: int
     supplier_count: int
@@ -199,6 +200,8 @@ class InspectResponse(BaseModel):
     warnings: list[ParseWarning]  # Data file, sales export, stock report and merge, then SIT file warnings
     skus: list[SkuOption] = []  # every Sales Forecast SKU, for the commit picker
     weekly_months: list[str] = []  # plan months with a weekly forecast for both regions; empty without one
+    # With one stock report only: the SKUs it doesn't cover (the other BU's), suggested to be left out of the plan
+    left_out_skus: list[str] = []
 
 
 class SkuStatus(str, Enum):

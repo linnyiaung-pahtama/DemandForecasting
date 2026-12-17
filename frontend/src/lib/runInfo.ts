@@ -1,13 +1,18 @@
 import type { RunListItem, RunRecord } from '../types'
 import { groupWarnings, runOutWarnings } from './warnings'
 
+/** Why a stock report has no name: left out (planned from the other) or a run from before the stock reports. */
+function stockMissing(otherName: string | null, other: string): string {
+  return otherName !== null ? `Not uploaded: planned from the ${other} only` : 'Saved before the stock reports were used'
+}
+
 /** The run's input files: label, file name, or why it has none (runs saved before that file was used). */
 export function runFiles(run: RunListItem): { label: string; name: string | null; missing: string }[] {
   return [
     { label: 'Sales Forecast', name: run.file_name, missing: '' },
     { label: 'Actual Sales', name: run.sales_file_name, missing: '' },
-    { label: 'PG Expiry Check', name: run.pg_file_name, missing: 'Saved before the stock reports were used' },
-    { label: 'PDG Stock List', name: run.pdg_file_name, missing: 'Saved before the stock reports were used' },
+    { label: 'PG Expiry Check', name: run.pg_file_name, missing: stockMissing(run.pdg_file_name, 'PDG Stock List') },
+    { label: 'PDG Stock List', name: run.pdg_file_name, missing: stockMissing(run.pg_file_name, 'PG Expiry Check') },
     { label: 'Stock in Transit', name: run.sit_file_name, missing: 'Saved before the Stock in Transit file was used' },
   ]
 }

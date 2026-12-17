@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 
 from app.models import InputFileError, ParseWarning, StockLine, StockReport
 from app.parsing import parse_input
-from app.stock import apply_stock, parse_pdg, parse_pg
+from app.stock import apply_stock, parse_pdg, parse_pg, uncovered_skus
 from tests.helpers import DEFAULT_HEADERS, make_pdg_workbook, make_pg_workbook, make_workbook
 
 SAMPLE = Path(__file__).parent / "fixtures" / "sample_input.xlsx"
@@ -213,3 +213,28 @@ def test_stock_reports_have_no_date_warnings():
     _, stock = apply_stock(parse_input(_data("A1")), _pg(("A1", True, 1)), _pdg(("A1", True, 1)))
     assert not [w for w in stock.warnings if "plan date" in w.message]
     assert stock.pg.as_of is None and stock.pdg.as_of is None
+
+
+# ---- One stock file: the other BU's SKUs are left out of the plan -----------------------------------------------------
+
+def _data_by_principal(*rows: tuple[str, str]) -> bytes:
+    """A Data workbook without stock columns: (SAP code, principal) per SKU."""
+    headers = [h for h in DEFAULT_HEADERS if h not in ("Total Sellable (Ctns)", "Total Non-Sellable (Ctns)")]
+    return make_workbook([[c, p, "X", 12, 0, 6, 7, 0, 5] + [10] * 12 for c, p in rows], headers=headers)
+
+
+def test_a_missing_stock_file_counts_as_empty_without_its_warnings():
+    parsed, stock = apply_stock(parse_input(_data("A1", "B1")), _pg(("A1", True, 4)), None)
+    by_code = {s.sap_code: s for s in parsed.skus}
+    assert by_code["A1"].sellable == 4 and by_code["B1"].sellable == 0
+    assert stock.pdg.uploaded is False and stock.pg.uploaded is True
+    assert not any("PDG Stock List" in w.message for w in stock.warnings)
+
+
+def test_skus_not_in_the_one_file_are_left_out_unless_their_principal_is_in_it():
+    parsed = parse_input(_data_by_principal(("A1", "Alpha"), ("A2", "Alpha"), ("B1", "Beta"), ("B2", "Beta")))
+    pg = _pg(("A1", True, 4), ("B2", False, 1))   # B2 is in the file, with non-sellable stock only
+    # A2: out of stock but Alpha is in the file, so kept. B1: Beta has B2 in the file, so kept too.
+    assert uncovered_skus(parsed, pg) == []
+    pg_alpha_only = _pg(("A1", True, 4))
+    assert uncovered_skus(parsed, pg_alpha_only) == ["B1", "B2"]
