@@ -10,6 +10,8 @@ from app.months import month_label, prev_months
 from app.parsing import _is_number, _month_number, _norm, _to_number, find_header_row
 
 REQUIRED_COLUMNS = ["itemCode", "Year", "Month", "Qty"]
+# Other headers the exports use for the same columns (the usual name wins when a file has both).
+COLUMN_ALIASES = {"Year": ["Date - Year"], "BranchName": ["Branch"]}
 
 
 def _year_month(year_cell, month_cell) -> tuple[int, int] | None:
@@ -41,14 +43,14 @@ def parse_sales(data: bytes) -> SalesExport:
         for ws in wb.worksheets:
             ws.reset_dimensions()  # read-only mode trusts the stored sheet size, which exports sometimes get wrong
             rows = list(ws.iter_rows(values_only=True))
-            header = find_header_row(rows, REQUIRED_COLUMNS)
+            header = find_header_row(rows, REQUIRED_COLUMNS, COLUMN_ALIASES)
             if header is not None:
                 found = (rows, *header)
                 break
     finally:
         wb.close()
     if found is None:
-        raise InputFileError("The sales export has no sheet with itemCode, Year, Month and Qty columns.")
+        raise InputFileError("The sales export has no sheet with itemCode, Year (or Date - Year), Month and Qty columns.")
     rows, header_idx, columns = found
     c_item, c_year, c_month, c_qty = (columns[_norm(name)] for name in REQUIRED_COLUMNS)
     c_branch = columns.get(_norm("BranchName"))

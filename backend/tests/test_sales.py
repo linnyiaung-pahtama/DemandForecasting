@@ -97,3 +97,30 @@ def test_no_actual_months_message_without_skipped_rows_is_unchanged():
     with pytest.raises(InputFileError) as err:
         actual_cartons(parse_sales(make_sales_workbook([ROW("A1", "Nov", 40)])), DATA)
     assert "unreadable" not in str(err.value)
+
+
+# The export with "Date - Year" and "Branch" headers, a Total row and the report's filter note under the data.
+NEW_HEADERS = ["Company", "Branch", "Principal", "Brand", "ItemCode", "ItemName", "Date - Year", "Month", "Qty", "Amount"]
+
+
+def test_export_with_date_year_and_branch_headers_is_read_by_region():
+    export = parse_sales(make_sales_workbook([
+        ["PG", "Bago", "P", "B", "5001121001", "x", 2026, "Oct", 414, 1],
+        ["PG", "Mandalay", "P", "B", "5001121001", "x", 2026, "Oct", 100, 1],
+        ["PG", "Taunggyi", "P", "B", "5001121001", "x", 2026, "Nov", 6, 1],
+        ["Total", None, None, None, None, None, None, None, 520, 3],
+        [],
+        ["Applied filters:\nDate is on or after 01-Oct-26"],
+    ], headers=NEW_HEADERS, sheet="Export"))
+    assert export.pieces == {"5001121001": {"2026-10": 514, "2026-11": 6}}
+    assert export.has_branch
+    assert export.city_pieces["YGN"] == {"5001121001": {"2026-10": 414}}
+    assert export.city_pieces["MDY"] == {"5001121001": {"2026-10": 100, "2026-11": 6}}
+    assert export.warnings == [] and export.skipped_rows == 0
+
+
+def test_the_usual_header_wins_when_both_names_are_there():
+    headers = ["Branch", "BranchName", "itemCode", "Date - Year", "Year", "Month", "Qty"]
+    export = parse_sales(make_sales_workbook([["Yangon", "Mandalay", "A1", 1999, 2026, "Oct", 5]], headers=headers))
+    assert export.pieces == {"A1": {"2026-10": 5}}
+    assert export.city_pieces["MDY"] == {"A1": {"2026-10": 5}}

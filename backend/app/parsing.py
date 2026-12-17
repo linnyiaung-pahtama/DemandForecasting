@@ -80,13 +80,23 @@ def _to_number(v) -> float | None:
     return None
 
 
-def find_header_row(rows: list[tuple], required: list[str]) -> tuple[int, dict[str, int]] | None:
-    """(row index, normalized header -> column index) of the first header row with all required columns."""
+def find_header_row(rows: list[tuple], required: list[str],
+                    aliases: dict[str, list[str]] | None = None) -> tuple[int, dict[str, int]] | None:
+    """(row index, normalized header -> column index) of the first header row with all required columns.
+
+    aliases: other headers a column may have (name -> alternatives). An alternative counts as the name only when the
+    row has no header with the name itself.
+    """
     for i, row in enumerate(rows[:HEADER_SEARCH_ROWS]):
         columns: dict[str, int] = {}
         for c, h in enumerate(row):
             if _norm(h):
                 columns.setdefault(_norm(h), c)
+        for name, alternatives in (aliases or {}).items():
+            if _norm(name) not in columns:
+                found = [columns[_norm(a)] for a in alternatives if _norm(a) in columns]
+                if found:
+                    columns[_norm(name)] = found[0]
         if all(_norm(name) in columns for name in required):
             return i, columns
     return None
