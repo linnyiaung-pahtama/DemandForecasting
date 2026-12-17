@@ -1,3 +1,4 @@
+import { DAYS_PER_MONTH } from './format'
 import { arrivalsByMonth, arrivalsByWeek, skuArrivals, type PlanMode } from './mode'
 import {
   orderLandingsByMonth,
@@ -64,6 +65,15 @@ export function periodLedger(
       closing,
     }
   })
+}
+
+/**
+ * Days of holding (DOH): how many days the stock lasts at the average monthly sales, stock ÷ avg sales × 30, in whole
+ * days. Never below 0; null without sales.
+ */
+export function daysOfHolding(stock: number, avgSales: number | null): number | null {
+  if (avgSales === null || avgSales <= 0) return null
+  return Math.max(0, Math.round((stock / avgSales) * DAYS_PER_MONTH))
 }
 
 /**

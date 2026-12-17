@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { periodLedger, roundLedger } from './ledger'
+import { daysOfHolding, periodLedger, roundLedger } from './ledger'
 import type { MonthPlan, OrderLine, SkuResult } from '../types'
 
 // 12 Oct 2026 is a Monday. 310 cartons a month: 10 a day in October.
@@ -77,5 +77,22 @@ describe('roundLedger', () => {
 
   it('leaves pieces as they are', () => {
     expect(roundLedger(p, 'pcs')).toEqual(p)
+  })
+})
+
+describe('daysOfHolding', () => {
+  it('is stock over average monthly sales times 30, in whole days', () => {
+    expect(daysOfHolding(64, 96)).toBe(20) // 64 / 96 * 30 = 20
+    expect(daysOfHolding(150, 90)).toBe(50)
+    expect(daysOfHolding(10, 7)).toBe(43) // 42.86 rounds to 43
+  })
+
+  it('is 0 with no stock left', () => {
+    expect(daysOfHolding(0, 90)).toBe(0)
+  })
+
+  it('has no value without sales', () => {
+    expect(daysOfHolding(64, null)).toBeNull()
+    expect(daysOfHolding(64, 0)).toBeNull()
   })
 })

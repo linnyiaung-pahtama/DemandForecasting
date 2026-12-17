@@ -13,11 +13,13 @@ import { FILTER_PARAMS, readPlanFilters } from '../lib/commandCenter'
 import { filterSkus } from '../lib/filters'
 import {
   cityLabel,
+  DAYS_PER_MONTH,
   demandColumns,
   fmtCycleShort,
   fmtDate,
   fmtDayMonth,
   fmtHolding,
+  fmtQty,
   hasMonthly,
   monthLabel,
   monthTone,
@@ -75,7 +77,7 @@ import {
   stockAtEnds,
   type OrderLanding,
 } from '../lib/stockByWeek'
-import { periodLedger, roundLedger } from '../lib/ledger'
+import { daysOfHolding, periodLedger, roundLedger } from '../lib/ledger'
 import { qtyFor, readUnit, UNIT_KEY, type Qty, type QtyUnit } from '../lib/units'
 import { usePlanMode } from '../lib/usePlanMode'
 import type { City, HoldingPlan, MonthPlan, RunRecord, SkuResult } from '../types'
@@ -1292,7 +1294,7 @@ function PlanTable({
   )
 }
 
-type Figure = 'opening' | 'order' | 'sit' | 'commit' | 'lands' | 'sold' | 'closing'
+type Figure = 'opening' | 'order' | 'sit' | 'commit' | 'lands' | 'sold' | 'closing' | 'doh'
 
 const FIGURE_LABEL: Record<Figure, string> = {
   opening: 'Opening',
@@ -1302,6 +1304,7 @@ const FIGURE_LABEL: Record<Figure, string> = {
   lands: 'Order lands',
   sold: 'Sold',
   closing: 'Closing',
+  doh: 'DOH',
 }
 
 /**
@@ -1386,6 +1389,7 @@ const PlanRow = memo(function PlanRow({
         ...(['sit', 'commit', 'lands'] as const).filter((k) => ledger.some((p) => p && p[k] !== 0)),
         'sold',
         'closing',
+        'doh', // days of holding of the closing stock
       ]
     : []
   const span = ledger ? figures.length : undefined
@@ -1598,6 +1602,22 @@ const PlanRow = memo(function PlanRow({
       )
     }
     const out = flagOut && Math.round(p.closing) <= 0
+    if (f === 'doh') {
+      const days = daysOfHolding(p.closing, s.avg_sales)
+      return (
+        <td
+          key={c.key}
+          className={`${cls} op-led-doh${out ? ' out' : ''}`}
+          title={
+            days === null
+              ? 'No days of holding: the row has no average sales'
+              : `Days of holding at the end of ${fmtDate(periodEnds![i])}: closing ${q.fmt(p.closing)} ${q.short} ÷ avg sales ${q.fmt(s.avg_sales!)} ${q.short} × ${DAYS_PER_MONTH}`
+          }
+        >
+          {days === null ? <Dot /> : `${fmtQty(days)}d`}
+        </td>
+      )
+    }
     return (
       <td
         key={c.key}

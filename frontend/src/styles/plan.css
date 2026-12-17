@@ -688,6 +688,15 @@ button.op-picker-on {
   background-color: var(--danger-tint);
 }
 
+/* Days of holding of the closing stock: quieter than Closing, red with it when out of stock. */
+.op-table td.op-led-doh {
+  color: var(--text-2);
+}
+
+.op-table td.op-led-doh.out {
+  color: var(--danger);
+}
+
 /* Under the rows drawn so far: how many there are, and Show all. Left-aligned in view while scrolling sideways. */
 .op-table td.op-more {
   position: sticky;
