@@ -153,6 +153,35 @@ describe('stockAtPeriodStarts', () => {
   })
 })
 
+describe('stock figures reused between calls', () => {
+  it('gives the same answers for a short horizon, then a longer one, then the short one again', () => {
+    const s = sku()
+    const [oct] = stockAtEnds(s, PLAN_DATE, 'plan', ['2026-10-31'])
+    const [oct2, dec] = stockAtEnds(s, PLAN_DATE, 'plan', ['2026-10-31', '2026-12-31'])
+    expect(oct2).toBe(oct)
+    expect(dec).toBeCloseTo(0) // 500 at the end of October, then 310 + 310 sold: run out
+    expect(stockAtEnds(sku(), PLAN_DATE, 'plan', ['2026-12-31'])[0]).toBe(dec) // a fresh SKU agrees
+  })
+
+  it('keeps the order plan and the forecast apart for the same SKU', () => {
+    const s = sku({
+      lead_time_days: 0,
+      order_plan: [planMonth('2026-10', [{ date: '2026-10-20', qty: 400, moq_applied: false }])],
+    })
+    const [inPlan] = stockAtEnds(s, PLAN_DATE, 'plan', ['2026-10-31'])
+    const [inForecast] = stockAtEnds(s, PLAN_DATE, 'forecast', ['2026-10-31'])
+    expect(inPlan).toBeCloseTo(900)
+    expect(inForecast).toBeCloseTo(500)
+  })
+
+  it('counts days right across month ends and a leap day', () => {
+    // 2028 is a leap year: 29 Feb is a day like any other.
+    const s = sku({ sellable: 10000, monthly: null, avg_sales: 290 })
+    const [feb] = stockAtEnds(s, '2028-02-01', 'plan', ['2028-02-29'])
+    expect(feb).toBeCloseTo(10000 - 290)
+  })
+})
+
 describe('salesInPeriods', () => {
   it('adds up each period’s sales from the plan date', () => {
     const sold = salesInPeriods(sku(), PLAN_DATE, 'plan', [

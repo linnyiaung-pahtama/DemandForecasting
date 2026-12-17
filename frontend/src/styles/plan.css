@@ -688,6 +688,15 @@ button.op-picker-on {
   background-color: var(--danger-tint);
 }
 
+/* Under the rows drawn so far: how many there are, and Show all. Left-aligned in view while scrolling sideways. */
+.op-table td.op-more {
+  position: sticky;
+  left: 0;
+  padding: 14px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .op-principal {
   max-width: 180px;
   overflow: hidden;

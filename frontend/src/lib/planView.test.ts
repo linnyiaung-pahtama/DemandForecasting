@@ -17,8 +17,7 @@ import {
   monthDatesLine,
   nextOrder,
   poCartons,
-  principalSettingsLine,
-} from './planView'
+  principalSettingsLine, ROW_CHUNK, rowsToDraw } from './planView'
 import type { DemandValue, MonthPlan, OrderLine, SkuResult } from '../types'
 
 const line = (date: string, qty: number, moq_applied = false): OrderLine => ({ date, qty, moq_applied })
@@ -316,5 +315,21 @@ describe('busLabel', () => {
     expect(busLabel([])).toBe('All BUs')
     expect(busLabel(['PDG'])).toBe('PDG')
     expect(busLabel(['PG', 'NONE'])).toBe('PG, No BU')
+  })
+})
+
+describe('rowsToDraw', () => {
+  it('draws the first chunk of rows, and more as they are asked for', () => {
+    expect(rowsToDraw(293, ROW_CHUNK, -1)).toBe(ROW_CHUNK)
+    expect(rowsToDraw(293, ROW_CHUNK * 2, -1)).toBe(ROW_CHUNK * 2)
+  })
+
+  it('never more than there are', () => {
+    expect(rowsToDraw(12, ROW_CHUNK, -1)).toBe(12)
+    expect(rowsToDraw(293, Infinity, -1)).toBe(293)
+  })
+
+  it('always reaches the open row, so a link to a SKU far down still shows it', () => {
+    expect(rowsToDraw(293, ROW_CHUNK, 200)).toBe(201)
   })
 })

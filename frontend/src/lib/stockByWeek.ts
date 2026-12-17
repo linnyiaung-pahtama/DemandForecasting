@@ -26,8 +26,24 @@ export function addDays(date: string, n: number): string {
   return new Date(toUtc(date) + n * DAY_MS).toISOString().slice(0, 10)
 }
 
+const monthDays = new Map<string, number>()
+
 function daysInMonth(month: string): number {
-  return new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()
+  let n = monthDays.get(month)
+  if (n === undefined) {
+    n = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()
+    monthDays.set(month, n)
+  }
+  return n
+}
+
+/** The ISO date after `date`, without making a Date: the day walks below take a step per day of the year. */
+function nextDay(date: string): string {
+  const day = Number(date.slice(8, 10))
+  if (day < daysInMonth(date.slice(0, 7))) return `${date.slice(0, 8)}${String(day + 1).padStart(2, '0')}`
+  const year = Number(date.slice(0, 4))
+  const month = Number(date.slice(5, 7))
+  return month === 12 ? `${year + 1}-01-01` : `${date.slice(0, 5)}${String(month + 1).padStart(2, '0')}-01`
 }
 
 /** The ISO date of the last day of a "YYYY-MM" month. */
@@ -67,7 +83,7 @@ export type StockProjection =
 /** The days a forecast week's demand is used on: its Monday-to-Saturday days, or all its days when it has none. */
 function demandDays(start: string, end: string): string[] {
   const days: string[] = []
-  for (let day = start; day <= end; day = addDays(day, 1)) days.push(day)
+  for (let day = start; day <= end; day = nextDay(day)) days.push(day)
   const working = days.filter((day) => new Date(toUtc(day)).getUTCDay() !== 0)
   return working.length > 0 ? working : days
 }
@@ -146,18 +162,37 @@ export function salesInPeriods(
   return periods.map((p) => {
     if (p.end < planDate) return null
     let sold = 0
-    for (let day = p.start < planDate ? planDate : p.start; day <= p.end; day = addDays(day, 1)) sold += walk.get(day)?.sold ?? 0
+    for (let day = p.start < planDate ? planDate : p.start; day <= p.end; day = nextDay(day)) sold += walk.get(day)?.sold ?? 0
     return sold
   })
 }
 
-/** Day by day from the plan date to `last`: the stock left at the day's end and what was sold that day. */
-function stockWalk(sku: SkuResult, planDate: string, mode: PlanMode, last: string): Map<string, { stock: number; sold: number }> {
+type Walk = Map<string, { stock: number; sold: number }>
+
+// Each SKU's walks, kept while the SKU object lives: the plan table asks for a row's stock several times (openings,
+// closings, sales) and on every redraw, and the walk is the same each time. A plan's SKU objects are never changed in
+// place (an edit or a recalculation brings new ones), so a walk can't go stale. Keyed by plan date and mode; a walk
+// to a later day serves every earlier one.
+const walks = new WeakMap<SkuResult, Map<string, { last: string; walk: Walk }>>()
+
+/** Day by day from the plan date to (at least) `last`: the stock left at the day's end and what was sold that day. */
+function stockWalk(sku: SkuResult, planDate: string, mode: PlanMode, last: string): Walk {
+  let mine = walks.get(sku)
+  if (!mine) walks.set(sku, (mine = new Map()))
+  const key = `${planDate}|${mode}`
+  const kept = mine.get(key)
+  if (kept && kept.last >= last) return kept.walk
+  const walk = walkDays(sku, planDate, mode, last)
+  mine.set(key, { last, walk })
+  return walk
+}
+
+function walkDays(sku: SkuResult, planDate: string, mode: PlanMode, last: string): Walk {
   const daily = dailyDemand(sku)
   const byDay = landingsByDay(sku, planDate, mode)
   const walk = new Map<string, { stock: number; sold: number }>()
   let stock = Math.max(0, sku.sellable)
-  for (let day = planDate; day <= last; day = addDays(day, 1)) {
+  for (let day = planDate; day <= last; day = nextDay(day)) {
     for (const l of byDay.get(day) ?? []) stock += l.cartons
     const sold = Math.min(stock, daily(day))
     stock -= sold

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ColumnSwitch, { type ColumnView } from '../components/ColumnSwitch'
 import Icon from '../components/Icon'
@@ -61,6 +61,8 @@ import {
   nextOrder,
   principalSettingsLine,
   type PrincipalGroup,
+  ROW_CHUNK,
+  rowsToDraw,
 } from '../lib/planView'
 import { popoverShift } from '../lib/popover'
 import { ROW_PARAM, useRun } from '../lib/runContext'
@@ -338,10 +340,14 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
     setSelected(null)
   }
 
-  function toggleRow(key: string) {
-    if (key === selected) closeDetail()
-    else setSelected(key)
-  }
+  // The same function on every render, so a click redraws only the rows whose selection changed (see PlanRow).
+  const toggleRow = useCallback((key: string) => {
+    setSelected((current) => {
+      if (current !== key) return key
+      focusAfterClose.current = key
+      return null
+    })
+  }, [])
 
   // An older run has no order plan: its order-plan view asks for a recalculation instead.
   const showTable = hasMonthly(result) && (mode === 'forecast' || hasOrderPlan(result))
@@ -1026,7 +1032,34 @@ function PlanTable({
 }) {
   const actualMonths = plan.actual_months
   const forecastMonths = plan.forecast_months
-  const weekGroups = planWeeks(plan.plan_months)
+  const weekGroups = useMemo(() => planWeeks(plan.plan_months), [plan.plan_months])
+  // Drawing all ~300 SKUs at once (over 100,000 elements in Weeks with Detail) takes seconds, so the table draws a
+  // chunk and adds the next when the list is scrolled near its end; Show all draws the rest. A new view or filter
+  // starts again from the first chunk.
+  const flat = useMemo(() => groups.flatMap((g) => g.rows.map((s, i) => ({ s, key: rowKey(s), principalStart: i === 0 }))), [groups])
+  const [limit, setLimit] = useState(ROW_CHUNK)
+  const [drawnFor, setDrawnFor] = useState({ groups, weeks, detail })
+  if (drawnFor.groups !== groups || drawnFor.weeks !== weeks || drawnFor.detail !== detail) {
+    setDrawnFor({ groups, weeks, detail })
+    setLimit(ROW_CHUNK)
+  }
+  const selectedIndex = selected === null ? -1 : flat.findIndex((r) => r.key === selected)
+  const drawn = rowsToDraw(flat.length, limit, selectedIndex)
+  // Keep what an opened row brought in, so closing it (focus goes back to its button) leaves it on the page.
+  if (drawn > limit) setLimit(drawn)
+  const moreRef = useRef<HTMLTableSectionElement>(null)
+  useEffect(() => {
+    const more = moreRef.current
+    if (!more) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setLimit((n) => n + ROW_CHUNK)
+      },
+      { root: more.closest('.op-scroll'), rootMargin: '600px 0px' },
+    )
+    observer.observe(more)
+    return () => observer.disconnect()
+  }, [drawn, flat.length])
   // With the Actual sales or Sales forecast group on, their monthly numbers replace the mini chart.
   const numbers = shown.actual || shown.forecast
   const salesCols = numbers
@@ -1038,11 +1071,16 @@ function PlanTable({
   // A second header row holds the months of a column group, or the weeks under each month.
   const headRows = numbers || shown.settings || weeks ? 2 : 1
   // The last day of each period column, for the stock lines.
-  const periodEnds = stock
-    ? weeks
-      ? weekGroups.flatMap((g) => g.weeks.map((w) => addDays(w, 6)))
-      : plan.plan_months.map(monthEnd)
-    : null
+  // Kept between renders, like weekGroups, so the rows see the same props and needn't redraw.
+  const periodEnds = useMemo(
+    () =>
+      stock
+        ? weeks
+          ? weekGroups.flatMap((g) => g.weeks.map((w) => addDays(w, 6)))
+          : plan.plan_months.map(monthEnd)
+        : null,
+    [stock, weeks, weekGroups, plan.plan_months],
+  )
 
   return (
     <div className="op-scroll">
@@ -1204,9 +1242,7 @@ function PlanTable({
         </thead>
 
         {groups.length > 0 && (() => {
-          const rows = groups.flatMap((g) =>
-              g.rows.map((s, i) => {
-                const key = rowKey(s)
+          const rows = flat.slice(0, drawn).map(({ s, key, principalStart }) => {
                 return (
                   <PlanRow
                     key={key}
@@ -1219,20 +1255,29 @@ function PlanTable({
                     byCity={byCity}
                     shown={shown}
                     unit={unit}
-                    principalStart={i === 0}
+                    principalStart={principalStart}
+                    rowId={key}
                     selected={key === selected}
-                    onToggle={() => onToggle(key)}
-                    buttonRef={(el) => {
-                      if (el) skuButtons.set(key, el)
-                      else skuButtons.delete(key)
-                    }}
+                    onToggle={onToggle}
+                    skuButtons={skuButtons}
                   />
                 )
-              }),
-            )
+              })
           // With stock rows each SKU is its own tbody, so hover and selection cover all of its rows.
           return detail ? rows : <tbody>{rows}</tbody>
         })()}
+        {drawn < flat.length && (
+          <tbody ref={moreRef}>
+            <tr>
+              <td colSpan={columnCount} className="op-more">
+                Showing {drawn} of {flat.length} rows · more load as you scroll{' '}
+                <button type="button" className="link-button" onClick={() => setLimit(Infinity)}>
+                  Show all
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        )}
         {groups.length === 0 && (
           <tbody>
             <tr>
@@ -1259,7 +1304,11 @@ const FIGURE_LABEL: Record<Figure, string> = {
   closing: 'Closing',
 }
 
-function PlanRow({
+/**
+ * One SKU's row (or rows, in Detail). Memoised: the table redraws on every click (opening a SKU, a filter), and a row
+ * only redraws when its own props change, which for a click is just the SKU that opens or closes.
+ */
+const PlanRow = memo(function PlanRow({
   sku: s,
   plan,
   mode,
@@ -1270,9 +1319,10 @@ function PlanRow({
   shown,
   unit,
   principalStart,
+  rowId,
   selected,
   onToggle,
-  buttonRef,
+  skuButtons,
 }: {
   sku: SkuResult
   plan: HoldingPlan
@@ -1284,10 +1334,16 @@ function PlanRow({
   shown: Record<ColumnGroup, boolean>
   unit: QtyUnit
   principalStart: boolean // the principal's first row: a stronger line above it
+  rowId: string // rowKey(sku)
   selected: boolean
-  onToggle: () => void
-  buttonRef: (el: HTMLButtonElement | null) => void
+  onToggle: (key: string) => void
+  skuButtons: Map<string, HTMLButtonElement> // each row's SKU button, to return focus when its drawer closes
 }) {
+  const toggle = () => onToggle(rowId)
+  const buttonRef = (el: HTMLButtonElement | null) => {
+    if (el) skuButtons.set(rowId, el)
+    else skuButtons.delete(rowId)
+  }
   const view = skuView(s, mode)
   const next = nextOrder(s, mode, plan.plan_date)
   const numbers = shown.actual || shown.forecast
@@ -1344,7 +1400,7 @@ function PlanRow({
           aria-expanded={selected}
           onClick={(e) => {
             e.stopPropagation()
-            onToggle()
+            toggle()
           }}
         >
           <span className="op-code mono">{s.sap_code}</span>
@@ -1467,7 +1523,7 @@ function PlanRow({
   const rowClass = `op-row${selected ? ' is-selected' : ''}`
   if (!ledger) {
     const row = (
-      <tr className={`${rowClass}${principalStart ? ' op-principal-start' : ''}`} onClick={onToggle}>
+      <tr className={`${rowClass}${principalStart ? ' op-principal-start' : ''}`} onClick={toggle}>
         {leftCells}
         {detail && <td className="op-measure-empty" />}
         {periodCells}
@@ -1556,7 +1612,7 @@ function PlanRow({
   return (
     <tbody className={`op-block${principalStart ? ' op-principal-start' : ''}`}>
       {figures.map((f, r) => (
-        <tr key={f} className={`${rowClass} op-led-row op-led-${f}`} onClick={onToggle}>
+        <tr key={f} className={`${rowClass} op-led-row op-led-${f}`} onClick={toggle}>
           {r === 0 && leftCells}
           <th scope="row" className="op-measure">
             {FIGURE_LABEL[f]}
@@ -1567,7 +1623,7 @@ function PlanRow({
       ))}
     </tbody>
   )
-}
+})
 
 /**
  * A stock row figure: the number alone, as the toolbar names the unit. A SKU with no UOM stays in cartons when pieces

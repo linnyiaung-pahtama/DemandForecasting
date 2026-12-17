@@ -237,3 +237,13 @@ export function skusLabel(picked: string[]): string {
   if (picked.length === 1) return picked[0]
   return `${picked.length} SKUs`
 }
+/** How many plan rows the table draws at first, and how many more each time the list is scrolled near its end. */
+export const ROW_CHUNK = 40
+
+/**
+ * How many of `total` rows to draw: the `limit` asked for so far (Infinity for Show all), but always far enough to
+ * include the open row (`selectedIndex`, -1 for none), so a link to a SKU further down still shows it.
+ */
+export function rowsToDraw(total: number, limit: number, selectedIndex: number): number {
+  return Math.min(total, Math.max(limit, selectedIndex + 1))
+}
