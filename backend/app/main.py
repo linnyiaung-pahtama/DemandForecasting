@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import ValidationError
 
+from app.commit_file import parse_commit_file
 from app.commits import apply_commits, remove_commits
 from app.edits import apply_edits, check_edits, merge_edits
 from app.selection import exclude_skus
@@ -389,10 +390,18 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             raise HTTPException(status_code=404, detail=f"Run {run_id} not found.")
         return run_scenario(stored.parsed, stored.actual, stored.result.settings_used, stored.result.plan_date, req)
 
+    @app.post("/api/commits/read", response_model=list[Commit])
+    def read_commit_file(file: UploadFile = File(...)) -> list[Commit]:
+        """The commits Excel file's rows as commit lines, for the commit editor to check and add. Nothing is saved."""
+        try:
+            return parse_commit_file(file.file.read())
+        except InputFileError as exc:
+            raise HTTPException(status_code=422, detail=f"Commits file: {exc}") from exc
+
     @app.get("/api/templates/{kind}")
     def template(kind: str):
-        """A blank template for the Sales Forecast file ("forecast"), PG Expiry Check ("pg"), PDG Stock List ("pdg")
-        or Stock in Transit file ("sit"), dated today in Myanmar time."""
+        """A blank template for the Sales Forecast file ("forecast"), PG Expiry Check ("pg"), PDG Stock List ("pdg"),
+        Stock in Transit file ("sit") or commits file ("commits"), dated today in Myanmar time."""
         try:
             filename, content = build_template(kind, now_myanmar().date())
         except KeyError:

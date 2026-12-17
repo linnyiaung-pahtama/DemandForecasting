@@ -118,6 +118,13 @@ export function createRun(
 }
 
 /** Replace a calculated plan's commits; the plan is recalculated in place with the current settings. */
+/** The commits in an Excel file (the Commits template), as commits for the editor to check. Nothing is saved. */
+export function readCommitFile(file: File): Promise<Commit[]> {
+  const form = new FormData()
+  form.append('file', file)
+  return request<Commit[]>('/api/commits/read', { method: 'POST', body: form })
+}
+
 export function saveCommits(runId: number, commits: Commit[]): Promise<RunRecord> {
   return request<RunRecord>(`/api/runs/${runId}/commits`, {
     method: 'PUT',

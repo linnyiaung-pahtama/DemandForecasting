@@ -47,6 +47,19 @@ export function fromCommits(commits: Commit[]): CommitLine[] {
   }))
 }
 
+/**
+ * The lines with the commits read from an Excel file added under them. Lines left completely empty (an Add commit
+ * line never filled in) are dropped, so they don't sit above the file's lines.
+ */
+export function addFromFile(lines: CommitLine[], read: Commit[]): CommitLine[] {
+  const kept = lines.filter((l) => l.sap_code.trim() !== '' || l.cartons.trim() !== '' || l.arrival_week !== '')
+  return [...kept, ...fromCommits(read)]
+}
+
+/** Where to download the commits file's template and sample. */
+export const COMMITS_TEMPLATE_URL = '/api/templates/commits'
+export const COMMITS_SAMPLE_URL = '/api/templates/commits/sample'
+
 /** The lines as commits for the API. */
 export function toCommits(lines: CommitLine[]): Commit[] {
   return lines.map((l) => ({

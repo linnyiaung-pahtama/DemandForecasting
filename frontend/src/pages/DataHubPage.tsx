@@ -11,6 +11,7 @@ const TEMPLATES: [string, string][] = [
   ['PG Expiry Check', 'pg'],
   ['PDG Stock List', 'pdg'],
   ['Stock in Transit', 'sit'],
+  ['Commits', 'commits'],
 ]
 
 const span = (months: string[]) =>

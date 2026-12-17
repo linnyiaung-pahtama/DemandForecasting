@@ -1,5 +1,13 @@
-import { useId, useMemo } from 'react'
-import { commitCode, type CommitLine } from '../lib/commits'
+import { useId, useMemo, useRef, useState } from 'react'
+import { errorText, readCommitFile } from '../api'
+import {
+  addFromFile,
+  commitCode,
+  COMMITS_SAMPLE_URL,
+  COMMITS_TEMPLATE_URL,
+  type CommitLine,
+} from '../lib/commits'
+import { plural } from '../lib/newPlan'
 import type { City, SkuOption } from '../types'
 import Icon from './Icon'
 import '../styles/commits-editor.css'
@@ -16,11 +24,30 @@ interface Props {
 /**
  * The commit lines editor (New plan, and Edit commits on a calculated plan): a grid of SAP code (picked from the SKUs,
  * its description below), cartons, estimated arrival week and region per line, with Add commit and a remove button.
+ * Upload Excel adds the lines of a commits file (the Commits template) under them, to check before they're used.
  */
 export default function CommitEditor({ lines, onChange, skus, weeks, disabled = false, issue }: Props) {
   const listId = useId()
   const issueId = useId()
   const skuByCode = useMemo(() => new Map(skus.map((s) => [s.sap_code, s])), [skus])
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState(false)
+  const [fileNote, setFileNote] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+
+  async function onFile(file: File) {
+    setReading(true)
+    setFileNote(null)
+    try {
+      const read = await readCommitFile(file)
+      onChange(addFromFile(lines, read))
+      setFileNote({ kind: 'ok', text: `Added ${plural(read.length, 'commit')} from ${file.name}. Check them before they're used.` })
+    } catch (err) {
+      setFileNote({ kind: 'error', text: errorText(err) })
+    } finally {
+      setReading(false)
+      if (fileInput.current) fileInput.current.value = '' // the same file can be picked again
+    }
+  }
 
   function update(i: number, change: Partial<CommitLine>) {
     onChange(lines.map((c, j) => (j === i ? { ...c, ...change } : c)))
@@ -117,15 +144,52 @@ export default function CommitEditor({ lines, onChange, skus, weeks, disabled = 
           })}
         </div>
       )}
-      <button
-        type="button"
-        className="ce-add"
-        onClick={() => onChange([...lines, { sap_code: '', cartons: '', arrival_week: '', region: 'YGN' }])}
-        disabled={disabled}
-      >
-        <Icon name="plus" size={15} />
-        Add commit
-      </button>
+      <div className="ce-actions">
+        <button
+          type="button"
+          className="ce-add"
+          onClick={() => onChange([...lines, { sap_code: '', cartons: '', arrival_week: '', region: 'YGN' }])}
+          disabled={disabled || reading}
+        >
+          <Icon name="plus" size={15} />
+          Add commit
+        </button>
+        <button
+          type="button"
+          className="ce-add"
+          onClick={() => fileInput.current?.click()}
+          disabled={disabled || reading}
+          title="Add the commits in an Excel file under these lines"
+        >
+          <Icon name="upload" size={15} />
+          {reading ? 'Reading…' : 'Upload Excel'}
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".xlsx"
+          hidden
+          aria-label="Commits Excel file"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) void onFile(file)
+          }}
+        />
+        <span className="ce-links">
+          <a href={COMMITS_TEMPLATE_URL} download>
+            Template
+          </a>
+          {' · '}
+          <a href={COMMITS_SAMPLE_URL} download aria-label="Commits sample">
+            Sample
+          </a>
+        </span>
+      </div>
+      {fileNote && (
+        <p className={fileNote.kind === 'error' ? 'field-error ce-issue' : 'muted ce-file-note'} role={fileNote.kind === 'error' ? 'alert' : 'status'}>
+          {fileNote.text}
+        </p>
+      )}
       {issue && (
         <p className="field-error ce-issue" id={issueId}>
           {issue}

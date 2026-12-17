@@ -71,6 +71,24 @@
   height: 38px;
 }
 
+/* Add commit, Upload Excel, and the commits file's Template and Sample links, on one line. */
+.ce-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.ce-links {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ce-file-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
 button.ce-add {
   font-weight: 600;
   color: var(--action);

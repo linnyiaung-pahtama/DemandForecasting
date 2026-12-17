@@ -1,9 +1,9 @@
 """Blank templates for the inputs the planners prepare themselves: the Sales Forecast file, the two stock reports and
-the Stock in Transit file (the Actual Sales file is a system export, so it has none). Each template has exactly the
+the Stock in Transit file, and the commits file (the Actual Sales file is a system export, so it has none). Each template has exactly the
 layout and headers its parser looks for, dated from the day it is downloaded, and no data rows.
 
 Each also has a sample: the same file filled with made-up SKUs (codes 99999…, "Sample" names) to show how it is
-filled in. The four samples match each other, so together they make a small plan."""
+filled in. The samples match each other, so together they make a small plan."""
 import calendar
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -144,6 +144,28 @@ def _sit(wb: Workbook, today: date) -> None:
     ])
 
 
+def _commits(wb: Workbook, today: date) -> None:
+    """One commit per row, as parse_commit_file reads it."""
+    ws = wb.active
+    ws.title = "Commits"
+    _header(ws, 1, ["SAP Code", "Description", "Cartons", "Arrival date", "Region"],
+            {"Description": 40, "Arrival date": 14})
+    for r in range(2, 501):
+        ws.cell(row=r, column=4).number_format = "d mmm yyyy"
+    _pick_list(ws, 5, 2, ["Yangon", "Mandalay"])
+    ws.freeze_panes = "A2"
+    _notes(wb, [
+        "Commits: stock already agreed with a principal that isn't in the Stock in Transit file yet. One commit per "
+        "row.",
+        "SAP Code: the SKU's code, as in the Sales Forecast file. Description is not read: it's there to help you.",
+        "Cartons: a number above 0. Region: Yangon or Mandalay (blank means Yangon).",
+        "Arrival date: any day of the week it's expected; it counts as arriving on that week's Monday, like the Stock "
+        "in Transit file. It can't be before the plan week.",
+        "Upload the file under Commits on New plan, or on a plan's Commits page. Its lines are added under any "
+        "commits already there, to check before they're used.",
+    ])
+
+
 # ---- Samples ---------------------------------------------------------------------------------------------------------
 
 # (SAP code, principal, description, UOM, weekly cartons in Yangon, in Mandalay). Principal A is PG, B is PDG.
@@ -230,6 +252,15 @@ def _sample_sit(wb: Workbook, today: date) -> None:
         ws.cell(row=r, column=column(start, label), value=cartons)
 
 
+def _sample_commits(wb: Workbook, today: date) -> None:
+    """Two commits, two and five weeks from now, so they are after the plan week whenever the sample is used."""
+    ws = wb["Commits"]
+    _rows(ws, 2, [
+        ["9999900002", "Sample Coffee Mix 30 sticks", 20, today + timedelta(weeks=2), "Yangon"],
+        ["9999900003", "Sample Red Wine 750 ml", 8, today + timedelta(weeks=5), "Mandalay"],
+    ])
+
+
 def _sample_note(wb: Workbook, name: str) -> None:
     """The sample's How to fill sheet starts by saying the data is made up."""
     ws = wb["How to fill"]
@@ -244,6 +275,7 @@ _SAMPLES: dict[str, Callable[[Workbook, date], None]] = {
     "pg": _sample_pg,
     "pdg": _sample_pdg,
     "sit": _sample_sit,
+    "commits": _sample_commits,
 }
 
 _BUILDERS: dict[str, tuple[str, Callable[[Workbook, date], None]]] = {
@@ -251,11 +283,13 @@ _BUILDERS: dict[str, tuple[str, Callable[[Workbook, date], None]]] = {
     "pg": (PG_NAME, _pg),
     "pdg": (PDG_NAME, _pdg),
     "sit": (SIT_NAME.removesuffix(" file"), _sit),
+    "commits": ("Commits", _commits),
 }
 
 
 def build_template(kind: str, today: date) -> tuple[str, bytes]:
-    """(file name, .xlsx bytes) of the template for "forecast", "pg", "pdg" or "sit"; KeyError for any other kind."""
+    """(file name, .xlsx bytes) of the template for "forecast", "pg", "pdg", "sit" or "commits"; KeyError for any
+    other kind."""
     name, build = _BUILDERS[kind]
     wb = Workbook()
     build(wb, today)

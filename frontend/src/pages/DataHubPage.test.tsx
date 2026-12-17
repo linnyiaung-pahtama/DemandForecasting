@@ -57,6 +57,8 @@ describe('DataHubPage', () => {
     expect(screen.getByRole('link', { name: 'Stock in Transit sample' }).getAttribute('href')).toBe(
       '/api/templates/sit/sample',
     )
+    expect(screen.getByRole('link', { name: 'Commits' }).getAttribute('href')).toBe('/api/templates/commits')
+    expect(screen.getByRole('link', { name: 'Commits sample' }).getAttribute('href')).toBe('/api/templates/commits/sample')
     const stored = screen.getByRole('region', { name: 'Stored' })
     expect(await within(stored).findByText('Purchase orders')).toBeTruthy()
     expect(stored.textContent).toMatch(/Plans2.*Purchase orders1.*Principals3.*Audit trail lines4/)
