@@ -367,6 +367,13 @@ class SkuSettings(BaseModel):
         return data
 
 
+def _is_principal_entry(entry: Any) -> bool:
+    """A settings_used entry written while settings were per principal."""
+    if isinstance(entry, dict):
+        return "supplier" in entry and "sap_code" not in entry
+    return isinstance(entry, SupplierSettings)
+
+
 class SettingsLogEntry(BaseModel):
     id: int
     supplier: str   # the principal; for SKU lines the SKU's principal when it was saved ("" if unknown)
@@ -383,10 +390,38 @@ class HoldingPlan(BaseModel):
     forecast_months: list[str]  # the 3 used
     plan_months: list[str] = []  # the 12 months of the 12-month plan; empty for runs saved before it
     skus: list[SkuResult]
-    settings_used: list[SupplierSettings]
-    blocked_suppliers: list[str]
+    settings_used: list[SkuSettings]   # one per SAP code, in the order the SKUs first appear
+    blocked_suppliers: list[str]   # principals whose every SKU has no holding (any of them, in older plans)
     counts: dict[str, int]  # TO_ORDER, NO_ORDER_NEEDED, HOLDING_NOT_SET, NO_DEMAND_DATA, ZERO_FORECAST
     plan_counts: dict[str, int] | None = None  # the same keys by order-plan status; None for older runs
+    blocked_skus: list[str] = []   # SAP codes with no holding, sorted
+
+    @model_validator(mode="before")
+    @classmethod
+    def _per_sku(cls, data: Any) -> Any:
+        """Plans saved while settings were per principal: their settings_used entries are spread onto each of the
+        principal's SAP codes, and blocked_skus is worked out from the SKU rows as calculated."""
+        if not isinstance(data, dict):
+            return data
+        skus = data.get("skus") or []
+
+        def get(s, key):
+            return s.get(key) if isinstance(s, dict) else getattr(s, key, None)
+
+        used = data.get("settings_used") or []
+        if any(_is_principal_entry(e) for e in used):
+            by_supplier = {get(e, "supplier"): e for e in used}
+            spread: dict[str, Any] = {}
+            for s in skus:
+                entry, code = by_supplier.get(get(s, "supplier")), get(s, "sap_code")
+                if entry is not None and code not in spread:
+                    values = entry if isinstance(entry, dict) else entry.model_dump()
+                    spread[code] = {**{k: v for k, v in values.items() if k != "supplier"}, "sap_code": code}
+            data = {**data, "settings_used": list(spread.values())}
+        if "blocked_skus" not in data:
+            data = {**data, "blocked_skus": sorted({get(s, "sap_code") for s in skus
+                                                    if get(s, "holding_days") is None})}
+        return data
 
     @model_validator(mode="after")
     def _fill_bu(self) -> "HoldingPlan":
@@ -448,21 +483,18 @@ class RunRecord(RunListItem):
 
 
 class SupplierSummary(BaseModel):
+    """A principal's roll-up. It has no settings columns: settings are per SKU."""
     supplier: str
-    holding_days: float | None
     sku_count: int
     skus_to_order: int
     total_order_qty: int
     blocked_skus: int
     no_demand_skus: int
     zero_forecast_skus: int
-    moq: float | None  # from the plan's settings_used; None for runs saved before supplier MOQ/lead time
-    lead_time_days: int | None
     monthly_order_qty: list[int] | None = None  # per plan month; None for runs saved before the 12-month plan
     twelve_month_total: int | None = None
     # The order plan's figures. None for runs saved before the weekly order cycle; the monthly totals are
-    # also None for a principal whose holding is not set, and None in months without an order date.
-    order_cycle_weeks: int | None = None
+    # also None when none of the principal's SKUs has holding set, and None in months without an order date.
     plan_skus_to_order: int | None = None
     plan_total_order_qty: int | None = None
     plan_monthly_order_qty: list[int | None] | None = None

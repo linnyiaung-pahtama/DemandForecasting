@@ -1,12 +1,13 @@
 import math
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
 from app.holding import (drop_monthly_order_plan, order_dates, plan_date_bounds, plan_sku,
                          roll_forward, validate_plan_date, weekly_order_plan)
 from app.months import next_months
-from app.models import ActualSales, SkuInput, SkuStatus, SupplierSettings
+from tests.helpers import spread
+from app.models import ActualSales, HoldingPlan, SkuInput, SkuSettings, SkuStatus, SupplierSettings
 
 ACT = ["2026-07", "2026-08", "2026-09"]; FC = ["2026-10", "2026-11", "2026-12"]
 PD = date(2026, 10, 14)
@@ -156,7 +157,7 @@ def test_plan_date_bounds_end_at_mtd_month_end():
 
 def test_plan_date_bounds_when_mtd_ends_on_month_end():
     from app.parsing import parse_input
-    from tests.helpers import DEFAULT_HEADERS, make_workbook
+    from tests.helpers import spread, DEFAULT_HEADERS, make_workbook
     headers = ["Oct'26 MTD Sale (1-31 Oct)" if "MTD" in h else h for h in DEFAULT_HEADERS]
     parsed = parse_input(make_workbook([["1001", "S", "X", 12, 0, 6, 7, 10, 0, 0, 5] + [10] * 12], headers=headers))
     assert plan_date_bounds(parsed) == (date(2026, 11, 1), date(2026, 11, 1))
@@ -189,7 +190,7 @@ def test_plan_all_counts_have_exactly_the_five_keys():
     raw = (Path(__file__).parent / "fixtures" / "sample_input.xlsx").read_bytes()
     parsed = apply_stock(parse_input(raw), parse_pg(raw), parse_pdg(raw))[0]
     actual = ActualSales(months=ACT, cartons={}, skus_with_sales=0, warnings=[])
-    result = plan_all(parsed, actual, {"Alpha Foods": SupplierSettings(supplier="Alpha Foods", holding_days=60, moq=0)},
+    result = plan_all(parsed, actual, spread(parsed, {"Alpha Foods": SupplierSettings(supplier="Alpha Foods", holding_days=60, moq=0)}),
                       parsed.default_plan_date)
     assert set(result.counts) == {"TO_ORDER", "NO_ORDER_NEEDED", "HOLDING_NOT_SET", "NO_DEMAND_DATA",
                                   "ZERO_FORECAST"}
@@ -221,25 +222,57 @@ def _plan(skus, settings):
                          mtd_end=date(2026, 10, 11), default_plan_date=date(2026, 10, 12), warnings=[])
     actual = ActualSales(months=ACT, cartons={s.sap_code: dict(zip(ACT, (100, 120, 110))) for s in skus},
                          skus_with_sales=len(skus), warnings=[])
-    return plan_all(parsed, actual, settings, PD)
+    return plan_all(parsed, actual, spread(parsed, settings), PD)
 
 
-def test_plan_all_supplier_without_settings():
+def K(code, holding, moq=0, lead=None, cycle=4):
+    return SkuSettings(sap_code=code, holding_days=holding, moq=moq, lead_time_days=lead, order_cycle_weeks=cycle)
+
+
+def test_plan_all_sku_without_settings():
     result = _plan([sku(supplier="New Co")], {})
     r = result.skus[0]
     assert r.status == SkuStatus.HOLDING_NOT_SET and r.next_calc_date is None and r.moq == 0
-    assert result.settings_used == [SupplierSettings(supplier="New Co", holding_days=None, moq=0,
-                                                     lead_time_days=None, order_cycle_weeks=4)]
-    assert result.blocked_suppliers == ["New Co"]
+    assert result.settings_used == [K(r.sap_code, None)]
+    assert result.blocked_skus == [r.sap_code] and result.blocked_suppliers == ["New Co"]
 
 
-def test_plan_all_uses_supplier_settings():
-    settings = {"S": SupplierSettings(supplier="S", holding_days=90, moq=150, lead_time_days=61,
-                                      order_cycle_weeks=4)}
+def test_plan_all_uses_each_skus_own_settings():
+    settings = {"A": K("A", 90, 150, 61), "B": K("B", 45, 0, None, 2)}
     result = _plan([sku(supplier="S", code="A"), sku(supplier="S", code="B")], settings)
-    assert all(r.moq == 150 and r.order_qty == 150 and r.moq_applied for r in result.skus)
-    assert all(r.lead_time_days == 61 and r.next_calc_date == date(2026, 12, 14) for r in result.skus)
-    assert result.settings_used == [settings["S"]] and result.blocked_suppliers == []
+    a, b = result.skus
+    assert (a.holding_days, a.moq, a.lead_time_days, a.order_cycle_weeks) == (90, 150, 61, 4)
+    assert (b.holding_days, b.moq, b.lead_time_days, b.order_cycle_weeks) == (45, 0, None, 2)
+    assert a.buffer == pytest.approx(2 * b.buffer)
+    assert a.order_qty == 150 and a.moq_applied and a.next_calc_date == date(2026, 12, 14)
+    assert result.settings_used == [settings["A"], settings["B"]]
+    assert result.blocked_skus == [] and result.blocked_suppliers == []
+
+
+def test_plan_all_order_dates_follow_each_skus_cycle():
+    result = _plan([sku(supplier="S", code="A"), sku(supplier="S", code="B")],
+                   {"A": K("A", 30, cycle=2), "B": K("B", 30, cycle=4)})
+    dates = [[o.date for m in r.order_plan for o in m.orders][:2] for r in result.skus]
+    assert dates[0][1] - dates[0][0] == timedelta(weeks=2) and dates[1][1] - dates[1][0] == timedelta(weeks=4)
+
+
+def test_plan_all_partly_blocked_principal_is_not_blocked():
+    result = _plan([sku(supplier="S", code="A"), sku(supplier="S", code="B")], {"A": K("A", 30)})
+    assert result.blocked_skus == ["B"] and result.blocked_suppliers == []
+
+
+def test_old_plan_principal_settings_are_spread_onto_its_skus():
+    plan = _plan([sku(supplier="S", code="A"), sku(supplier="S", code="B"), sku(supplier="T", code="C")],
+                 {"A": K("A", 30)})
+    data = plan.model_dump(mode="json")
+    data["settings_used"] = [{"supplier": "S", "holding_days": 30, "moq": 5, "lead_time_days": 7,
+                              "order_cycle_weeks": 2},
+                             {"supplier": "T", "holding_months": 1}]
+    del data["blocked_skus"]
+    old = HoldingPlan.model_validate(data)
+    assert old.settings_used == [K("A", 30, 5, 7, 2), K("B", 30, 5, 7, 2),
+                                 SkuSettings(sap_code="C", holding_days=30)]
+    assert old.blocked_skus == ["B", "C"]   # from the SKU rows as calculated, which had no holding
 
 
 # ---- 12-month roll-forward ----------------------------------------------------------------------
@@ -298,7 +331,7 @@ def test_plan_all_attaches_twelve_months_matching_todays_order():
     actual = actual_cartons(parse_sales((fix / "sales_export.xlsx").read_bytes()), parsed)
     settings = {s.supplier: SupplierSettings(supplier=s.supplier, holding_days=60, moq=0, lead_time_days=7)
                 for s in parsed.skus}
-    result = plan_all(parsed, actual, settings, parsed.default_plan_date)
+    result = plan_all(parsed, actual, spread(parsed, settings), parsed.default_plan_date)
     assert result.plan_months == MONTHS
     assert all(len(s.monthly) == 12 and s.monthly[0].order == s.order_qty for s in result.skus)
 
@@ -454,7 +487,7 @@ def test_fixture_plan_order_is_the_plan_date_order():
     actual = actual_cartons(parse_sales((fix / "sales_export.xlsx").read_bytes()), parsed)
     settings = {s.supplier: SupplierSettings(supplier=s.supplier, holding_days=60, moq=8000, lead_time_days=7,
                                              order_cycle_weeks=4) for s in parsed.skus}
-    result = plan_all(parsed, actual, settings, parsed.default_plan_date)
+    result = plan_all(parsed, actual, spread(parsed, settings), parsed.default_plan_date)
     for s in result.skus:
         first = s.order_plan[0].orders[0]
         assert first.date == parsed.default_plan_date and s.order_cycle_weeks == 4
@@ -484,7 +517,7 @@ def plan(avg=120, holding_days=90, sellable=0.0, sit=None, sit_arrivals=(), no_d
     actual = ActualSales(months=ACT, cartons={"T1": dict(zip(ACT, (value,) * 3))}, skus_with_sales=1, warnings=[])
     settings = {"S": SupplierSettings(supplier="S", holding_days=holding_days, moq=0, lead_time_days=None,
                                       order_cycle_weeks=4)}
-    return plan_all(parsed, actual, settings, SIT_PD).skus[0]
+    return plan_all(parsed, actual, spread(parsed, settings), SIT_PD).skus[0]
 
 
 def _lines(r):

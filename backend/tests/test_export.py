@@ -13,6 +13,7 @@ from app.models import ParseWarning, RunRecord, StockFileSummary, StockResult
 from app.parsing import parse_input
 from app.sales import actual_cartons, parse_sales
 from app.stock import apply_stock, parse_pdg, parse_pg
+from tests.helpers import spread
 from tests.helpers import (holding_settings, make_pdg_workbook, make_pg_workbook, make_sales_workbook,
                            make_workbook, sit_from_data, with_city_forecast)
 
@@ -28,7 +29,7 @@ def make_run(data: bytes, sales: bytes, holdings: dict[str, float], warnings=Non
     if warnings is not None:
         parsed.warnings = warnings[0]
         actual.warnings = warnings[1]
-    result = plan_all(parsed, actual, holding_settings(holdings, lead=lead, cycle=cycle), date(2026, 10, 12))
+    result = plan_all(parsed, actual, spread(parsed, holding_settings(holdings, lead=lead, cycle=cycle)), date(2026, 10, 12))
     return RunRecord(id=1, created_at=datetime(2026, 10, 12), file_name="d.xlsx", sales_file_name="s.xlsx",
                      plan_date=result.plan_date, sku_count=len(result.skus),
                      parsed=parsed, actual=actual, result=result)
@@ -78,9 +79,9 @@ def test_export_v2_sheets_and_values(db):
     assert summary.max_row == 18 and summary["A2"].value == "CFC"
     settings = wb["Settings Used"]
     assert [cell.value for cell in settings[1]] == SETTINGS_USED_HEADERS
-    cfc = next(r for r in settings.iter_rows(min_row=2, values_only=True) if r[0] == "CFC")
-    assert cfc == ("CFC", 90, 0, 7, 4)
-    assert settings.max_row == 18
+    cfc = next(r for r in settings.iter_rows(min_row=2, values_only=True) if r[0] == "3102111001")
+    assert cfc[2:] == ("CFC", 90, 0, 7, 4)
+    assert settings.max_row == len({s["sap_code"] for s in run["result"]["skus"]}) + 1
     warnings = wb["Warnings"]
     assert [cell.value for cell in warnings[1]] == ["Source", "SAP Code", "Column", "Message"]
     # the real Data file carries 2 warnings (the ignored stock columns, the ignored MOQ/Lead Time columns);
@@ -143,13 +144,13 @@ def test_export_neutralises_formula_text():
                    pdg=make_pdg_workbook([["Z", "x", "L", None, 1, 1, None]]))
     run.result.skus[0].description = "=SUM(A1)"
     run.result.skus[0].supplier = "=Evil"
-    run.result.settings_used[0].supplier = "=Evil"
+    run.result.settings_used[0].sap_code = "=F1"
     wb = load(build_export(run))
     ws = wb["SKU Plan"]
     assert ws["A2"].value == "'=Evil" and ws["D2"].value == "'=SUM(A1)"
     assert ws["H2"].data_type == "n" and ws["H2"].value == 100  # numbers stay numbers (Sellable)
     assert wb["Principal Summary"]["A2"].value == "'=Evil"
-    assert wb["Settings Used"]["A2"].value == "'=Evil"
+    assert wb["Settings Used"]["A2"].value == "'=F1"
     warn = [c.value for c in wb["Warnings"][2]]
     # only a leading "=" is neutralised; "-", "+" and "@" are ordinary text to Excel
     assert warn == ["Sales Forecast file", None, "-col", "'=oops @x"]
@@ -189,7 +190,7 @@ def test_export_strips_illegal_characters_and_labels_warning_sources():
     assert wb["SKU Plan"]["D2"].value == "BadName"
     rows = [[c.value for c in r] for r in wb["Warnings"].iter_rows(min_row=2)]
     assert rows == [["Sales Forecast file", "F1", "MOQ", "from data"], ["Actual Sales file", None, None, "from sales"]]
-    assert wb["Settings Used"]["B2"].value is None  # holding not set -> blank
+    assert wb["Settings Used"]["D2"].value is None  # holding not set -> blank
 
 
 def test_settings_used_sheet_is_blank_for_old_runs():
@@ -198,7 +199,9 @@ def test_settings_used_sheet_is_blank_for_old_runs():
                                 for s in run.result.settings_used]   # as a run saved before supplier MOQ/lead time
     ws = load(build_export(run))["Settings Used"]
     assert [c.value for c in ws[1]] == SETTINGS_USED_HEADERS
-    assert next(r for r in ws.iter_rows(min_row=2, values_only=True) if r[0] == "CFC") == ("CFC", 90, None, None, None)
+    sku = next(s for s in run.result.skus if s.supplier == "CFC")
+    assert next(r for r in ws.iter_rows(min_row=2, values_only=True) if r[0] == sku.sap_code) == (
+        sku.sap_code, sku.description, "CFC", 90, None, None, None)
 
 
 MONTH_HEADERS = ["Oct 2026", "Nov 2026", "Dec 2026", "Jan 2027", "Feb 2027", "Mar 2027",
@@ -212,9 +215,10 @@ PLAN_SETTINGS_HEADERS = ["Principal", "SAP Code", "Region", "Description", "BU",
 STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "In Transit", "Target"]
 # The plan-date order = Buffer + Sales to Next Order - (Inventory + In Transit), rounded up, then raised to the MOQ
 PLAN_STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "In Transit", "Sales to Next Order"]
-SETTINGS_USED_HEADERS = ["Principal", "Holding (days)", "MOQ", "Lead Time (days)", "Order Cycle (weeks)"]
+SETTINGS_USED_HEADERS = ["SAP Code", "SKU Name", "Principal", "Holding (days)", "MOQ", "Lead Time (days)",
+                         "Order Cycle (weeks)"]
 SUMMARY_HEADERS = [
-    "Principal", "Holding (days)", "Order Cycle (weeks)", "SKUs", "SKUs to Order", "Total Order Qty",
+    "Principal", "SKUs", "SKUs to Order", "Total Order Qty",
     "Order Plan SKUs to Order", "Order Plan Total Order Qty", "Blocked SKUs", "No Demand SKUs", "Zero Forecast SKUs",
     *[f"{m} Order Demand Forecast" for m in MONTH_HEADERS], "12-Month Total",
     *[f"{m} Order Plan" for m in MONTH_HEADERS], "12-Month Order Plan Total"]
@@ -272,7 +276,6 @@ def test_order_plan_sheet():
     srow = dict(zip([c.value for c in wb["Principal Summary"][1]],
                     next(r for r in wb["Principal Summary"].iter_rows(min_row=2, values_only=True) if r[0] == "CFC")))
     cfc_skus = [s for s in run.result.skus if s.supplier == "CFC"]
-    assert srow["Order Cycle (weeks)"] == 26
     assert srow["Order Plan Total Order Qty"] == sum(s.plan_order_qty for s in cfc_skus)
     assert srow["Oct 2026 Order Plan"] == srow["Order Plan Total Order Qty"] and srow["Nov 2026 Order Plan"] is None
     assert srow["12-Month Order Plan Total"] == sum(row[31] for code, row in rows.items()

@@ -197,6 +197,20 @@ def with_city_weekly(data: bytes, weeks: dict[str, dict[str, list]]) -> bytes:
     return buf.getvalue()
 
 
+def spread(parsed, by_supplier: dict) -> dict:
+    """Principal-keyed settings ({supplier: SupplierSettings}) as SKU settings for every SKU of that principal in
+    `parsed`, for tests written when settings were per principal."""
+    from app.models import SkuSettings
+    if all(isinstance(s, SkuSettings) for s in by_supplier.values()):
+        return by_supplier   # already per SKU
+    out = {}
+    for sku in parsed.skus:
+        s = by_supplier.get(sku.supplier)
+        if s is not None:
+            out[sku.sap_code] = SkuSettings(sap_code=sku.sap_code, **s.model_dump(exclude={"supplier"}))
+    return out
+
+
 def holding_settings(holdings: dict, moq: float = 0, lead: int | None = None, cycle: int = 4) -> dict:
     """Supplier settings for tests that only care about holding: {supplier: months} -> SupplierSettings, with the
     holding stored in days (months x 30, so the numbers match the months-based examples)."""

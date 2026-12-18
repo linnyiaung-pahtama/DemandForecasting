@@ -4,7 +4,7 @@ import math
 from datetime import date, timedelta
 
 from app.models import (DAYS_PER_MONTH, DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, DemandValue, HoldingPlan, MonthPlan, OrderLine,
-                        ParsedInput, SkuInput, SkuResult, SkuStatus, SupplierSettings)
+                        ParsedInput, SkuInput, SkuResult, SkuSettings, SkuStatus)
 from app.cities import CITIES
 from app.months import PLAN_MONTHS, next_months
 from app.weekly import daily_demand, shaped_weeks
@@ -270,39 +270,45 @@ def forecast_window(parsed: ParsedInput) -> list[str]:
     return next_months(parsed.mtd_month, 3)
 
 
-def plan_all(parsed: ParsedInput, actual: ActualSales, settings: dict[str, SupplierSettings],
+def plan_all(parsed: ParsedInput, actual: ActualSales, settings: dict[str, SkuSettings],
              plan_date: date) -> HoldingPlan:
-    """Plan every SKU in the Data file with the current supplier settings. A supplier without
-    stored settings plans with holding not set, MOQ 0 and no lead time."""
+    """Plan every SKU in the Data file with its own settings (by SAP code; both regions share them). A SKU without
+    stored settings plans with holding not set, MOQ 0, no lead time and a 4-week cycle."""
     actual_months = actual.months
     forecast_months = forecast_window(parsed)
-    suppliers = list(dict.fromkeys(sku.supplier for sku in parsed.skus))  # first-appearance order
-    used = {}
-    for s in suppliers:
-        stored = settings.get(s)
-        used[s] = SupplierSettings(
-            supplier=s, holding_days=stored.holding_days if stored else None,
+    used: dict[str, SkuSettings] = {}
+    for sku in parsed.skus:   # first-appearance order
+        if sku.sap_code in used:
+            continue
+        stored = settings.get(sku.sap_code)
+        used[sku.sap_code] = SkuSettings(
+            sap_code=sku.sap_code, holding_days=stored.holding_days if stored else None,
             moq=(stored.moq or 0.0) if stored else 0.0, lead_time_days=stored.lead_time_days if stored else None,
             order_cycle_weeks=(stored.order_cycle_weeks or DEFAULT_ORDER_CYCLE_WEEKS) if stored
             else DEFAULT_ORDER_CYCLE_WEEKS)
     plan_months = next_months(parsed.mtd_month, PLAN_MONTHS)
     skus = []
     for sku, actuals, city in _plan_units(parsed, actual, actual_months, forecast_months):
-        result = plan_sku(sku, actuals, actual_months, forecast_months, used[sku.supplier].holding_days, plan_date,
-                          moq=used[sku.supplier].moq, lead_time_days=used[sku.supplier].lead_time_days)
+        own = used[sku.sap_code]
+        result = plan_sku(sku, actuals, actual_months, forecast_months, own.holding_days, plan_date,
+                          moq=own.moq, lead_time_days=own.lead_time_days)
         result.city = city
         result.demand_weeks = shaped_weeks(sku.weekly, result.avg_sales, plan_months)
         skus.append(result)
     for result in skus:
         result.monthly = roll_forward(result, plan_months)
-        _attach_order_plan(result, plan_months, plan_date, used[result.supplier].order_cycle_weeks)
+        _attach_order_plan(result, plan_months, plan_date, used[result.sap_code].order_cycle_weeks)
         result.runs_out_on, result.runs_out_arrival = sit_run_out(result, plan_months, plan_date) or (None, None)
+    blocked = {code for code, s in used.items() if s.holding_days is None}
+    suppliers = list(dict.fromkeys(sku.supplier for sku in parsed.skus))
     return HoldingPlan(
         plan_date=plan_date, actual_months=actual_months, forecast_months=forecast_months,
         plan_months=plan_months,
         skus=skus,
         settings_used=list(used.values()),
-        blocked_suppliers=[s for s in suppliers if used[s].holding_days is None],
+        blocked_skus=sorted(blocked),
+        blocked_suppliers=[s for s in suppliers
+                           if all(sku.sap_code in blocked for sku in parsed.skus if sku.supplier == s)],
         counts=_counts(skus, [r.status for r in skus]), plan_counts=_counts(skus, [r.plan_status for r in skus]))
 
 

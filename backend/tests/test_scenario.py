@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.holding import plan_all
-from app.models import ActualSales, CityInput, ParsedInput, SkuInput, SupplierSettings
+from app.models import ActualSales, CityInput, ParsedInput, SkuInput, SkuSettings
 from app.scenario import ScenarioRequest, figures, run_scenario, scenario_inputs
 
 ACT, FC = ["2026-07", "2026-08", "2026-09"], ["2026-10", "2026-11", "2026-12"]
@@ -31,8 +31,8 @@ def _inputs():
     city = {"YGN": {"A": {m: 100 for m in ACT}, "B": {m: 40 for m in ACT}}, "MDY": {"A": {m: 20 for m in ACT}}}
     actual = ActualSales(months=ACT, cartons={"A": {m: 120 for m in ACT}, "B": {m: 40 for m in ACT}},
                          skus_with_sales=2, warnings=[], city_cartons=city)
-    settings = [SupplierSettings(supplier="S", holding_days=60, moq=30, lead_time_days=None, order_cycle_weeks=4),
-                SupplierSettings(supplier="T", holding_days=None, moq=0, lead_time_days=None, order_cycle_weeks=4)]
+    settings = [SkuSettings(sap_code="A", holding_days=60, moq=30, lead_time_days=None, order_cycle_weeks=4),
+                SkuSettings(sap_code="B", holding_days=None, moq=0, lead_time_days=None, order_cycle_weeks=4)]
     return parsed, actual, settings
 
 
@@ -50,15 +50,15 @@ def test_settings_changes():
     parsed, actual, settings = _inputs()
     _, _, s = scenario_inputs(parsed, actual, settings, ScenarioRequest(holding_pct=25, cycle_weeks=2, apply_moq=False,
                                                                        default_holding_days=45))
-    assert s["S"].holding_days == 75 and s["S"].moq == 0 and s["S"].order_cycle_weeks == 2
-    assert s["T"].holding_days == 45  # not set: the default given
+    assert s["A"].holding_days == 75 and s["A"].moq == 0 and s["A"].order_cycle_weeks == 2
+    assert s["B"].holding_days == 45  # not set: the default given
     _, _, s = scenario_inputs(parsed, actual, settings, ScenarioRequest(holding_pct=-10))
-    assert s["S"].holding_days == 54 and s["S"].moq == 30 and s["T"].holding_days is None
+    assert s["A"].holding_days == 54 and s["A"].moq == 30 and s["B"].holding_days is None
 
 
 def test_figures_count_the_order_plan():
     parsed, actual, settings = _inputs()
-    plan = plan_all(parsed, actual, {s.supplier: s for s in settings}, PD)
+    plan = plan_all(parsed, actual, {s.sap_code: s for s in settings}, PD)
     f = figures(plan)
     assert f.blocked == 1
     assert f.to_order == sum(s.plan_order_qty or 0 for s in plan.skus) > 0

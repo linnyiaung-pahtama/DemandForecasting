@@ -152,19 +152,22 @@ def build_export(run: RunRecord) -> bytes:
         return values if values is not None else [None] * len(plan_headers)
 
     _write_sheet(wb.create_sheet("Principal Summary"),
-                 ["Principal", "Holding (days)", "Order Cycle (weeks)", "SKUs", "SKUs to Order", "Total Order Qty",
+                 ["Principal", "SKUs", "SKUs to Order", "Total Order Qty",
                   "Order Plan SKUs to Order", "Order Plan Total Order Qty", "Blocked SKUs", "No Demand SKUs",
                   "Zero Forecast SKUs", *[f"{h} Order Demand Forecast" for h in plan_headers], "12-Month Total",
                   *[f"{h} Order Plan" for h in plan_headers], "12-Month Order Plan Total"],
-                 [[s.supplier, s.holding_days, s.order_cycle_weeks, s.sku_count, s.skus_to_order,
+                 [[s.supplier, s.sku_count, s.skus_to_order,
                    s.total_order_qty, s.plan_skus_to_order, s.plan_total_order_qty, s.blocked_skus,
                    s.no_demand_skus, s.zero_forecast_skus, *months_or_blank(s.monthly_order_qty),
                    s.twelve_month_total, *months_or_blank(s.plan_monthly_order_qty), s.plan_twelve_month_total]
                   for s in summarize_suppliers(result)])
 
+    names = {s.sap_code: (s.description, s.supplier) for s in result.skus}
     _write_sheet(wb.create_sheet("Settings Used"),
-                 ["Principal", "Holding (days)", "MOQ", "Lead Time (days)", "Order Cycle (weeks)"],
-                 [[s.supplier, s.holding_days, s.moq, s.lead_time_days, s.order_cycle_weeks]
+                 ["SAP Code", "SKU Name", "Principal", "Holding (days)", "MOQ", "Lead Time (days)",
+                  "Order Cycle (weeks)"],
+                 [[s.sap_code, *names.get(s.sap_code, (None, None)), s.holding_days, s.moq, s.lead_time_days,
+                   s.order_cycle_weeks]
                   for s in result.settings_used])
 
     warnings = ([("Sales Forecast file", w) for w in run.parsed.warnings]

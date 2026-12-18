@@ -45,7 +45,7 @@ def check_edits(plan: HoldingPlan, changes: Iterable[OrderEdit]) -> None:
         if sku is None:
             raise ValueError(f"{where}: this plan has no such row.")
         if sku.holding_days is None or not sku.order_plan:
-            raise ValueError(f"{where}: its principal's holding isn't set, so it has no orders to change.")
+            raise ValueError(f"{where}: its holding isn't set, so it has no orders to change.")
         if planned_order(sku, change.date) is None:
             raise ValueError(f"{where}: there is no planned order on {_day(change.date)}.")
         if change.qty < 0:

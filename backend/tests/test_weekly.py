@@ -1,6 +1,7 @@
 from datetime import date as d
 
 from app.weekly import demand_days, forecast_weeks
+from tests.helpers import spread
 
 
 def test_weeks_run_sunday_to_saturday():
@@ -38,7 +39,7 @@ from app.months import next_months
 from app.parsing import parse_input
 from app.holding import plan_sku
 from app.weekly import daily_demand, shaped_weeks
-from tests.helpers import holding_settings, make_workbook, with_city_forecast, with_city_weekly
+from tests.helpers import spread, holding_settings, make_workbook, with_city_forecast, with_city_weekly
 
 ACT = ["2026-07", "2026-08", "2026-09"]
 FC = ["2026-10", "2026-11", "2026-12"]
@@ -126,7 +127,7 @@ def _actual(ygn: float = 10.0, mdy: float = 0.0) -> ActualSales:
 
 
 def _plan(data: bytes, actual: ActualSales):
-    return plan_all(parse_input(data), actual, holding_settings({"Honesty": 1}), d(2026, 10, 12))
+    return plan_all(parse_input(data), actual, spread(parse_input(data), holding_settings({"Honesty": 1})), d(2026, 10, 12))
 
 
 def test_plan_all_attaches_demand_weeks_per_region():

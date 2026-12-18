@@ -8,6 +8,7 @@ from app.parsing import parse_input
 from app.sales import actual_cartons, parse_sales
 from app.sit import apply_sit, parse_sit
 from app.stock import apply_stock, parse_pdg, parse_pg
+from tests.helpers import spread
 from tests.helpers import (DEFAULT_HEADERS, PDG_HEADERS, PG_HEADERS, city_headers, make_pdg_workbook,
                            make_pg_workbook, make_sales_workbook, make_sit_workbook, make_workbook)
 
@@ -203,7 +204,7 @@ def _plan_cities(skus, city_actuals, moq=0, holding=90):
                          city_cartons={"YGN": city_actuals.get("YGN", {}), "MDY": city_actuals.get("MDY", {})})
     settings = {"S": SupplierSettings(supplier="S", holding_days=holding, moq=moq, lead_time_days=None,
                                       order_cycle_weeks=4)}
-    return plan_all(parsed, actual, settings, PD)
+    return plan_all(parsed, actual, spread(parsed, settings), PD)
 
 
 def test_each_city_planned_from_its_own_inputs():
