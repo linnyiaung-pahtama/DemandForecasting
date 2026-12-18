@@ -297,6 +297,15 @@ MOQ_ERROR = "SKU Acme: MOQ must be a whole number of cartons, 0 or more."
 LEAD_ERROR = "SKU Acme: lead time must be a whole number of days from 0 to 365, or blank."
 
 
+def test_every_log_line_of_a_batch_names_its_principal(client):
+    client.post("/api/runs", files=files())
+    codes = codes_of("CFC")   # every CFC SKU of the file, including any the plan has no rows for
+    assert client.put("/api/settings", json=principal_rows("CFC", 60)).status_code == 200
+    holding = [e for e in client.get("/api/settings/log").json() if e["field"] == "holding_days"]
+    assert sorted(e["sap_code"] for e in holding) == sorted(codes)
+    assert {e["supplier"] for e in holding} == {"CFC"}
+
+
 def test_settings_round_trip(client):
     client.post("/api/runs", files=files())
     assert client.put("/api/settings", json=[row("3102111001", 90, moq=200, lead=7)]).status_code == 200

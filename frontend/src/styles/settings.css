@@ -266,14 +266,16 @@
   padding-right: 18px;
 }
 
-/* The principal's name is the row header. */
+/* The SKU's name is the row header: as written, not in the column headers' capitals. */
 .st-table th.st-name {
   position: static;
   display: table-cell;
-  min-width: 160px;
+  min-width: 200px;
   padding-top: 19px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
   color: var(--text);
   white-space: normal;
   background: transparent;
