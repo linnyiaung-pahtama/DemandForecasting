@@ -50,6 +50,9 @@ class Repository:
     def __init__(self, database_url: str | None = None, schema: str | None = None):
         self.database_url = database_url
         self.schema = schema
+        # The SKU directory reads every saved run's JSON, so it is kept with a cheap fingerprint of the runs table
+        # and read again only when a run is added, deleted or rewritten.
+        self._directory: tuple[tuple, dict[str, tuple[str, str]]] | None = None
         with self._conn() as conn:
             init_schema(conn)  # creates the tables up front
 
@@ -123,8 +126,18 @@ class Repository:
     def sku_directory(self) -> dict[str, tuple[str, str]]:
         """SAP code -> (name, principal) as in the latest saved plan that has the SKU."""
         with self._conn() as conn:
+            # pg_column_size reads no JSON (it is the stored size), so this stays cheap however many runs there are
+            mark = conn.execute(
+                "SELECT count(*) AS n, max(id) AS last, coalesce(sum(pg_column_size(result_json)), 0) AS size"
+                " FROM runs").fetchone()
+            key = (mark["n"], mark["last"], mark["size"])
+            cached = self._directory
+            if cached is not None and cached[0] == key:
+                return dict(cached[1])
             rows = conn.execute(SKU_DIRECTORY_SQL).fetchall()
-        return {r["sap_code"]: (r["description"], r["supplier"]) for r in rows}
+        directory = {r["sap_code"]: (r["description"], r["supplier"]) for r in rows}
+        self._directory = (key, directory)
+        return dict(directory)
 
     def get_settings_log(self, limit: int = 200) -> list[SettingsLogEntry]:
         with self._conn() as conn:

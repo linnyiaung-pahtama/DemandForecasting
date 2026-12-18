@@ -106,3 +106,30 @@ def test_sku_directory_takes_the_latest_run(db):
         _add_run(conn, 261201000000, [("1", "A", "old name"), ("2", "A", "two")])
         _add_run(conn, 261202000000, [("1", "B", "new name"), ("1", "B", "new name")])   # a row per region
     assert repo.sku_directory() == {"1": ("new name", "B"), "2": ("two", "A")}
+
+
+def test_sku_directory_is_not_read_again_while_the_runs_are_unchanged(db, monkeypatch):
+    repo = Repository(**db)
+    with connect(**db) as conn:
+        _add_run(conn, 261201000000, [("1", "A", "one")])
+    assert repo.sku_directory() == {"1": ("one", "A")}
+    # reading every run's JSON again would now fail: the remembered directory is used
+    monkeypatch.setattr("app.repository.SKU_DIRECTORY_SQL", "SELECT no_such_column FROM runs")
+    assert repo.sku_directory() == {"1": ("one", "A")}
+
+
+def test_sku_directory_follows_added_changed_and_deleted_runs(db):
+    repo = Repository(**db)
+    with connect(**db) as conn:
+        _add_run(conn, 261201000000, [("1", "A", "one")])
+    assert repo.sku_directory() == {"1": ("one", "A")}
+    with connect(**db) as conn:
+        _add_run(conn, 261202000000, [("2", "B", "two")])
+    assert repo.sku_directory() == {"1": ("one", "A"), "2": ("two", "B")}
+    with connect(**db) as conn:   # a recalculation rewrites a run in place
+        conn.execute("UPDATE runs SET result_json = %s WHERE id = 261202000000",
+                     (json.dumps({"skus": [{"sap_code": "2", "supplier": "Bee Co", "description": "two, renamed"}]}),))
+    assert repo.sku_directory()["2"] == ("two, renamed", "Bee Co")
+    with connect(**db) as conn:
+        conn.execute("DELETE FROM runs WHERE id = 261201000000")
+    assert repo.sku_directory() == {"2": ("two, renamed", "Bee Co")}

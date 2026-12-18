@@ -573,14 +573,15 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         return views
 
     def principals_of(codes) -> dict[str, str]:
-        """Each SKU's principal for the change log: from the settings list, else from the latest plan's input file
-        (which also has SKUs the plan has no rows for), else from the latest plan that has the SKU."""
+        """Each SKU's principal for the change log: from the latest plan (its rows, then its input file, which also
+        has SKUs the plan has no rows for), else from the latest plan that has the SKU. Loads the latest plan once."""
         wanted = set(codes)
-        found = {v.sap_code: v.supplier for v in settings_views() if v.sap_code in wanted and v.supplier}
+        found: dict[str, str] = {}
         latest = repo.latest_run_id()
-        if wanted - found.keys() and latest is not None:
-            for sku in get_run_or_404(latest).parsed.skus:
-                if sku.sap_code in wanted:
+        if latest is not None:
+            run = get_run_or_404(latest)
+            for sku in [*run.result.skus, *run.parsed.skus]:
+                if sku.sap_code in wanted and sku.supplier:
                     found.setdefault(sku.sap_code, sku.supplier)
         if wanted - found.keys():
             for code, (_, supplier) in repo.sku_directory().items():

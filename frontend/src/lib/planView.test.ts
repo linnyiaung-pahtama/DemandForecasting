@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  blockedSkus,
   buChoices,
   busLabel,
   principalsLabel,
@@ -331,5 +332,30 @@ describe('rowsToDraw', () => {
 
   it('always reaches the open row, so a link to a SKU far down still shows it', () => {
     expect(rowsToDraw(293, ROW_CHUNK, 200)).toBe(201)
+  })
+})
+
+describe('blockedSkus', () => {
+  const row = (sap_code: string, supplier: string, holding_days: number | null, city: 'YGN' | 'MDY' | null = null) =>
+    ({ sap_code, supplier, holding_days, city }) as SkuResult
+
+  it('counts the SKUs with no holding by principal, a principal with only some of them included', () => {
+    const skus = [row('1', 'CFC', null, 'YGN'), row('1', 'CFC', null, 'MDY'), row('2', 'CFC', 30), row('3', 'OMI', null)]
+    expect(blockedSkus(skus, ['1', '3'])).toEqual({
+      skus: 2,
+      rows: 3,
+      principals: [
+        { supplier: 'CFC', skus: 1 },
+        { supplier: 'OMI', skus: 1 },
+      ],
+    })
+  })
+
+  it('goes by the rows with no holding for a plan saved before SKU settings', () => {
+    expect(blockedSkus([row('1', 'CFC', null), row('2', 'CFC', 30)], undefined)).toEqual({
+      skus: 1,
+      rows: 1,
+      principals: [{ supplier: 'CFC', skus: 1 }],
+    })
   })
 })

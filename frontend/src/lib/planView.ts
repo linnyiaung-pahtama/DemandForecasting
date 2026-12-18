@@ -145,6 +145,31 @@ export function monthDatesLine(m: MonthPlan): string {
   return parts.join(', ')
 }
 
+/** The plan's SKUs with no holding: how many, their plan rows, and how many per principal (by name). */
+export interface BlockedSkus {
+  skus: number
+  rows: number
+  principals: { supplier: string; skus: number }[]
+}
+
+/**
+ * The SKUs not calculated because their holding is not set, grouped by principal. `codes` is the plan's
+ * blocked_skus; plans saved before SKU settings have none, so their rows with no holding are used.
+ */
+export function blockedSkus(skus: SkuResult[], codes: string[] | undefined): BlockedSkus {
+  const blocked = new Set(codes ?? skus.filter((s) => s.holding_days === null).map((s) => s.sap_code))
+  const rows = skus.filter((s) => blocked.has(s.sap_code))
+  const bySupplier = new Map<string, Set<string>>()
+  for (const s of rows) bySupplier.set(s.supplier, (bySupplier.get(s.supplier) ?? new Set()).add(s.sap_code))
+  return {
+    skus: new Set(rows.map((s) => s.sap_code)).size,
+    rows: rows.length,
+    principals: [...bySupplier]
+      .map(([supplier, set]) => ({ supplier, skus: set.size }))
+      .sort((a, b) => a.supplier.localeCompare(b.supplier)),
+  }
+}
+
 /** Names in a sentence: "OMI", "OMI and CFC", "OMI, CFC and Honesty", "OMI, CFC, Honesty and 2 more". */
 export function listNames(names: string[], max = 3): string {
   if (names.length <= 1) return names[0] ?? ''

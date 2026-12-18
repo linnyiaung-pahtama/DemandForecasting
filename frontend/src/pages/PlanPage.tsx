@@ -48,6 +48,7 @@ import {
   type WeekArrivals,
 } from '../lib/mode'
 import {
+  blockedSkus,
   buChoices,
   skuChoices,
   readColumns,
@@ -505,34 +506,30 @@ function NeedsAttention({
   onShowRunOuts: (on: boolean) => void
 }) {
   const result = run.result
-  const blocked = result.blocked_suppliers
-  const blockedRows = useMemo(() => {
-    const set = new Set(blocked)
-    return result.skus.filter((s) => set.has(s.supplier)).length
-  }, [result, blocked])
+  // SKUs with no holding, partly blocked principals included (settings are per SKU)
+  const blocked = useMemo(() => blockedSkus(result.skus, result.blocked_skus), [result])
+  const blockedRows = byCity ? blocked.rows : blocked.skus
   const runOuts = useMemo(() => result.skus.filter((s) => !!s.runs_out_on), [result])
   const runOutSkus = new Set(runOuts.map((s) => s.sap_code)).size
   const warnings = useMemo(() => runWarnings(run), [run])
   const hasWarnings = warnings.fileLevel.length + warnings.perSku.length > 0
 
-  if (blocked.length === 0 && runOuts.length === 0 && !hasWarnings) return null
+  if (blocked.skus === 0 && runOuts.length === 0 && !hasWarnings) return null
 
   const rowWord = (n: number) => (byCity ? (n === 1 ? 'row' : 'rows') : n === 1 ? 'SKU' : 'SKUs')
 
   return (
     <section className="op-attention" aria-label="Needs attention">
-      {blocked.length > 0 && (
+      {blocked.skus > 0 && (
         <div className="op-att-cell">
           <span className="op-att-icon danger">
             <Icon name="alert" size={18} />
           </span>
           <div className="op-att-text">
-            <strong>
-              {blocked.length === 1 ? '1 principal has no holding' : `${blocked.length} principals have no holding`}
-            </strong>
+            <strong>{blocked.skus === 1 ? '1 SKU has no holding' : `${blocked.skus} SKUs have no holding`}</strong>
             <span>
-              {listNames(blocked)}: {blockedRows} {rowWord(blockedRows)} {blockedRows === 1 ? "isn't" : "aren't"}{' '}
-              calculated.
+              {listNames(blocked.principals.map((p) => `${p.supplier} (${p.skus})`))}: {blockedRows}{' '}
+              {rowWord(blockedRows)} {blockedRows === 1 ? "isn't" : "aren't"} calculated.
             </span>
             <Link to="/settings">Set holding</Link>
           </div>
