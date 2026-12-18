@@ -1621,7 +1621,7 @@ const PlanRow = memo(function PlanRow({
               : `Days of holding at the end of ${fmtDate(periodEnds![i])}: closing ${q.fmt(p.closing)} ${q.short} ÷ avg sales ${q.fmt(s.avg_sales!)} ${q.short} × ${DAYS_PER_MONTH}`
           }
         >
-          {days === null ? <Dot /> : `${fmtQty(days)}d`}
+          {days === null ? <Dot /> : fmtQty(days)}
         </td>
       )
     }
