@@ -1,6 +1,6 @@
 import { fmtDate, fmtDayMonth, fmtQty, monthLabel } from './format'
 import type { UploadFiles } from '../api'
-import type { InspectResponse, ParseWarning, SkuOption, SupplierSettingView } from '../types'
+import type { InspectResponse, ParseWarning, SkuOption, SkuSettingView } from '../types'
 
 /** The five input files of a plan, in the order the New plan page lists them. */
 export type SlotKey = 'data' | 'sales' | 'pg' | 'pdg' | 'sit'
@@ -189,20 +189,20 @@ export function planDateNote(info: InspectResponse): string {
 
 export interface BlockedPrincipal {
   supplier: string
-  skus: number // the file's SKUs of this principal
+  skus: number // the file's SKUs of this principal with no holding
 }
 
 /**
- * The principals in the Sales Forecast file that will not be calculated: no stored settings, or holding not set
- * (as the backend plans them). In the order they first appear in the file.
+ * The file's SKUs that will not be calculated (no stored settings, or holding not set, as the backend plans them),
+ * by principal, in the order the principals first appear in the file.
  */
-export function blockedPrincipals(skus: SkuOption[], settings: SupplierSettingView[]): BlockedPrincipal[] {
-  const holding = new Map(settings.map((s) => [s.supplier, s.holding_days]))
+export function blockedPrincipals(skus: SkuOption[], settings: SkuSettingView[]): BlockedPrincipal[] {
+  const holding = new Map(settings.map((s) => [s.sap_code, s.holding_days]))
   const counts = new Map<string, number>()
-  for (const s of skus) counts.set(s.supplier, (counts.get(s.supplier) ?? 0) + 1)
-  return [...counts.entries()]
-    .filter(([supplier]) => (holding.get(supplier) ?? null) === null)
-    .map(([supplier, n]) => ({ supplier, skus: n }))
+  for (const s of skus) {
+    if ((holding.get(s.sap_code) ?? null) === null) counts.set(s.supplier, (counts.get(s.supplier) ?? 0) + 1)
+  }
+  return [...counts.entries()].map(([supplier, n]) => ({ supplier, skus: n }))
 }
 
 /** "1 commit", "3 SKUs": a count with its noun, plural when not 1. */

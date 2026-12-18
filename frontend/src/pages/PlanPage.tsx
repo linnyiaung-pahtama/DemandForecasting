@@ -58,7 +58,7 @@ import {
   listNames,
   monthDatesLine,
   nextOrder,
-  principalSettingsLine,
+  skuSettingsLine,
   type PrincipalGroup,
   ROW_CHUNK,
   rowsToDraw,
@@ -91,7 +91,7 @@ const COLUMN_GROUPS: { key: ColumnGroup; label: string; short: string }[] = [
   { key: 'forecast', label: 'Sales forecast', short: 'Forecast' },
   // The stock group's label names its third column, which differs by mode (see ColumnsMenu).
   { key: 'stock', label: 'Inventory, buffer, sales to next order', short: 'Inventory' },
-  { key: 'settings', label: 'Principal settings', short: 'Settings' },
+  { key: 'settings', label: 'SKU settings', short: 'Settings' },
 ]
 
 // The Columns choice is kept in this browser, so the table opens the way the planner last left it.
@@ -850,7 +850,7 @@ function PlanTable({
             )}
             {shown.settings && (
               <th colSpan={4} scope="colgroup" className="op-gs op-colgroup op-sec-settings">
-                Principal settings
+                SKU settings
               </th>
             )}
             {shown.stock && (
@@ -1062,7 +1062,7 @@ const PlanRow = memo(function PlanRow({
   const next = nextOrder(s, mode, plan.plan_date)
   const numbers = shown.actual || shown.forecast
   const committed = commitCartons(s)
-  const settings = principalSettingsLine(s)
+  const settings = skuSettingsLine(s)
   // Every quantity in the row in the chosen unit (cartons when the SKU has no UOM).
   const q = qtyFor(unit, s.packing_size)
   const flagOut = (s.avg_sales ?? 0) > 0

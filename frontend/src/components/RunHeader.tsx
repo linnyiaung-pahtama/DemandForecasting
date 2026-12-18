@@ -10,6 +10,16 @@ import CreatePosDialog from './CreatePosDialog'
 import Icon from './Icon'
 import '../styles/edits.css'
 
+/** "3 SKUs: CFC and Nestle": how many SKUs' settings changed since the plan was calculated, and their principals. */
+function changedSkus(run: RunRecord): string {
+  const codes = new Set(run.settings_changed ?? [])
+  const principals = [...new Set(run.result.skus.filter((s) => codes.has(s.sap_code)).map((s) => s.supplier))].sort(
+    (a, b) => a.localeCompare(b),
+  )
+  const count = `${codes.size} SKU${codes.size === 1 ? '' : 's'}`
+  return principals.length > 0 ? `${count}: ${nameList(principals)}` : count
+}
+
 interface Props {
   run: RunRecord
   isLatest: boolean
@@ -160,13 +170,12 @@ export default function RunHeader({
             )}
             {!submitted && (run.settings_changed?.length ?? 0) > 0 && (
               <div className="muted" role="status">
-                Principal settings changed since this plan was calculated ({nameList(run.settings_changed ?? [])}).
-                Recalculate to use them.
+                SKU settings changed since this plan was calculated ({changedSkus(run)}). Recalculate to use them.
               </div>
             )}
             {isLegacyRun(result) && !submitted && (
               <div className="muted">
-                Saved before MOQ and lead time moved to Principal settings. Recalculate to use the current settings.
+                Saved before MOQ and lead time were settings. Recalculate to use the current settings.
               </div>
             )}
           </div>

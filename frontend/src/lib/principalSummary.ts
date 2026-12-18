@@ -1,4 +1,4 @@
-import { cityLabel, fmtCycleShort, fmtDayMonth, fmtQty, monthLabel } from './format'
+import { cityLabel, fmtDayMonth, fmtQty, monthLabel } from './format'
 import { skuView, summaryView, type PlanMode } from './mode'
 import type { SkuResult, SupplierSummary } from '../types'
 
@@ -6,29 +6,10 @@ import type { SkuResult, SupplierSummary } from '../types'
 export const PERIOD_LABEL: Record<PlanMode, string> = { plan: 'on this cycle', forecast: 'this month' }
 export const PO_HEADER: Record<PlanMode, string> = { plan: "This cycle's PO", forecast: "This month's PO" }
 
-/** A principal whose holding is not set: none of its orders are calculated. */
+/** A principal none of whose SKUs has a holding set: none of its orders are calculated. Settings are per SKU, so a
+ * principal with only some SKUs blocked still has orders (its flags count the blocked ones). */
 export function isBlocked(s: SupplierSummary): boolean {
-  return s.holding_days === null
-}
-
-/** The compact settings cell, "30 d · 50 · 45 d · 4 wk"; null when the holding is not set. */
-export function settingsLabel(s: SupplierSummary): string | null {
-  if (s.holding_days === null) return null
-  const moq = s.moq === null ? '—' : fmtQty(s.moq)
-  const lead = s.lead_time_days === null ? '—' : `${fmtQty(s.lead_time_days)} d`
-  return `${fmtQty(s.holding_days)} d · ${moq} · ${lead} · ${fmtCycleShort(s.order_cycle_weeks)}`
-}
-
-/** The settings spelled out, for the cell's hover title and screen readers. */
-export function settingsTitle(s: SupplierSummary): string {
-  if (s.holding_days === null) return 'Holding not set, so no orders are calculated'
-  const parts = [
-    `Holding ${fmtQty(s.holding_days)} days`,
-    `MOQ ${s.moq === null ? 'not recorded' : fmtQty(s.moq)}`,
-    `Lead time ${s.lead_time_days === null ? 'not set' : `${fmtQty(s.lead_time_days)} days`}`,
-  ]
-  if (s.order_cycle_weeks !== null) parts.push(`Every ${s.order_cycle_weeks} week${s.order_cycle_weeks === 1 ? '' : 's'}`)
-  return parts.join(' · ')
+  return s.sku_count > 0 && s.blocked_skus >= s.sku_count
 }
 
 /** SKUs (distinct SAP codes, any region) per principal that run out before their stock in transit arrives. */
@@ -115,8 +96,8 @@ export function poQty(s: SupplierSummary, mode: PlanMode): number | null {
 }
 
 /**
- * The principals listed in the table (a purchase order this cycle, largest first, then those whose holding is not
- * set) and those with nothing to order, which the page folds away. With `noPlan` (an older run in plan mode) no order
+ * The principals listed in the table (a purchase order this cycle, largest first, then those none of whose SKUs has
+ * a holding set) and those with nothing to order, which the page folds away. With `noPlan` (an older run in plan mode) no order
  * figures exist, so every principal is listed.
  */
 export function splitPrincipals(
@@ -137,7 +118,8 @@ export interface SummaryTotals {
   cartons: number // cartons on this cycle's purchase orders
   principalsWithPo: number
   lines: number // PO lines: SKU and region pairs to order
-  blocked: string[] // principals whose holding is not set
+  blocked: string[] // principals none of whose SKUs has a holding set
+  blockedSkus: number // SKUs with no holding set, over every principal
 }
 
 /** The three totals above the table, in the chosen mode. */
@@ -160,6 +142,7 @@ export function summaryTotals(
     principalsWithPo,
     lines,
     blocked: summary.filter(isBlocked).map((s) => s.supplier).sort((a, b) => a.localeCompare(b)),
+    blockedSkus: summary.reduce((n, s) => n + s.blocked_skus, 0),
   }
 }
 

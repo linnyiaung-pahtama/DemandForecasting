@@ -202,7 +202,7 @@ function Center({ run, summary }: { run: RunRecord; summary: SupplierSummary[] }
           <Tile label="Runs out before SIT" value="—" tone="danger" to={planLink(run.id, { forecast })}
             sub="No Stock in Transit file in this plan" />
         )}
-        <Tile label="Blocked principals" value={fmtQty(f.blocked)} tone="pink" to="/settings" sub="Holding not set: no order calculated" />
+        <Tile label="Blocked SKUs" value={fmtQty(f.blocked)} tone="pink" to="/settings" sub="Holding not set: no order calculated" />
         <Tile label="Average stock cover" value={f.coverDays === null ? '—' : `${fmtQty(f.coverDays)} days`} tone="action"
           to={planLink(run.id, { forecast })} sub="Sellable + SIT over monthly sales, weighted by sales" />
         <Tile label="Zero forecast" value={fmtQty(f.zeroForecastSkus)} tone="warn" to={planLink(run.id, { zero: true, forecast })}

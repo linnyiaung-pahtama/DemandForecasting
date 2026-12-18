@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import {
   flaggedSkus,
+  isBlocked,
   monthBars,
   monthRangeLabel,
   nameList,
   poLinesTsv,
   principalFlags,
   runOutCounts,
-  settingsLabel,
-  settingsTitle,
   splitPrincipals,
   summaryTotals,
 } from './principalSummary'
@@ -17,18 +16,14 @@ import type { SkuResult, SupplierSummary } from '../types'
 function principal(supplier: string, extra: Partial<SupplierSummary> = {}): SupplierSummary {
   return {
     supplier,
-    holding_days: 30,
     sku_count: 5,
     skus_to_order: 2,
     total_order_qty: 100,
     blocked_skus: 0,
     no_demand_skus: 0,
     zero_forecast_skus: 0,
-    moq: 50,
-    lead_time_days: 45,
     monthly_order_qty: null,
     twelve_month_total: null,
-    order_cycle_weeks: 4,
     plan_skus_to_order: 2,
     plan_total_order_qty: 200,
     plan_monthly_order_qty: null,
@@ -52,20 +47,11 @@ function sku(code: string, supplier: string, extra: Partial<SkuResult> = {}): Sk
   } as SkuResult
 }
 
-describe('settingsLabel / settingsTitle', () => {
-  it('reads holding, MOQ, lead time and cycle compactly', () => {
-    expect(settingsLabel(principal('A'))).toBe('30 d · 50 · 45 d · 4 wk')
-    expect(settingsTitle(principal('A'))).toBe('Holding 30 days · MOQ 50 · Lead time 45 days · Every 4 weeks')
-  })
-
-  it('shows dashes for settings an older run did not record', () => {
-    const s = principal('A', { moq: null, lead_time_days: null, order_cycle_weeks: null })
-    expect(settingsLabel(s)).toBe('30 d · — · — · —')
-  })
-
-  it('is null when the holding is not set', () => {
-    expect(settingsLabel(principal('A', { holding_days: null }))).toBeNull()
-    expect(settingsTitle(principal('A', { holding_days: null }))).toMatch(/Holding not set/)
+describe('isBlocked', () => {
+  it('is true only when every SKU of the principal has no holding', () => {
+    expect(isBlocked(principal('A', { blocked_skus: 5 }))).toBe(true)
+    expect(isBlocked(principal('A', { blocked_skus: 2 }))).toBe(false)
+    expect(isBlocked(principal('A'))).toBe(false)
   })
 })
 
@@ -103,7 +89,7 @@ describe('splitPrincipals', () => {
   const big = principal('Big', { plan_total_order_qty: 900, total_order_qty: 10 })
   const small = principal('Small', { plan_total_order_qty: 50, total_order_qty: 500 })
   const idle = principal('Idle', { plan_total_order_qty: 0, total_order_qty: 0 })
-  const blocked = principal('Blocked', { holding_days: null, plan_total_order_qty: null, total_order_qty: 0 })
+  const blocked = principal('Blocked', { blocked_skus: 5, plan_total_order_qty: null, total_order_qty: 0 })
 
   it('lists the largest purchase order first, then principals without holding; folds away the rest', () => {
     const split = splitPrincipals([idle, blocked, small, big], 'plan', false)
@@ -126,9 +112,9 @@ describe('summaryTotals', () => {
   it('adds up the cartons, the principals with a PO and the PO lines', () => {
     const summary = [
       principal('A', { plan_total_order_qty: 300 }),
-      principal('B', { plan_total_order_qty: 0 }),
-      principal('C', { holding_days: null, plan_total_order_qty: null }),
-      principal('D', { holding_days: null, plan_total_order_qty: null }),
+      principal('B', { plan_total_order_qty: 0, blocked_skus: 2 }),
+      principal('C', { blocked_skus: 5, plan_total_order_qty: null }),
+      principal('D', { blocked_skus: 5, plan_total_order_qty: null }),
     ]
     const lines = new Map([['A', [sku('1', 'A'), sku('2', 'A', { city: 'YGN' }), sku('2', 'A', { city: 'MDY' })]]])
     expect(summaryTotals(summary, lines, 'plan')).toEqual({
@@ -136,6 +122,7 @@ describe('summaryTotals', () => {
       principalsWithPo: 1,
       lines: 3,
       blocked: ['C', 'D'],
+      blockedSkus: 12,
     })
   })
 })

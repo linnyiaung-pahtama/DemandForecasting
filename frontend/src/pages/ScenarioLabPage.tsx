@@ -95,7 +95,7 @@ export default function ScenarioLabPage() {
               </label>
               <label className="sl-slider">
                 <span>
-                  Holding days change (every principal) <b>{signed(req.holding_pct)}%</b>
+                  Holding days change (every SKU) <b>{signed(req.holding_pct)}%</b>
                 </span>
                 <input type="range" min={-50} max={100} step={5} value={req.holding_pct}
                   onChange={(e) => set({ holding_pct: Number(e.target.value) })} />
@@ -105,7 +105,7 @@ export default function ScenarioLabPage() {
                   <span>Order cycle</span>
                   <select aria-label="Order cycle" value={req.cycle_weeks ?? ''}
                     onChange={(e) => set({ cycle_weeks: e.target.value ? Number(e.target.value) : null })}>
-                    <option value="">Each principal&apos;s own</option>
+                    <option value="">Each SKU&apos;s own</option>
                     {CYCLES.map((c) => (
                       <option key={c} value={c}>
                         Every {c === 1 ? 'week' : `${c} weeks`}
@@ -120,7 +120,7 @@ export default function ScenarioLabPage() {
                 </label>
               </div>
               <label className="sl-row">
-                <span>Holding for principals not set (days)</span>
+                <span>Holding for SKUs whose holding isn&apos;t set (days)</span>
                 <input type="number" min={1} max={720} placeholder="leave blocked" className="sl-days"
                   value={req.default_holding_days ?? ''}
                   onChange={(e) => {
@@ -168,7 +168,7 @@ function Impact({ result }: { result: ScenarioResult }) {
     ['Lines ordering', base.lines, scenario.lines],
     ['12-month orders (cartons)', base.twelve_month, scenario.twelve_month],
     ['Runs out before SIT (SKUs)', base.run_out_skus, scenario.run_out_skus],
-    ['Principals blocked', base.blocked, scenario.blocked],
+    ['SKUs blocked', base.blocked, scenario.blocked],
   ]
   return (
     <table className="ed-table" aria-label="Impact">

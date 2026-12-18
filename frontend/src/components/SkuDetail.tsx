@@ -621,7 +621,7 @@ function SettingsUsed({ sku, q }: { sku: SkuResult; q: Qty }) {
   return (
     <section className="dr-section" aria-labelledby={headingId}>
       <div className="dr-section-head">
-        <h3 id={headingId}>Principal settings used</h3>
+        <h3 id={headingId}>SKU settings used</h3>
         <Link to="/settings" className="dr-edit" aria-label={`Edit settings for ${sku.supplier}`}>
           <Icon name="edit" size={14} />
           Edit

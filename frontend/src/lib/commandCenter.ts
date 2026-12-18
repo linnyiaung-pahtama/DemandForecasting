@@ -10,7 +10,7 @@ export interface CenterFigures {
   principals: number // principals with a next order
   runOutSkus: number // SKUs (not rows) that run out before stock in transit lands
   zeroForecastSkus: number
-  blocked: number // principals with no holding set
+  blocked: number // SKUs with no holding set
   coverDays: number | null // sellable + SIT over monthly sales, weighted by sales; null with no sales
   regions: { YGN: number; MDY: number } | null // cartons to order per city; null before the city split
 }
@@ -37,7 +37,8 @@ export function centerFigures(plan: HoldingPlan): CenterFigures {
     principals: byPrincipal.size,
     runOutSkus: distinctSkus(plan.skus.filter((s) => s.runs_out_on).map((s) => s.sap_code)),
     zeroForecastSkus: distinctSkus(plan.skus.filter((s) => s.zero_forecast).map((s) => s.sap_code)),
-    blocked: plan.blocked_suppliers.length,
+    // SKUs with no holding; runs saved before SKU settings count their blocked principals' SKUs
+  blocked: plan.blocked_skus?.length ?? new Set(plan.skus.filter((s) => s.holding_days === null).map((s) => s.sap_code)).size,
     coverDays: sales > 0 ? Math.round((stock / sales) * DAYS_PER_MONTH) : null,
     regions,
   }

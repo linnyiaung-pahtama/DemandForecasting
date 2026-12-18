@@ -68,12 +68,12 @@ describe('centerFigures', () => {
           sku({ sap_code: '2', city: 'MDY', zero_forecast: true }),
           sku({ sap_code: '3', zero_forecast: true }),
         ],
-        { blocked_suppliers: ['Zeta', 'Eta'] },
+        { blocked_suppliers: ['Zeta'], blocked_skus: ['7', '8', '9'] },
       ),
     )
     expect(f.runOutSkus).toBe(1)
     expect(f.zeroForecastSkus).toBe(2)
-    expect(f.blocked).toBe(2)
+    expect(f.blocked).toBe(3) // SKUs with no holding, not principals
   })
 
   it('weighs stock cover by sales: total available over total monthly sales, in days', () => {

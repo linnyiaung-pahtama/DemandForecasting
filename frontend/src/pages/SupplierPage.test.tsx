@@ -29,18 +29,14 @@ const row = (code: string, city: 'YGN' | 'MDY', over: Partial<SkuResult>): SkuRe
 
 const summary: SupplierSummary = {
   supplier: 'CFC',
-  holding_days: 30,
   sku_count: 3,
   skus_to_order: 0,
   total_order_qty: 0,
   blocked_skus: 0,
   no_demand_skus: 1,
   zero_forecast_skus: 1,
-  moq: 0,
-  lead_time_days: null,
   monthly_order_qty: null,
   twelve_month_total: null,
-  order_cycle_weeks: 4,
   plan_skus_to_order: 0,
   plan_total_order_qty: 0,
   plan_monthly_order_qty: null,

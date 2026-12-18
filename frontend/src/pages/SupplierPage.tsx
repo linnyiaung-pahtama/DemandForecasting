@@ -17,8 +17,6 @@ import {
   poQty,
   principalFlags,
   runOutCounts,
-  settingsLabel,
-  settingsTitle,
   splitPrincipals,
   summaryTotals,
   type FlaggedSku,
@@ -29,7 +27,7 @@ import { usePlanMode } from '../lib/usePlanMode'
 import type { SkuResult, SupplierSummary } from '../types'
 import '../styles/summary.css'
 
-const COLUMNS = 7
+const COLUMNS = 6
 // PO lines shown before "Show N more lines".
 const FIRST_LINES = 10
 
@@ -128,15 +126,17 @@ export default function SupplierPage() {
             </div>
             <div className="ps-total">
               <span className="ps-total-label">Not calculated</span>
-              <span className={`ps-total-value${totals.blocked.length > 0 ? ' ps-total-danger' : ''}`}>
-                {totals.blocked.length} principal{totals.blocked.length === 1 ? '' : 's'}
+              <span className={`ps-total-value${totals.blockedSkus > 0 ? ' ps-total-danger' : ''}`}>
+                {fmtQty(totals.blockedSkus)} SKU{totals.blockedSkus === 1 ? '' : 's'}
               </span>
               <span className="ps-total-note">
-                {totals.blocked.length === 0 ? (
-                  'Every principal has a holding set'
+                {totals.blockedSkus === 0 ? (
+                  'Every SKU has a holding set'
                 ) : (
                   <>
-                    {nameList(totals.blocked)} {totals.blocked.length === 1 ? 'has' : 'have'} no holding ·{' '}
+                    {totals.blocked.length > 0
+                      ? `No holding at all: ${nameList(totals.blocked)} · `
+                      : `${totals.blockedSkus === 1 ? 'Has' : 'Have'} no holding · `}
                     <Link to="/settings" className="ps-strong-link">
                       Set holding
                     </Link>
@@ -152,7 +152,6 @@ export default function SupplierPage() {
                 <thead>
                   <tr>
                     <th scope="col">Principal</th>
-                    <th scope="col">Holding · MOQ · Lead · Cycle</th>
                     <th scope="col" className="num">
                       SKUs
                     </th>
@@ -250,7 +249,6 @@ function PrincipalRow({
   const blocked = isBlocked(s)
   const view = summaryView(s, mode)
   const po = poQty(s, mode)
-  const settings = settingsLabel(s)
   const bars = monthBars(blocked || noPlan ? null : view.monthly, months)
   const chartTitle = noPlan
     ? 'Recalculate to see the order plan'
@@ -277,9 +275,6 @@ function PrincipalRow({
             </button>
             <strong>{s.supplier}</strong>
           </div>
-        </td>
-        <td title={settingsTitle(s)}>
-          {settings === null ? <span className="ps-not-set">Holding not set</span> : <span className="ps-settings">{settings}</span>}
         </td>
         <td className="num">{fmtQty(s.sku_count)}</td>
         <td className="num">{blocked || noPlan || view.skusToOrder === null ? '—' : fmtQty(view.skusToOrder)}</td>
@@ -419,7 +414,7 @@ function PoLines({
   if (lines.length === 0) {
     return (
       <p className="muted ps-detail-note">
-        {isBlocked(s) ? 'Holding not set, so no orders are calculated for this principal.' : 'No SKUs to order.'}
+        {isBlocked(s) ? 'None of its SKUs has a holding set, so no orders are calculated.' : 'No SKUs to order.'}
       </p>
     )
   }

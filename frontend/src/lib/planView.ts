@@ -37,9 +37,9 @@ export function groupByPrincipal(rows: SkuResult[], mode: PlanMode, blockedSuppl
   return groups.sort((a, b) => b.poCartons - a.poCartons)
 }
 
-/** A principal's settings in one line, e.g. "Holding 30 d · MOQ 50 · Lead time 45 d · Every 4 weeks"; null when its
- * holding is not set. Taken from one of its rows (every row of a principal carries the same settings). */
-export function principalSettingsLine(s: SkuResult): string | null {
+/** A SKU's settings in one line, e.g. "Holding 30 d · MOQ 50 · Lead time 45 d · Every 4 weeks"; null when its holding
+ * is not set. */
+export function skuSettingsLine(s: SkuResult): string | null {
   if (s.holding_days === null) return null
   const parts = [`Holding ${fmtQty(s.holding_days)} d`, `MOQ ${fmtQty(s.moq)}`]
   parts.push(s.lead_time_days === null ? 'Lead time not set' : `Lead time ${fmtQty(s.lead_time_days)} d`)

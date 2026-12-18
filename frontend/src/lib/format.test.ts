@@ -420,8 +420,8 @@ describe('isLegacyRun', () => {
     plan_months: [],
     skus: [],
     settings_used: [
-      { supplier: 'A', holding_days: 60, moq: 0, lead_time_days: 14, order_cycle_weeks: 4 },
-      { supplier: 'B', holding_days: null, moq, lead_time_days: null, order_cycle_weeks: 4 },
+      { sap_code: '1', holding_days: 60, moq: 0, lead_time_days: 14, order_cycle_weeks: 4 },
+      { sap_code: '2', holding_days: null, moq, lead_time_days: null, order_cycle_weeks: 4 },
     ],
     blocked_suppliers: [],
     counts: {},

@@ -29,7 +29,7 @@ import {
   type SlotState,
 } from '../lib/newPlan'
 import { groupWarnings, type SourcedWarning, type WarningSource } from '../lib/warnings'
-import type { InspectResponse, ParseWarning, SupplierSettingView } from '../types'
+import type { InspectResponse, ParseWarning, SkuSettingView } from '../types'
 import '../styles/newplan.css'
 
 const NO_FILES: Files = { data: null, sales: null, pg: null, pdg: null, sit: null }
@@ -301,8 +301,8 @@ export default function UploadPage() {
   const [commits, setCommits] = useState<CommitLine[]>([])
   // The SAP codes unticked in the SKU step, left out of the plan (every SKU is in by default, fresh each plan).
   const [leftOut, setLeftOut] = useState<Set<string>>(new Set())
-  // The principal settings, to tell which principals have no holding; null until loaded (or when they can't be).
-  const [settings, setSettings] = useState<SupplierSettingView[] | null>(null)
+  // The SKU settings, to tell which SKUs have no holding; null until loaded (or when they can't be).
+  const [settings, setSettings] = useState<SkuSettingView[] | null>(null)
 
   const weeks = useMemo(
     () => (info && planDate ? commitWeeks(planDate, info.forecast_months) : []),
@@ -350,7 +350,7 @@ export default function UploadPage() {
     }
   }, [files])
 
-  // Load the principal settings now and again when the window regains focus (Set holding opens in a new tab).
+  // Load the SKU settings now and again when the window regains focus (Set holding opens in a new tab).
   useEffect(() => {
     let current = true
     const load = () =>
@@ -675,13 +675,21 @@ export default function UploadPage() {
 
             {blocked !== null &&
               (blocked.length === 0 ? (
-                <CheckItem state="ok">Every principal has a holding</CheckItem>
+                <CheckItem state="ok">Every SKU has a holding</CheckItem>
               ) : (
                 <CheckItem state="warn">
-                  <span title={blocked.map((b) => b.supplier).join(', ')}>
-                    {plural(blocked.length, 'principal has', 'principals have')} no holding
-                  </span>
-                  : their {plural(blocked.reduce((n, b) => n + b.skus, 0), 'SKU')} won&apos;t be calculated.{' '}
+                  {(() => {
+                    const n = blocked.reduce((sum, b) => sum + b.skus, 0)
+                    return (
+                      <>
+                        {plural(n, 'SKU has', 'SKUs have')} no holding{' '}
+                        <span title={blocked.map((b) => `${b.supplier}: ${plural(b.skus, 'SKU')}`).join('\n')}>
+                          (in {plural(blocked.length, 'principal')})
+                        </span>
+                        : {n === 1 ? 'it' : 'they'} won&apos;t be calculated.{' '}
+                      </>
+                    )
+                  })()}
                   <Link to="/settings" target="_blank" rel="noopener" className="np-link">
                     Set holding
                     <span className="visually-hidden"> (opens in a new tab)</span>

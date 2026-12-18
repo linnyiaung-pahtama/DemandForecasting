@@ -17,7 +17,7 @@ import {
   monthDatesLine,
   nextOrder,
   poCartons,
-  principalSettingsLine, ROW_CHUNK, rowsToDraw } from './planView'
+  skuSettingsLine, ROW_CHUNK, rowsToDraw } from './planView'
 import type { DemandValue, MonthPlan, OrderLine, SkuResult } from '../types'
 
 const line = (date: string, qty: number, moq_applied = false): OrderLine => ({ date, qty, moq_applied })
@@ -99,19 +99,19 @@ describe('groupByPrincipal', () => {
   })
 })
 
-describe('principalSettingsLine', () => {
+describe('skuSettingsLine', () => {
   it('lists holding, MOQ, lead time and order cycle', () => {
-    expect(principalSettingsLine(sku('1', 'A'))).toBe('Holding 30 d · MOQ 50 · Lead time 45 d · Every 4 weeks')
-    expect(principalSettingsLine(sku('1', 'A', { order_cycle_weeks: 1, lead_time_days: null, moq: 1000 }))).toBe(
+    expect(skuSettingsLine(sku('1', 'A'))).toBe('Holding 30 d · MOQ 50 · Lead time 45 d · Every 4 weeks')
+    expect(skuSettingsLine(sku('1', 'A', { order_cycle_weeks: 1, lead_time_days: null, moq: 1000 }))).toBe(
       'Holding 30 d · MOQ 1,000 · Lead time not set · Every week',
     )
   })
 
   it('leaves out the order cycle for runs saved before it, and is null when holding is not set', () => {
-    expect(principalSettingsLine(sku('1', 'A', { order_cycle_weeks: null }))).toBe(
+    expect(skuSettingsLine(sku('1', 'A', { order_cycle_weeks: null }))).toBe(
       'Holding 30 d · MOQ 50 · Lead time 45 d',
     )
-    expect(principalSettingsLine(sku('1', 'A', { holding_days: null }))).toBeNull()
+    expect(skuSettingsLine(sku('1', 'A', { holding_days: null }))).toBeNull()
   })
 })
 

@@ -15,7 +15,7 @@ interface Props {
 
 /**
  * A calculated plan's commits: a list (click a line to open that SKU's row), and Edit commits to add, change or
- * remove them. Saving recalculates the plan in place with the current principal settings.
+ * remove them. Saving recalculates the plan in place with the current SKU settings.
  */
 export default function CommitsPanel({ run, selected, onSelect, onSaved }: Props) {
   const commits = run.parsed.commits ?? []
@@ -130,7 +130,7 @@ export default function CommitsPanel({ run, selected, onSelect, onSaved }: Props
             >
               Cancel
             </button>
-            <span className="muted">Saving recalculates this plan with the current principal settings.</span>
+            <span className="muted">Saving recalculates this plan with the current SKU settings.</span>
           </div>
           {error && (
             <div className="alert error" role="alert">

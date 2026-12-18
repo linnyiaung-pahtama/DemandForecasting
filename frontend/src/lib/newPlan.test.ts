@@ -90,7 +90,7 @@ describe('errorSlot', () => {
 })
 
 describe('splitInspectWarnings', () => {
-  const data = [w('MOQ and Lead Time columns in the Data sheet are ignored; they come from Principal settings.'), w('negative forecast treated as 0', 'A1', "Oct'26")]
+  const data = [w('MOQ and Lead Time columns in the Data sheet are ignored; they come from SKU settings.'), w('negative forecast treated as 0', 'A1', "Oct'26")]
   const sales = [w('No sales rows for Jul 2026 - counted as missing'), w('item is in the sales export but not in the Data sheet; ignored', 'Z9')]
   const stock = [w('PG Expiry Check: 3 stock codes are not in the Data sheet; ignored'), w('negative stock — check the stock report', 'B2', 'Total Sellable')]
   const date = [w('PDG Stock List was printed on 2 Oct 2026, 10 days before the plan date')]
@@ -179,22 +179,29 @@ describe('blockedPrincipals', () => {
     { sap_code: 'B2', description: 'b', supplier: 'Bolt' },
     { sap_code: 'C1', description: 'c', supplier: 'Cole' },
   ]
-  const view = (supplier: string, holding_days: number | null) => ({
-    supplier,
+  const view = (sap_code: string, holding_days: number | null) => ({
+    sap_code,
+    description: null,
+    supplier: null,
+    bu: null,
     holding_days,
     moq: 0,
     lead_time_days: null,
     order_cycle_weeks: 4,
-    sku_count: 1,
     saved: true,
   })
 
   it('lists the principals with holding not set or no settings, with their SKU counts', () => {
-    expect(blockedPrincipals(skus, [view('Acme', 30), view('Bolt', null)])).toEqual([
+    // B2 and C1 have no saved settings, B1's holding is not set: only Acme is fully set
+    expect(blockedPrincipals(skus, [view('A1', 30), view('B1', null)])).toEqual([
       { supplier: 'Bolt', skus: 2 },
       { supplier: 'Cole', skus: 1 },
     ])
-    expect(blockedPrincipals(skus, [view('Acme', 30), view('Bolt', 60), view('Cole', 15)])).toEqual([])
+    // one SKU of a principal without holding is enough to list it, with just that SKU counted
+    expect(blockedPrincipals(skus, [view('A1', 30), view('B1', 60), view('C1', 15)])).toEqual([
+      { supplier: 'Bolt', skus: 1 },
+    ])
+    expect(blockedPrincipals(skus, [view('A1', 30), view('B1', 60), view('B2', 60), view('C1', 15)])).toEqual([])
   })
 })
 

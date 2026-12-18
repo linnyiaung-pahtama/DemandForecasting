@@ -87,10 +87,13 @@ describe('RunHeader one submitted plan per date', () => {
 })
 
 describe('RunHeader settings note', () => {
-  it('says which principals’ settings changed since the plan was calculated', () => {
-    show(plan({ saved_at: '2026-12-16T10:05:00', settings_changed: ['CFC', 'Nestle'] }))
+  it('says how many SKUs’ settings changed since the plan was calculated, and their principals', () => {
+    const run = plan({ saved_at: '2026-12-16T10:05:00', settings_changed: ['1', '2', '3'] })
+    const row = (sap_code: string, supplier: string) => ({ sap_code, supplier, city: null, order_plan: [] })
+    run.result = { ...run.result, skus: [row('1', 'Nestle'), row('2', 'CFC'), row('3', 'CFC'), row('4', 'OMI')] } as unknown as RunRecord['result']
+    show(run)
     expect(screen.getByRole('status').textContent).toMatch(
-      /Principal settings changed since this plan was calculated \(CFC and Nestle\)\. Recalculate to use them\./,
+      /SKU settings changed since this plan was calculated \(3 SKUs: CFC and Nestle\)\. Recalculate to use them\./,
     )
   })
 

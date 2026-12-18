@@ -78,17 +78,17 @@ describe('ScenarioLabPage', () => {
     await within(screen.getByRole('table', { name: 'Impact' })).findByText('160', {}, { timeout: 3000 })
     expect(asked[asked.length - 1]).toBe('/api/runs/9/scenario?demand_pct=30&holding_pct=20&apply_moq=true')
     expect(impactRow('Next orders').textContent).toContain('+60%')
-    expect(impactRow('Principals blocked').textContent).toMatch(/1.*0/)
+    expect(impactRow('SKUs blocked').textContent).toMatch(/1.*0/)
     const alpha = within(screen.getByRole('table', { name: 'By principal' })).getAllByRole('row')[1]
     expect(alpha.textContent).toMatch(/Alpha.*100.*160/)
   })
 
-  it('sends the order cycle, MOQ and the holding for principals not set', async () => {
+  it('sends the order cycle, MOQ and the holding for SKUs whose holding is not set', async () => {
     show()
     await screen.findByRole('table', { name: 'Impact' }, { timeout: 5000 })
     fireEvent.change(screen.getByLabelText('Order cycle'), { target: { value: '2' } })
     fireEvent.click(screen.getByLabelText('Apply MOQ'))
-    fireEvent.change(screen.getByLabelText(/Holding for principals not set/), { target: { value: '45' } })
+    fireEvent.change(screen.getByLabelText(/Holding for SKUs whose holding isn.t set/), { target: { value: '45' } })
     await vi.waitFor(
       () =>
         expect(asked[asked.length - 1]).toBe(

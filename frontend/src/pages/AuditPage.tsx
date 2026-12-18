@@ -9,7 +9,8 @@ import '../styles/audit.css'
 const KINDS: Record<string, (e: AuditEntry) => boolean> = {
   Plans: (e) => /^(Plan |Submitted plan|Commits)/.test(e.action),
   'Purchase orders': (e) => e.action.startsWith('PO'),
-  'Principal settings': (e) => e.action.startsWith('Principal settings'),
+  // SKU settings, and the principal settings lines from before settings were per SKU
+  Settings: (e) => /^(SKU|Principal) settings/.test(e.action),
 }
 
 /** Every change to plans, settings and POs, newest first, by day. */

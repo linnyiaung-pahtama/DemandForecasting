@@ -49,6 +49,7 @@ function record(id: number, skus: SkuResult[], over: Partial<HoldingPlan> = {}):
       skus,
       settings_used: [],
       blocked_suppliers: ['Zeta'],
+    blocked_skus: ['9'],
       counts: {},
       plan_counts: null,
       ...over,
@@ -139,7 +140,7 @@ describe('CommandCenterPage', () => {
     expect(runOut.getAttribute('href')).toBe('/runs/9?runout=1')
     const zero = screen.getByRole('link', { name: /Zero forecast/ })
     expect(zero.getAttribute('href')).toBe('/runs/9?zero=1')
-    const blocked = screen.getByRole('link', { name: /Blocked principals/ })
+    const blocked = screen.getByRole('link', { name: /Blocked SKUs/ })
     expect(within(blocked).getByText('1')).toBeTruthy()
     expect(blocked.getAttribute('href')).toBe('/settings')
     expect(within(screen.getByRole('link', { name: /Average stock cover/ })).getByText('60 days')).toBeTruthy()
