@@ -151,9 +151,11 @@ export function orderExplanation(r: SkuResult, planDate: string, mode: PlanMode 
   // Inventory plus stock in transit, as the order counts it: "(200 + 60)", or "200" with nothing in transit.
   const counted = inTransit ? `(${fmtExact(r.sellable)} + ${fmtExact(r.sit)})` : fmtExact(r.sellable)
 
-  // The order demand forecast tops stock up to the buffer (its target); the order plan tops it up to the
-  // order-up-to level. The steps are otherwise the same.
+  // The order demand forecast tops stock up to the buffer (its target). The order plan keeps the whole buffer: its
+  // order on the plan date is buffer + the forecast sales until the next order − stock and SIT. A plan calculated
+  // before that rule has only its order-up-to level (plan_cover missing) and is asked to recalculate.
   const plan = mode === 'plan'
+  const cover = plan ? (r.plan_cover ?? null) : null
   const level = plan ? r.plan_order_up_to : r.target
   const required = plan ? r.plan_required : r.required
   const orderQty = plan ? r.plan_order_qty : r.order_qty
@@ -162,25 +164,29 @@ export function orderExplanation(r: SkuResult, planDate: string, mode: PlanMode 
   if (r.holding_days === null || r.buffer === null || level === null || required === null) {
     lines.push(holdingNotSet, ...available)
   } else {
-    if (plan) {
-      // The weekly order-up-to is never below one cycle's sales, which only bites for a holding under 30 days.
+    if (plan && cover !== null) {
       const weeks = r.order_cycle_weeks ?? 0
+      const last = new Date(`${planDate}T00:00:00Z`)
+      last.setUTCDate(last.getUTCDate() + 7 * weeks - 1)
       lines.push(
-        r.holding_days < DAYS_PER_MONTH
-          ? `Order-up-to = ${fmtExact(avg)} × ${weeks} × 12 ÷ 52 = ${fmtExact(level)} (one cycle's sales; the holding is under ${DAYS_PER_MONTH} days)`
-          : `Order-up-to = ${fmtExact(r.buffer)} + ${fmtExact(avg)} × (${weeks} × 12 ÷ 52 − 1) = ${fmtExact(level)}`,
+        `Sales until the next order (${fmtDayMonth(planDate)} – ${fmtDayMonth(last.toISOString().slice(0, 10))}) = ${fmtExact(cover)}`,
       )
+    } else if (plan) {
+      lines.push(`Order-up-to = ${fmtExact(level)}: worked out before orders kept the whole buffer. Recalculate to update it.`)
     }
     lines.push(...available)
+    const covered = inTransit ? 'inventory and stock in transit already cover' : 'inventory already covers'
     if (required === 0) {
       lines.push(
-        `Required = 0 (${inTransit ? 'inventory and stock in transit already cover' : 'inventory already covers'} the ${plan ? 'order-up-to level' : 'buffer'})`,
+        `Required = 0 (${covered} the ${plan && cover !== null ? 'buffer and the sales until the next order' : plan ? 'order-up-to level' : 'buffer'})`,
       )
     } else {
       const gap = level - r.available
       const roundedUp = Math.abs(gap - required) > EPSILON
+      const parts =
+        plan && cover !== null ? `${fmtExact(r.buffer)} buffer + ${fmtExact(cover)} sales` : fmtExact(level)
       lines.push(
-        `Required = ${fmtExact(level)} − ${counted} = ` +
+        `Required = ${parts} − ${counted} = ` +
           (roundedUp ? `${fmtExact(gap)}, rounded up to ${fmtQty(required)}` : fmtQty(required)),
       )
     }

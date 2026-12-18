@@ -210,7 +210,8 @@ SALES_HEADERS = ["Jul 2026 Actual", "Aug 2026 Actual", "Sep 2026 Actual",
 PLAN_SETTINGS_HEADERS = ["Principal", "SAP Code", "Region", "Description", "BU", "MOQ", "Holding (days)", "Lead Time (days)",
                          "Order Cycle (weeks)"]
 STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "In Transit", "Target"]
-PLAN_STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "In Transit", "Order-Up-To"]   # the order plan tops up to the order-up-to level
+# The plan-date order = Buffer + Sales to Next Order - (Inventory + In Transit), rounded up, then raised to the MOQ
+PLAN_STOCK_HEADERS = ["Avg Sales", "Buffer", "Inventory", "In Transit", "Sales to Next Order"]
 SETTINGS_USED_HEADERS = ["Principal", "Holding (days)", "MOQ", "Lead Time (days)", "Order Cycle (weeks)"]
 SUMMARY_HEADERS = [
     "Principal", "Holding (days)", "Order Cycle (weeks)", "SKUs", "SKUs to Order", "Total Order Qty",
@@ -259,9 +260,9 @@ def test_order_plan_sheet():
     rows = {r[1]: r[:4] + r[5:] for r in ws.iter_rows(min_row=2, values_only=True)}   # without BU
     sku = next(s for s in run.result.skus if s.sap_code == "3102111001")
     row = rows["3102111001"]
-    assert sku.plan_order_up_to == pytest.approx(sku.avg_sales * (3 - 1 + 26 * 12 / 52))
+    assert sku.plan_cover == sku.order_plan[0].orders[0].cover
     assert row[7] == 26 and list(row[14:19]) == pytest.approx(
-        [sku.avg_sales, sku.buffer, sku.sellable, sku.sit, sku.plan_order_up_to])   # Excel may drop the last binary digit
+        [sku.avg_sales, sku.buffer, sku.sellable, sku.sit, sku.plan_cover])   # Excel may drop the last binary digit
     assert ws.cell(row=2, column=19).number_format == "0.00"
     assert list(row[19:31]) == [p.order if p.order_month else None for p in sku.order_plan]
     assert [v is not None for v in row[19:31]] == [True] + [False] * 5 + [True] + [False] * 5
@@ -282,6 +283,7 @@ def test_export_old_run_has_blank_order_plan():
     run = make_run(DATA, SALES, {"CFC": 3}, cycle=3)
     for s in run.result.skus:   # as a run saved before the order cycle setting
         s.order_plan = s.plan_order_qty = s.plan_status = s.order_cycle_weeks = s.plan_order_up_to = None
+        s.plan_cover = None
     run.result.settings_used = [s.model_copy(update={"order_cycle_weeks": None}) for s in run.result.settings_used]
     wb = load(build_export(run))
     ws = wb["Order Plan"]
@@ -293,7 +295,9 @@ def test_export_old_run_has_blank_order_plan():
     assert srow["12-Month Total"] is not None
 
 
-ORDER_DATES_HEADERS = ["Principal", "SAP Code", "Region", "Description", "BU", "Order Date", "Order Qty", "MOQ Applied"]
+# Each order's arithmetic: Order Qty = Buffer + Sales to Next Order - Stock + In Transit, rounded up, then the MOQ.
+ORDER_DATES_HEADERS = ["Principal", "SAP Code", "Region", "Description", "BU", "Order Date", "Sales to Next Order",
+                       "Buffer", "Stock + In Transit", "Order Qty", "MOQ Applied"]
 
 
 def test_order_dates_sheet():
@@ -307,10 +311,13 @@ def test_order_dates_sheet():
     cfc = sorted((s for s in run.result.skus if s.supplier == "CFC"), key=lambda s: (s.description, s.sap_code))
     expected = []
     for when, month in ((datetime(2026, 10, 12), 0), (datetime(2027, 4, 12), 6)):
-        expected += [["CFC", s.sap_code, None, s.description, "PG", when, s.order_plan[month].order,
+        expected += [["CFC", s.sap_code, None, s.description, "PG", when,
+                      pytest.approx(s.order_plan[month].orders[0].cover), pytest.approx(s.buffer),
+                      pytest.approx(s.order_plan[month].orders[0].counted), s.order_plan[month].order,
                       "Yes" if s.order_plan[month].moq_applied else "No"]
                      for s in cfc if s.order_plan[month].order > 0]
     assert rows == expected and len(rows) > 0      # the blocked principal has no orders, so no rows
+    assert ws.cell(row=2, column=7).number_format == "0.00"
     assert ws.cell(row=2, column=6).number_format == "yyyy-mm-dd"
 
 

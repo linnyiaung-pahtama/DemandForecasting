@@ -115,17 +115,6 @@ def roll_forward(sku: SkuResult, months: list[str]) -> list[MonthPlan]:
     return plan
 
 
-def order_up_to(sku: SkuResult, cycle_weeks: int) -> float | None:
-    """The stock each order tops up to: buffer + average monthly sales × (cycle × 12 ÷ 52 − 1), so just before the
-    next order stock is down to the buffer less one month's sales, as with monthly ordering. Never below one
-    cycle's sales (average × cycle × 12 ÷ 52), so a holding under 30 days still orders every cycle. None when
-    holding is not set."""
-    if sku.buffer is None:
-        return None
-    cycle_sales = (sku.avg_sales or 0.0) * cycle_weeks * 12 / 52
-    return max(sku.buffer - (sku.avg_sales or 0.0) + cycle_sales, cycle_sales)
-
-
 def _days_in(month: str) -> int:
     year, mon = map(int, month.split("-"))
     return calendar.monthrange(year, mon)[1]
@@ -155,21 +144,21 @@ def arrival_days(sku: SkuResult, plan_date: date) -> list[tuple[date, float]]:
 
 
 def weekly_order_plan(sku: SkuResult, months: list[str], plan_date: date, cycle_weeks: int) -> list[MonthPlan]:
-    """The order plan: an order on the plan date and every `cycle_weeks` weeks after it, each topping stock up
-    to `order_up_to` (raised to MOQ). Stock on hand is followed day by day from the plan date, starting at sellable:
-    each day its SIT arrivals land, then an order on an order date arrives, then the day's demand (weekly.daily_demand:
-    shaped by the weekly forecast, else its month's demand ÷ the month's days) is used. Each order counts stock on hand plus the SIT still to arrive, so SIT on its
-    way is never ordered twice and the orders don't depend on when it lands. Each month shows its arrivals, its
-    orders and their total; a month whose days are all before the plan date has no demand and no order."""
-    level = order_up_to(sku, cycle_weeks)
+    """The order plan: an order on the plan date and every `cycle_weeks` weeks after it. Each tops stock up to the
+    buffer plus the forecast sales until the next order date (raised to MOQ), so the buffer is still in stock when the
+    next order is placed. Stock on hand is followed day by day from the plan date, starting at sellable: each day its
+    SIT arrivals land, then an order on an order date arrives, then the day's demand (weekly.daily_demand: shaped by
+    the weekly forecast, else its month's demand / the month's days) is used. Each order counts stock on hand plus
+    the SIT still to arrive, so SIT on its way is never ordered twice and the orders don't depend on when it lands.
+    Each month shows its arrivals, its orders and their total; a month whose days are all before the plan date has
+    no demand and no order. No orders when holding is not set (no buffer)."""
+    buffer = sku.buffer
     planned = order_dates(plan_date, months, cycle_weeks)
     dates = set(planned)
     daily = daily_demand(sku, months)
     landing = dict(arrival_days(sku, plan_date))
     pending = sum(landing.values())  # SIT not landed yet
-
-    # The floor in `order_up_to` is one cycle at the average month's rate; February's days use more, so each
-    # order also covers the actual demand until the next order date, and stock never runs below 0 before it.
+    # The forecast sales from each order date until the next one (a whole cycle, past the last plan month too).
     cover = {d: sum(daily(d + timedelta(days=i)) for i in range(7 * cycle_weeks)) for d in planned}
     stock = sku.sellable
     plan: list[MonthPlan] = []
@@ -187,14 +176,14 @@ def weekly_order_plan(sku: SkuResult, months: list[str], plan_date: date, cycle_
                 pending -= landing[day]
             if day in dates:
                 order_month = True
-                if level is not None:
-                    qty, raised = _raise_to_moq(
-                        _required(max(level, cover[day]), stock + pending, sku.valid_count), sku.moq)
-                    lines.append(OrderLine(date=day, qty=qty, moq_applied=raised))
+                if buffer is not None:
+                    counted = stock + pending
+                    qty, raised = _raise_to_moq(_required(buffer + cover[day], counted, sku.valid_count), sku.moq)
+                    lines.append(OrderLine(date=day, qty=qty, moq_applied=raised, cover=cover[day], counted=counted))
                     stock += qty
             stock -= daily(day)
             used += daily(day)
-        order = None if level is None else sum(o.qty for o in lines)
+        order = None if buffer is None else sum(o.qty for o in lines)
         plan.append(MonthPlan(month=month, opening=opening, demand=used, order=order,
                               moq_applied=any(o.moq_applied for o in lines),
                               closing=opening + landed + (order or 0) - used,
@@ -228,10 +217,11 @@ def _attach_order_plan(result: SkuResult, months: list[str], plan_date: date, cy
     placed on the plan date."""
     result.order_cycle_weeks = cycle_weeks
     result.order_plan = weekly_order_plan(result, months, plan_date, cycle_weeks)
-    result.plan_order_up_to = order_up_to(result, cycle_weeks)
-    if result.plan_order_up_to is not None:
-        result.plan_required = _required(result.plan_order_up_to, result.available, result.valid_count)
     first = next((o for m in result.order_plan for o in m.orders), None)
+    if first is not None:   # the order on the plan date: buffer + sales until the next order - stock and SIT
+        result.plan_cover = first.cover
+        result.plan_order_up_to = result.buffer + first.cover
+        result.plan_required = _required(result.plan_order_up_to, first.counted, result.valid_count)
     result.plan_order_qty = None if first is None else first.qty
     result.plan_moq_applied = first is not None and first.moq_applied
     result.plan_status = _status(result.holding_days, result.valid_count, result.plan_order_qty)
@@ -242,7 +232,8 @@ def drop_monthly_order_plan(result: HoldingPlan) -> HoldingPlan:
     but no weekly cycle), so it shows "Recalculate" like a run saved before the order cycle. Otherwise as is."""
     if not any(s.order_plan is not None and s.order_cycle_weeks is None for s in result.skus):
         return result
-    cleared = {"order_plan": None, "plan_order_up_to": None, "plan_required": None, "plan_order_qty": None,
+    cleared = {"order_plan": None, "plan_order_up_to": None, "plan_cover": None, "plan_required": None,
+               "plan_order_qty": None,
                "plan_moq_applied": False, "plan_status": None}
     return result.model_copy(update={"skus": [s.model_copy(update=cleared) for s in result.skus],
                                      "plan_counts": None})

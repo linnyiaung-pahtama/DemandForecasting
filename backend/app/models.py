@@ -224,6 +224,10 @@ class OrderLine(BaseModel):
     qty: int
     moq_applied: bool = False
     original_qty: int | None = None  # set in the updated order plan when this order was edited: the submitted qty
+    # The order's arithmetic: qty = buffer + cover - counted, rounded up (never below 0), then raised to the MOQ.
+    # None in order plans saved before the buffer was kept whole.
+    cover: float | None = None  # forecast sales from this order until the next order date
+    counted: float | None = None  # stock on hand plus SIT still to arrive, when the order is placed
 
 
 class MonthPlan(BaseModel):
@@ -282,6 +286,7 @@ class SkuResult(BaseModel):
     order_cycle_weeks: int | None = None
     order_plan: list[MonthPlan] | None = None
     plan_order_up_to: float | None = None
+    plan_cover: float | None = None  # the plan-date order's sales until the next order
     plan_required: int | None = None
     plan_order_qty: int | None = None
     plan_moq_applied: bool = False

@@ -10,6 +10,7 @@ import QtyText from '../components/QtyText'
 import UnitSwitch from '../components/UnitSwitch'
 import { saveEdits } from '../api'
 import { FILTER_PARAMS, readPlanFilters } from '../lib/commandCenter'
+import { combineRegions } from '../lib/combine'
 import { filterSkus } from '../lib/filters'
 import {
   cityLabel,
@@ -93,7 +94,7 @@ const COLUMN_GROUPS: { key: ColumnGroup; label: string; short: string }[] = [
   { key: 'actual', label: 'Actual sales', short: 'Actual' },
   { key: 'forecast', label: 'Sales forecast', short: 'Forecast' },
   // The stock group's label names its third column, which differs by mode (see ColumnsMenu).
-  { key: 'stock', label: 'Inventory, buffer, order-up-to', short: 'Inventory' },
+  { key: 'stock', label: 'Inventory, buffer, sales to next order', short: 'Inventory' },
   { key: 'settings', label: 'Principal settings', short: 'Settings' },
 ]
 
@@ -211,6 +212,14 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
 
   const result = run.result
 
+  // A run split by city has City values; older runs have one combined row per SKU and no region filter.
+  const byCity = useMemo(() => result.skus.some((s) => s.city !== null), [result])
+  // Both regions picked: one row per SKU adding its regions together (orders stay worked out per region).
+  const combined = byCity && city === null
+  const source = useMemo(() => (combined ? combineRegions(result.skus) : result.skus), [combined, result])
+  // A row key from elsewhere (?row=, a region row) names the added-up row while Both regions is picked.
+  const shownKey = useCallback((key: string) => (combined ? key.replace(/\|.*$/, '|') : key), [combined])
+
   // Another tab (Commits) opens a row with ?row=<key>: select it, then drop the parameter (keeping the mode).
   const rowParam = params.get(ROW_PARAM)
   useEffect(() => {
@@ -247,15 +256,15 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
 
   useEffect(() => {
     if (selected !== null && scrollToRow.current === selected) {
-      skuButtons.current.get(selected)?.closest('tr')?.scrollIntoView({ block: 'center' })
+      skuButtons.current.get(shownKey(selected))?.closest('tr')?.scrollIntoView({ block: 'center' })
       scrollToRow.current = null
     }
     // After the drawer closes (and has unmounted), focus goes back to the row it was opened from.
     if (selected === null && focusAfterClose.current !== null) {
-      skuButtons.current.get(focusAfterClose.current)?.focus()
+      skuButtons.current.get(shownKey(focusAfterClose.current))?.focus()
       focusAfterClose.current = null
     }
-  }, [selected])
+  }, [selected, shownKey])
 
   const suppliers = useMemo(
     () => Array.from(new Set(result.skus.map((s) => s.supplier))).sort((a, b) => a.localeCompare(b)),
@@ -283,24 +292,22 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
   const rows = useMemo(
     () =>
       filterSkus(
-        result.skus,
+        source,
         { suppliers: pickedSuppliers, skus: pickedSkus, status: null, zeroForecastOnly, city, bus: pickedBus, runOutOnly },
         mode,
       ),
-    [result, pickedSuppliers, pickedSkus, zeroForecastOnly, city, pickedBus, runOutOnly, mode],
+    [source, pickedSuppliers, pickedSkus, zeroForecastOnly, city, pickedBus, runOutOnly, mode],
   )
 
   const groups = useMemo(() => groupByPrincipal(rows, mode, result.blocked_suppliers), [rows, mode, result])
 
-  // A run split by city has City values; older runs have one combined row per SKU and no region filter.
-  const byCity = useMemo(() => result.skus.some((s) => s.city !== null), [result])
   // Runs saved before the stock reports have no BU anywhere: no BU filter for them.
   const hasBu = useMemo(() => result.skus.some((s) => s.bu), [result])
   const buList = useMemo(() => buChoices(result.skus), [result])
 
   const selectedSku = useMemo(
-    () => (selected ? (result.skus.find((s) => rowKey(s) === selected) ?? null) : null),
-    [result, selected],
+    () => (selected ? (source.find((s) => rowKey(s) === shownKey(selected)) ?? null) : null),
+    [source, selected, shownKey],
   )
 
   // A submitted plan's orders can be changed in its updated order plan (not while the submitted one is shown).
@@ -368,8 +375,8 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
             <ColumnsMenu shown={shown} mode={mode} onChange={setShown} />
             <span className="op-rowcount">
               Sorted by principal ·{' '}
-              {rows.length === result.skus.length ? rows.length : `${rows.length} of ${result.skus.length}`}{' '}
-              {byCity ? 'rows (a row per SKU per region)' : 'SKUs'}
+              {rows.length === source.length ? rows.length : `${rows.length} of ${source.length}`}{' '}
+              {combined ? 'SKUs (Yangon and Mandalay added together)' : byCity ? 'rows (a row per SKU per region)' : 'SKUs'}
             </span>
             {filtersActive && (
               <button type="button" className="link-button op-clear" onClick={clearFilters}>
@@ -430,7 +437,7 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
               byCity={byCity}
               shown={shown}
               unit={unit}
-              selected={selected}
+              selected={selected && shownKey(selected)}
               onToggle={toggleRow}
               skuButtons={skuButtons.current}
               empty={
@@ -478,7 +485,7 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
           unit={unit}
           warnings={selectedWarnings}
           onClose={closeDetail}
-          onSaveOrders={editable ? (changes) => saveOrders(selectedSku, changes) : undefined}
+          onSaveOrders={editable && !selectedSku.regions ? (changes) => saveOrders(selectedSku, changes) : undefined}
         />
       )}
     </>
@@ -669,9 +676,9 @@ function InfoButton({ mode }: { mode: PlanMode }) {
         {mode === 'plan' ? (
           <>
             <p>
-              Each principal is ordered from every order cycle (in weeks), starting on the plan date: each order brings
-              stock (sellable plus SIT still on its way) up to the order-up-to level, buffer + avg sales × (cycle weeks
-              × 12 ÷ 52 − 1), never less than one cycle&apos;s sales. Stock in transit joins the stock on hand on the
+              Each principal is ordered from every order cycle (in weeks), starting on the plan date. The buffer always
+              stays in stock: each order = buffer + the forecast sales until the next order − stock (sellable plus SIT
+              still on its way), rounded up, then raised to the MOQ. Stock in transit joins the stock on hand on the
               Monday of its arrival week.
             </p>
             <p>
@@ -1422,7 +1429,7 @@ const PlanRow = memo(function PlanRow({
       </td>
       {byCity && (
         <td className="op-region" rowSpan={span}>
-          {cityLabel(s.city)}
+          {s.regions ? (s.regions.length > 1 ? 'Both' : `${cityLabel(s.regions[0])} only`) : cityLabel(s.city)}
         </td>
       )}
       <NextOrderCell next={next} q={q} rowSpan={span} />

@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from app.holding import (drop_monthly_order_plan, order_dates, order_up_to, plan_date_bounds, plan_sku,
+from app.holding import (drop_monthly_order_plan, order_dates, plan_date_bounds, plan_sku,
                          roll_forward, validate_plan_date, weekly_order_plan)
 from app.months import next_months
 from app.models import ActualSales, SkuInput, SkuStatus, SupplierSettings
@@ -308,33 +308,32 @@ def test_plan_all_attaches_twelve_months_matching_todays_order():
 PD10 = date(2026, 10, 10)
 
 
-def test_weekly_spec_example():          # spec section 3: buffer 120, holding 3, available 260, cycle 4 weeks
+def test_weekly_orders_keep_the_buffer():   # buffer 360, available 260 (200 sellable + 60 SIT), cycle 4 weeks
     m = weekly_order_plan(run(moq=0), MONTHS, PD10, 4)
-    lines = [(o.date, o.qty) for p in m for o in p.orders]
-    assert lines == [(date(2026, 10, 10), 91), (date(2026, 11, 7), 109), (date(2026, 12, 5), 112),
-                     (date(2027, 1, 2), 108), (date(2027, 1, 30), 109), (date(2027, 2, 27), 119),
-                     (date(2027, 3, 27), 109), (date(2027, 4, 24), 111), (date(2027, 5, 22), 110),
-                     (date(2027, 6, 19), 110), (date(2027, 7, 17), 110), (date(2027, 8, 14), 109),
-                     (date(2027, 9, 11), 109)]
-    assert [p.month for p in m] == MONTHS
-    assert [p.order for p in m] == [91, 109, 112, 217, 119, 109, 111, 110, 110, 110, 109, 109]
-    # stock on hand starts at sellable 200; the SIT (60, an older-style SKU without arrivals) lands on the plan date
-    assert m[0].opening == 200 and m[0].arrivals == 60 and m[0].demand == pytest.approx(120 * 22 / 31)
-    assert [p.closing for p in m] == pytest.approx(
-        [265.8387, 254.8387, 246.8387, 343.8387, 342.8387, 331.8387, 322.8387, 312.8387, 302.8387,
-         292.8387, 281.8387, 270.8387], abs=1e-3)
-    assert all(p.demand == pytest.approx(120) for p in m[1:]) and all(p.order_month for p in m)
+    first = m[0].orders[0]
+    # sales until the next order (10 Oct - 6 Nov): 22 October days at 120/31 and 6 November days at 120/30
+    assert first.date == PD10 and first.cover == pytest.approx(120 * 22 / 31 + 120 * 6 / 30)
+    assert first.counted == pytest.approx(260)
+    assert first.qty == math.ceil(360 + first.cover - 260) == 210
+    lines = [o for p in m for o in p.orders]
+    assert len(lines) == 13
+    assert all(o.qty == max(math.ceil(360 + o.cover - o.counted - 1e-9), 0) for o in lines)
+    # Each later order replaces what was sold since the last one: the buffer is still there when it is placed.
+    # (a little over it: each order is rounded up to whole cartons)
+    assert all(360 - 1e-6 <= o.counted < 361 for o in lines[1:])
+    assert all(p.closing >= 360 - 1e-9 for p in m)
 
 
-def test_weekly_order_up_to_and_floor():
-    assert order_up_to(run(), 4) == pytest.approx(120 * (2 + 48 / 52))
-    assert order_up_to(run(), 1) == pytest.approx(120 * (2 + 12 / 52))
-    assert order_up_to(run(), 52) == pytest.approx(120 * 14)
-    assert order_up_to(run(holding=0.5), 2) == pytest.approx(120 * 24 / 52)     # floored at one cycle's demand
-    assert order_up_to(run(holding=0.5), 1) == pytest.approx(120 * 12 / 52)
-    assert order_up_to(run(holding=2), 4) == pytest.approx(120 * (1 + 48 / 52))  # holding of 1 month or more never floors
-    assert order_up_to(run(holding=None), 4) is None
-    assert order_up_to(run(actuals=(0, 0, 0), fc=(0, 0, 0)), 4) == 0
+@pytest.mark.parametrize("cycle", [1, 2, 4, 13, 52])
+def test_stock_never_drops_into_the_buffer(cycle):
+    m = weekly_order_plan(run(moq=0, sellable=0, sit=0), MONTHS, PD10, cycle)
+    assert all(p.closing >= 360 - 1e-9 for p in m)
+    later = [o for p in m for o in p.orders][1:]
+    assert all(o.counted >= 360 - 1e-6 for o in later)
+
+
+def test_weekly_order_lines_without_holding_have_no_breakdown():
+    assert all(p.orders == [] for p in weekly_order_plan(run(holding=None), MONTHS, PD10, 4))
 
 
 def test_weekly_low_holding_still_orders():
@@ -363,7 +362,9 @@ def test_weekly_plan_date_after_month_one():   # MTD ended 31 Oct: plan date 1 N
     # the SIT (60) lands on the plan date, 1 Nov, so October closes at sellable stock (200)
     assert (m[0].demand, m[0].order, m[0].order_month, m[0].orders, m[0].closing) == (0, 0, False, [], 200)
     assert m[1].orders[0].date == date(2026, 11, 1) and m[1].opening == 200 and m[1].arrivals == 60
-    assert m[1].orders[0].qty == math.ceil(120 * (2 + 48 / 52) - 260)
+    first = m[1].orders[0]
+    assert first.cover == pytest.approx(120 * 28 / 30)   # 1 - 28 Nov
+    assert first.qty == math.ceil(360 + first.cover - 260)
 
 
 def test_weekly_february_uses_its_own_days():
@@ -395,16 +396,19 @@ def test_forecast_roll_forward_has_no_order_lines():
 
 
 def test_plan_status_can_differ_from_forecast_status():
-    # available 400 is above the target 360 (forecast: no order) but below the order-up-to
-    # 120 × (3 − 1 + 26 × 12 ÷ 52) = 960 of a 26-week cycle (order plan: 560 on the plan date)
+    # available 400 is above the target 360 (forecast: no order), but the order plan keeps the 360 buffer and adds
+    # the sales until the next order of a 26-week cycle, so it orders on the plan date
     settings = {"S": SupplierSettings(supplier="S", holding_days=90, moq=0, lead_time_days=None,
                                       order_cycle_weeks=26)}
     result = _plan([sku(supplier="S", sellable=400, sit=0)], settings)
     r = result.skus[0]
+    first = r.order_plan[0].orders[0]
     assert r.status == SkuStatus.NO_ORDER_NEEDED and r.order_qty == 0
-    assert r.plan_status == SkuStatus.TO_ORDER and r.plan_order_qty == 560 and r.plan_required == 560
-    assert r.plan_order_up_to == pytest.approx(960) and not r.plan_moq_applied and r.order_cycle_weeks == 26
-    assert r.order_plan[0].orders[0].date == PD and r.monthly == roll_forward(r, MONTHS)
+    assert r.plan_cover == pytest.approx(first.cover) and first.cover > 26 * 7 * 120 / 31
+    assert r.plan_order_up_to == pytest.approx(360 + r.plan_cover)
+    assert r.plan_status == SkuStatus.TO_ORDER and r.plan_order_qty == r.plan_required == math.ceil(360 + r.plan_cover - 400)
+    assert not r.plan_moq_applied and r.order_cycle_weeks == 26
+    assert first.date == PD and r.monthly == roll_forward(r, MONTHS)
     assert result.plan_counts["TO_ORDER"] == result.counts["TO_ORDER"] + 1
     assert result.plan_counts["NO_ORDER_NEEDED"] == result.counts["NO_ORDER_NEEDED"] - 1
 
@@ -416,9 +420,10 @@ def test_plan_moq_applied_and_blocked_plan_values():
                                       order_cycle_weeks=2)}
     result = _plan([sku(supplier="S", code="A"), sku(supplier="B", code="Z")], settings)
     a, z = result.skus
-    assert a.plan_required == 91 and a.plan_order_qty == 500 and a.plan_moq_applied   # ceil(350.77 − 260)
-    assert (z.plan_status, z.plan_order_qty, z.plan_required, z.plan_order_up_to, z.plan_moq_applied) == (
-        SkuStatus.HOLDING_NOT_SET, None, None, None, False)
+    assert a.plan_required == math.ceil(360 + a.plan_cover - 260) < 500
+    assert a.plan_order_qty == 500 and a.plan_moq_applied
+    assert (z.plan_status, z.plan_order_qty, z.plan_required, z.plan_order_up_to, z.plan_cover,
+            z.plan_moq_applied) == (SkuStatus.HOLDING_NOT_SET, None, None, None, None, False)
     assert z.order_cycle_weeks == 2 and all(p.order is None for p in z.order_plan)
 
 

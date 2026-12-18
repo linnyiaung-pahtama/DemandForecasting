@@ -144,8 +144,8 @@ describe('orderExplanation', () => {
     ])
   })
 
-  it('explains the order plan with the weekly order-up-to level in plan mode', () => {
-    // spec example: cycle 4 weeks, order-up-to 360 + 120 × (48 ÷ 52 − 1) ≈ 350.77, required 91, no MOQ
+  it('explains the order plan as buffer + sales until the next order in plan mode', () => {
+    // cycle 4 weeks from 14 Oct: sales until the next order 109.1613, so 360 + 109.1613 − 260 → 210, no MOQ
     const r: SkuResult = {
       ...worked,
       moq: 0,
@@ -153,19 +153,20 @@ describe('orderExplanation', () => {
       order_qty: 100,
       order_cycle_weeks: 4,
       order_plan: [],
-      plan_order_up_to: 120 * (2 + 48 / 52),
-      plan_required: 91,
-      plan_order_qty: 91,
+      plan_order_up_to: 360 + 109.1613,
+      plan_cover: 109.1613,
+      plan_required: 210,
+      plan_order_qty: 210,
       plan_moq_applied: false,
       plan_status: 'TO_ORDER',
     }
     const lines = orderExplanation(r, '2026-10-14', 'plan')
     expect(lines.slice(1, 7)).toEqual([
       'Buffer = 120 ÷ 30 × 90 days = 360',
-      'Order-up-to = 360 + 120 × (4 × 12 ÷ 52 − 1) = 350.7692',
+      'Sales until the next order (14 Oct – 10 Nov) = 109.1613',
       'Inventory = 200 sellable',
       'In transit = 60 SIT',
-      'Required = 350.7692 − (200 + 60) = 90.7692, rounded up to 91',
+      'Required = 360 buffer + 109.1613 sales − (200 + 60) = 209.1613, rounded up to 210',
       'This is the order on 14 Oct 2026; the next orders are listed under Orders.',
     ])
     expect(lines.some((l) => l.startsWith('MOQ check'))).toBe(false)
@@ -173,23 +174,34 @@ describe('orderExplanation', () => {
     expect(orderExplanation(r, '2026-10-14').some((l) => l.startsWith('This is the order on'))).toBe(false)
   })
 
-  it('shows the floor when the holding is under 30 days', () => {
-    // 15 days on a 2-week cycle: 60 + 120 × (24 ÷ 52 − 1) is below one cycle's sales, 120 × 24 ÷ 52
+  it('says when stock already covers the buffer and the sales until the next order', () => {
     const r: SkuResult = {
       ...worked,
-      holding_days: 15,
-      buffer: 60,
-      target: 60,
-      order_cycle_weeks: 2,
+      sellable: 600,
+      available: 660,
       order_plan: [],
-      plan_order_up_to: (120 * 24) / 52,
+      plan_order_up_to: 469.1613,
+      plan_cover: 109.1613,
       plan_required: 0,
       plan_order_qty: 0,
-      plan_moq_applied: false,
       plan_status: 'NO_ORDER_NEEDED',
     }
+    expect(orderExplanation(r, '2026-10-14', 'plan')).toContain(
+      'Required = 0 (inventory and stock in transit already cover the buffer and the sales until the next order)',
+    )
+  })
+
+  it('asks to recalculate a plan worked out before the buffer was kept whole', () => {
+    const r: SkuResult = {
+      ...worked,
+      order_plan: [],
+      plan_order_up_to: 350.7692,
+      plan_required: 91,
+      plan_order_qty: 91,
+      plan_status: 'TO_ORDER',
+    }
     expect(orderExplanation(r, '2026-10-14', 'plan')[2]).toBe(
-      "Order-up-to = 120 × 2 × 12 ÷ 52 = 55.3846 (one cycle's sales; the holding is under 30 days)",
+      'Order-up-to = 350.7692: worked out before orders kept the whole buffer. Recalculate to update it.',
     )
   })
 
@@ -213,6 +225,7 @@ describe('orderExplanation', () => {
       order_cycle_weeks: 3,
       order_plan: [],
       plan_order_up_to: 600,
+      plan_cover: 240,
       plan_required: 340,
       plan_order_qty: 500,
       plan_moq_applied: true,

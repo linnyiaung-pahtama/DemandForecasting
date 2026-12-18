@@ -89,7 +89,11 @@ export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose
   const noPlan = mode === 'plan' && sku.order_plan === null
   const sub = [
     sku.supplier,
-    sku.city !== null ? cityLabel(sku.city) : null,
+    sku.city !== null
+      ? cityLabel(sku.city)
+      : sku.regions
+        ? sku.regions.map((c) => cityLabel(c)).join(' and ') + (sku.regions.length > 1 ? ' added together' : ' only')
+        : null,
     sku.packing_size !== null ? `${fmtQty(sku.packing_size)} pcs per carton` : null,
     unit === 'pcs' && q.unit === 'ctn' ? 'no UOM, so shown in cartons' : null,
   ].filter(Boolean)
@@ -668,7 +672,13 @@ function Arithmetic({
     <section className="dr-section" aria-label="How this is worked out">
       {inPieces && <p className="dr-note">In cartons, as the plan is calculated.</p>}
       <ol className="dr-steps">
-        {orderExplanation(sku, planDate, mode).map((line, i) => (
+        {(sku.regions
+          ? [
+              'Yangon and Mandalay added together. Orders are worked out per region, from each region’s own stock: ' +
+                'pick Yangon or Mandalay to see the arithmetic.',
+            ]
+          : orderExplanation(sku, planDate, mode)
+        ).map((line, i) => (
           <li key={i}>{line}</li>
         ))}
       </ol>
@@ -698,6 +708,8 @@ function Months({
     )
   }
   const orderLines = view.months.flatMap((m) => m.orders)
+  // Each order's arithmetic, kept since orders keep the whole buffer (older plans have none until recalculated).
+  const breakdown = orderLines.some((o) => o.cover != null)
   const ordersHeadingId = `${id}-orders`
   return (
     <>
@@ -776,10 +788,29 @@ function Months({
             />
           ) : (
           <div className="dr-table-wrap">
+            {breakdown && (
+              <p className="dr-note">
+                Each order = buffer + sales until the next order − stock and in transit, rounded up, then raised to the
+                MOQ. The buffer is still in stock when the next order is placed.
+              </p>
+            )}
             <table className="dr-table">
               <thead>
                 <tr>
                   <th scope="col">Date</th>
+                  {breakdown && (
+                    <>
+                      <th scope="col" className="num">
+                        Sales to next order ({q.short})
+                      </th>
+                      <th scope="col" className="num">
+                        Buffer ({q.short})
+                      </th>
+                      <th scope="col" className="num">
+                        Stock + in transit ({q.short})
+                      </th>
+                    </>
+                  )}
                   <th scope="col" className="num">
                     Quantity
                   </th>
@@ -792,6 +823,13 @@ function Months({
                       {fmtDate(o.date)}
                       {o.original_qty != null && <span className="oe-was">Submitted: {fmtQty(o.original_qty)}</span>}
                     </td>
+                    {breakdown && (
+                      <>
+                        <td className="num">{o.cover == null ? '—' : q.exact(o.cover)}</td>
+                        <td className="num">{sku.buffer === null ? '—' : q.exact(sku.buffer)}</td>
+                        <td className="num">{o.counted == null ? '—' : q.exact(o.counted)}</td>
+                      </>
+                    )}
                     <td className="num">
                       {o.qty > 0 ? <span className="order-pill"><QtyText q={q} cartons={o.qty} /></span> : '0'}
                       {o.moq_applied && <span className="chip chip-grey tag">MOQ</span>}

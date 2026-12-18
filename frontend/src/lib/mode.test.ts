@@ -69,6 +69,7 @@ function sku(code: string, supplier: string, extra: Partial<SkuResult> = {}): Sk
     plan_status: 'TO_ORDER',
     target: 360,
     plan_order_up_to: 600,
+    plan_cover: 240,
     zero_forecast: false,
     ...extra,
   } as SkuResult
@@ -92,8 +93,8 @@ describe('readMode', () => {
     expect(MODE_LABEL).toEqual({ plan: 'Order plan', forecast: 'Order demand forecast' })
   })
 
-  it('labels the stock level each mode tops up to', () => {
-    expect(LEVEL_LABEL).toEqual({ plan: 'Order-up-to', forecast: 'Target' })
+  it('labels the figure next to the buffer: the target, or the sales the plan-date order adds to the buffer', () => {
+    expect(LEVEL_LABEL).toEqual({ plan: 'Sales to next order', forecast: 'Target' })
   })
 })
 
@@ -114,8 +115,12 @@ describe('skuView', () => {
       moqApplied: true,
       months: planMonths,
       total: 700,
-      level: 600,
+      level: 240,
     })
+  })
+
+  it('has no plan figure for a plan calculated before orders kept the whole buffer', () => {
+    expect(skuView(sku('1', 'A', { plan_cover: undefined }), 'plan').level).toBeNull()
   })
 
   it('has no total when holding is not set or there are no months', () => {

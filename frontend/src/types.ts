@@ -134,6 +134,10 @@ export interface OrderLine {
   qty: number
   moq_applied: boolean
   original_qty?: number | null // in the updated order plan of a submitted plan: the qty as submitted, when edited
+  // The order's arithmetic: qty = buffer + cover − counted, rounded up (never below 0), then raised to the MOQ.
+  // Missing in plans calculated before the buffer was kept whole.
+  cover?: number | null // forecast sales from this order until the next order date
+  counted?: number | null // stock on hand plus stock in transit still to arrive, when the order is placed
 }
 
 export interface MonthPlan {
@@ -184,6 +188,7 @@ export interface SkuResult {
   order_cycle_weeks: number | null
   order_plan: MonthPlan[] | null
   plan_order_up_to: number | null
+  plan_cover?: number | null // the plan-date order's sales until the next order (missing in older plans)
   plan_required: number | null
   plan_order_qty: number | null
   plan_moq_applied: boolean
@@ -196,6 +201,9 @@ export interface SkuResult {
   // The city this row plans ('YGN' / 'MDY'): a SKU has a row per city with something in it. Null for the one
   // combined row per SKU of runs saved before the city split.
   city: City | null
+  // Frontend only: a row adding a SKU's regions together (Both regions picked on the plan table, lib/combine), and the
+  // regions it adds. Its orders were worked out per region, so it has no arithmetic of its own.
+  regions?: City[]
   // The demand shaped by the weekly forecast, one entry per week of each shaped plan month; null or missing when the
   // demand is flat (no weekly forecast, or a run saved before it).
   demand_weeks?: DemandWeek[] | null

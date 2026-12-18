@@ -6,8 +6,11 @@ export type PlanMode = 'plan' | 'forecast'
 
 export const MODE_LABEL: Record<PlanMode, string> = { plan: 'Order plan', forecast: 'Order demand forecast' }
 
-/** The stock level each mode's orders top up to; the same figure for a principal ordering every month. */
-export const LEVEL_LABEL: Record<PlanMode, string> = { plan: 'Order-up-to', forecast: 'Target' }
+/**
+ * The figure next to the buffer: the order demand forecast's target (the buffer itself), or the order plan's sales until
+ * the next order, which the plan-date order adds to the buffer (order = buffer + sales to next order − stock and SIT).
+ */
+export const LEVEL_LABEL: Record<PlanMode, string> = { plan: 'Sales to next order', forecast: 'Target' }
 
 /** The mode in the URL (`?mode=forecast`); anything else, including no parameter, is the order plan. */
 export function readMode(params: URLSearchParams): PlanMode {
@@ -30,7 +33,7 @@ export interface SkuView {
   moqApplied: boolean
   months: MonthPlan[] | null
   total: number | null // null when holding is not set or there are no months
-  level: number | null // the stock level the orders top up to (LEVEL_LABEL); null when holding is not set
+  level: number | null // the LEVEL_LABEL figure; null when holding is not set or the plan predates it
 }
 
 /** A SKU's this-month order, status, 12 months and top-up level in the chosen mode. */
@@ -47,7 +50,7 @@ export function skuView(s: SkuResult, mode: PlanMode): SkuView {
     moqApplied: s.plan_moq_applied,
     months,
     total,
-    level: s.plan_order_up_to,
+    level: s.plan_cover ?? null,
   }
 }
 

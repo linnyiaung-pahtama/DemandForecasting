@@ -99,7 +99,8 @@ def build_export(run: RunRecord) -> bytes:
     # column per plan month (none for runs saved before it), the total and the status. A blocked SKU's order
     # cells stay blank, and so do the order plan's months without an order. The stock group is the average monthly
     # sales, the buffer (cartons), the inventory on hand (sellable), the stock in transit (commits included), and the
-    # level the orders top up to: the target, or the order plan's order-up-to.
+    # target (the order demand forecast) or the sales until the next order (the order plan: its plan-date order is
+    # buffer + sales to next order - inventory and in transit, rounded up, then raised to the MOQ).
     plan_headers = [month_label(m) for m in result.plan_months]
 
     def month_sheet(title: str, column: str, months_of, status_of, level: str, level_of) -> None:
@@ -123,16 +124,21 @@ def build_export(run: RunRecord) -> bytes:
     month_sheet("12-Month Plan", "Order Demand Forecast", lambda s: s.monthly, lambda s: s.status,
                 "Target", lambda s: s.target)
     month_sheet("Order Plan", "Order Plan", lambda s: s.order_plan, lambda s: s.plan_status,
-                "Order-Up-To", lambda s: s.plan_order_up_to)
+                "Sales to Next Order", lambda s: s.plan_cover)
 
-    # One row per planned order above 0, by principal and date: the purchase orders to place. Runs saved before
-    # the weekly order cycle have no order plan, so the sheet has its headers only.
+    # One row per planned order above 0, by principal and date: the purchase orders to place, each with its
+    # arithmetic (buffer + sales to next order - stock and in transit, rounded up, then raised to the MOQ; blank for
+    # plans calculated before it was kept). Runs saved before the weekly order cycle have no order plan, so the sheet
+    # has its headers only.
     order_rows = sorted(
-        ([sku.supplier, sku.sap_code, _city(sku), sku.description, sku.bu, line.date, line.qty, _yes_no(line.moq_applied)]
+        ([sku.supplier, sku.sap_code, _city(sku), sku.description, sku.bu, line.date, line.cover,
+          sku.buffer if line.cover is not None else None, line.counted, line.qty, _yes_no(line.moq_applied)]
          for sku in result.skus for month in (sku.order_plan or []) for line in month.orders if line.qty > 0),
         key=lambda r: (r[0], r[5], r[3], r[1], r[2] or ""))
     _write_sheet(wb.create_sheet("Order Dates"),
-                 ["Principal", "SAP Code", "Region", "Description", "BU", "Order Date", "Order Qty", "MOQ Applied"], order_rows)
+                 ["Principal", "SAP Code", "Region", "Description", "BU", "Order Date", "Sales to Next Order", "Buffer",
+                  "Stock + In Transit", "Order Qty", "MOQ Applied"], order_rows,
+                 {name: TWO_DECIMALS for name in ("Sales to Next Order", "Buffer", "Stock + In Transit")})
 
     # The commits entered on New plan (stock agreed with a principal, not yet in the Stock in Transit file).
     sku_info = {s.sap_code: s for s in run.parsed.skus}
