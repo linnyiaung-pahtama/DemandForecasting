@@ -10,6 +10,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from app.export import _safe
 from app.models import DEFAULT_ORDER_CYCLE_WEEKS, InputFileError, SupplierSettings
 from app.parsing import HEADER_SEARCH_ROWS, _collapse, _norm, _to_number
 
@@ -77,6 +78,8 @@ def parse_settings_file(data: bytes) -> list[SupplierSettings]:
             continue
         where = f"Row {i}: "
         name = _collapse(cell("supplier"))
+        if name.startswith("'="):   # written by the export as text (see settings_workbook): the name has no "'"
+            name = name[1:]
         values = {}
         for field in ("holding", "moq", "lead", "cycle"):
             raw = cell(field)
@@ -119,7 +122,8 @@ def settings_workbook(wb: Workbook, items: list[SupplierSettings]) -> None:
         cell.fill = PatternFill("solid", fgColor="F2F2F2")
         ws.column_dimensions[get_column_letter(c)].width = 40 if c == 1 else len(h) + 4
     for item in items:
-        ws.append([item.supplier, item.holding_days, item.moq, item.lead_time_days, item.order_cycle_weeks])
+        # The name comes from uploaded files: _safe keeps one starting with "=" as text, not a formula.
+        ws.append([_safe(item.supplier), item.holding_days, item.moq, item.lead_time_days, item.order_cycle_weeks])
     ws.freeze_panes = "A2"
 
 

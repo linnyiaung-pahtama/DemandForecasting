@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 from openpyxl import Workbook, load_workbook
 
 from app.main import create_app
-from app.models import InputFileError
-from app.settings_file import HEADERS, parse_settings_file
+from app.models import InputFileError, SupplierSettings
+from app.settings_file import HEADERS, build_settings_export, parse_settings_file
 from app.templates import build_sample, build_template
 
 TODAY = date(2026, 12, 18)
@@ -63,6 +63,14 @@ def test_a_principal_twice_is_refused():
 def test_a_file_without_the_headers_is_refused():
     with pytest.raises(InputFileError, match="Principal settings template"):
         parse_settings_file(_book([["CFC", 60]], headers=["Name", "Days"]))
+
+
+def test_export_keeps_a_name_starting_with_equals_as_text_and_reads_it_back():
+    content = build_settings_export([SupplierSettings(supplier="=HYPERLINK(\"x\")", holding_days=60, moq=0,
+                                                      lead_time_days=None, order_cycle_weeks=4)])
+    cell = load_workbook(BytesIO(content)).active["A2"]
+    assert cell.data_type == "s" and not str(cell.value).startswith("=")
+    assert [s.supplier for s in parse_settings_file(content)] == ["=HYPERLINK(\"x\")"]
 
 
 def test_template_and_sample_read_back():
