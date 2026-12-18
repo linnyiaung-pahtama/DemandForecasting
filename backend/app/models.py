@@ -347,7 +347,7 @@ class SupplierSettings(BaseModel):
 # "holding_months" and "order_cycle_months" only appear in change-log lines written before those settings moved
 # to days and weeks.
 SettingField = Literal["holding_days", "moq", "lead_time_days", "order_cycle_weeks", "holding_months",
-                       "order_cycle_months"]
+                       "order_cycle_months", "deleted"]   # deleted: old_value is the holding the row had
 
 
 class SettingsLogEntry(BaseModel):
@@ -458,6 +458,7 @@ class SupplierSettingView(BaseModel):
     lead_time_days: int | None
     order_cycle_weeks: int
     sku_count: int
+    saved: bool = False   # has a saved settings row (one only in the latest plan shows the defaults, unsaved)
 
 
 # ---- Purchase orders ---------------------------------------------------------------------------------------------

@@ -238,6 +238,7 @@ export type SettingField =
   | 'order_cycle_weeks'
   | 'holding_months'
   | 'order_cycle_months'
+  | 'deleted' // a principal's saved settings removed; old_value is the holding it had
 
 export interface SettingsLogEntry {
   id: number
@@ -342,6 +343,7 @@ export interface SupplierSettingView {
   lead_time_days: number | null
   order_cycle_weeks: number
   sku_count: number
+  saved: boolean // has saved settings (one only in the latest plan shows the defaults until saved)
 }
 
 export type POStatus = 'Draft' | 'Approved' | 'Sent to principal' | 'Received' | 'Cancelled'

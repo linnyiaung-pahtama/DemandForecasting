@@ -46,6 +46,7 @@ export function validateMoq(text: string): Parsed {
  * order cycle in weeks. Lines written before those settings moved to days and weeks read in months.
  */
 export function logValue(field: SettingField, value: number | null): string {
+  if (field === 'deleted') return value === null ? 'saved settings' : `holding ${fmtQty(value)} day${value === 1 ? '' : 's'}`
   if (value === null) return field === 'holding_days' || field === 'holding_months' ? 'not set' : 'blank'
   if (field === 'moq') return fmtQty(value)
   if (field === 'holding_days' || field === 'lead_time_days') return `${fmtQty(value)} day${value === 1 ? '' : 's'}`
@@ -148,6 +149,7 @@ const SHORT_FIELD: Record<SettingField, string> = {
   // lines written before holding moved to days and the cycle to weeks
   holding_months: 'Holding (months)',
   order_cycle_months: 'Order cycle (months)',
+  deleted: 'Deleted',
 }
 
 /** The setting's name in the change log, e.g. "Lead time". */
@@ -179,6 +181,42 @@ export function groupLogByDay<T extends { changed_at: string }>(
     group.entries.push(e)
   }
   return groups
+}
+
+/** A principal's settings as they were before any were saved: what a new principal starts from. */
+function unsaved(supplier: string): SupplierSettingView {
+  return { supplier, holding_days: null, moq: 0, lead_time_days: null, order_cycle_weeks: 4, sku_count: 0, saved: false }
+}
+
+function sameSettings(a: SupplierSettings, b: SupplierSettings): boolean {
+  return (
+    a.holding_days === b.holding_days &&
+    (a.moq ?? 0) === (b.moq ?? 0) &&
+    a.lead_time_days === b.lead_time_days &&
+    a.order_cycle_weeks === b.order_cycle_weeks
+  )
+}
+
+/**
+ * A settings file read for review: the rows with any principal not listed yet added (unsaved, nothing set, so its
+ * values show as changes), the principals whose values the file changes (in file order) and those it adds.
+ * Principals the file leaves out are left as they are.
+ */
+export function mergeImport(
+  rows: SupplierSettingView[],
+  imported: SupplierSettings[],
+): { rows: SupplierSettingView[]; changed: string[]; added: string[] } {
+  const listed = new Map(rows.map((r) => [r.supplier, r]))
+  const added = imported.filter((s) => !listed.has(s.supplier)).map((s) => s.supplier)
+  const changed = imported.filter((s) => {
+    const row = listed.get(s.supplier)
+    return !row || !sameSettings(row, s)
+  })
+  return {
+    rows: added.length === 0 ? rows : [...rows, ...added.map(unsaved)],
+    changed: changed.map((s) => s.supplier),
+    added,
+  }
 }
 
 /**

@@ -193,6 +193,22 @@ export function saveSettings(items: SupplierSettings[]): Promise<SupplierSetting
   })
 }
 
+/** Forget a principal's saved settings; returns the settings list as it is now. */
+export function deleteSettings(supplier: string): Promise<SupplierSettingView[]> {
+  return request<SupplierSettingView[]>(`/api/settings/${encodeURIComponent(supplier)}`, { method: 'DELETE' })
+}
+
+/** The settings Excel file's rows, for review on Principal settings. Nothing is saved. */
+export function readSettingsFile(file: File): Promise<SupplierSettings[]> {
+  const form = new FormData()
+  form.append('file', file)
+  return request<SupplierSettings[]>('/api/settings/read', { method: 'POST', body: form })
+}
+
+export const SETTINGS_EXPORT_URL = '/api/settings/export'
+export const SETTINGS_TEMPLATE_URL = '/api/templates/settings'
+export const SETTINGS_SAMPLE_URL = '/api/templates/settings/sample'
+
 export function getSettingsLog(): Promise<SettingsLogEntry[]> {
   return request<SettingsLogEntry[]>('/api/settings/log')
 }

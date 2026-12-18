@@ -15,7 +15,11 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.worksheet import Worksheet
 
+from app.models import DEFAULT_ORDER_CYCLE_WEEKS
 from app.months import PLAN_MONTHS, next_months
+from app.settings_file import (MAX_HOLDING, MAX_LEAD_TIME_DAYS, MAX_ORDER_CYCLE, MIN_HOLDING, MIN_ORDER_CYCLE,
+                               settings_workbook)
+from app.settings_file import SHEET as SETTINGS_SHEET
 from app.sit import SIT_NAME
 from app.stock import PDG_NAME, PG_NAME
 from app.weekly import forecast_weeks
@@ -166,6 +170,29 @@ def _commits(wb: Workbook, today: date) -> None:
     ])
 
 
+def _settings(wb: Workbook, today: date) -> None:
+    """One principal per row, as parse_settings_file reads it (and the settings export writes it)."""
+    settings_workbook(wb, [])
+    for column, low, high in ((2, MIN_HOLDING, MAX_HOLDING), (4, 0, MAX_LEAD_TIME_DAYS),
+                              (5, MIN_ORDER_CYCLE, MAX_ORDER_CYCLE)):
+        dv = DataValidation(type="whole", operator="between", formula1=str(low), formula2=str(high), allow_blank=True)
+        letter = get_column_letter(column)
+        dv.add(f"{letter}2:{letter}5000")
+        wb.active.add_data_validation(dv)
+    _notes(wb, [
+        "Principal settings: one principal per row. Import it on Principal settings: its values show there as "
+        "changes to check, and nothing is saved until you press Save settings.",
+        "Principal: the name exactly as in the Sales Forecast file's By Principal column.",
+        f"Holding (days): days of stock to keep, {MIN_HOLDING} to {MAX_HOLDING}. Blank means not set: the principal's "
+        "SKUs get no order until it is.",
+        "MOQ (cartons): the smallest order for each SKU of the principal. Blank or 0 means no minimum.",
+        f"Lead time (days): 0 to {MAX_LEAD_TIME_DAYS}; it only sets the next calculation date. Blank means not set.",
+        f"Order cycle (weeks): how often the principal is ordered from, {MIN_ORDER_CYCLE} to {MAX_ORDER_CYCLE}. "
+        f"Blank means {DEFAULT_ORDER_CYCLE_WEEKS}.",
+        "Principals not in the file are left as they are: the import changes and adds, it never deletes.",
+    ])
+
+
 # ---- Samples ---------------------------------------------------------------------------------------------------------
 
 # (SAP code, principal, description, UOM, weekly cartons in Yangon, in Mandalay). Principal A is PG, B is PDG.
@@ -261,6 +288,14 @@ def _sample_commits(wb: Workbook, today: date) -> None:
     ])
 
 
+def _sample_settings(wb: Workbook, today: date) -> None:
+    """The two sample principals: one with everything set, one with holding and lead time left blank."""
+    _rows(wb[SETTINGS_SHEET], 2, [
+        ["Sample Principal A", 45, 10, 14, 4],
+        ["Sample Principal B", None, 0, None, 2],
+    ])
+
+
 def _sample_note(wb: Workbook, name: str) -> None:
     """The sample's How to fill sheet starts by saying the data is made up."""
     ws = wb["How to fill"]
@@ -276,6 +311,7 @@ _SAMPLES: dict[str, Callable[[Workbook, date], None]] = {
     "pdg": _sample_pdg,
     "sit": _sample_sit,
     "commits": _sample_commits,
+    "settings": _sample_settings,
 }
 
 _BUILDERS: dict[str, tuple[str, Callable[[Workbook, date], None]]] = {
@@ -284,6 +320,7 @@ _BUILDERS: dict[str, tuple[str, Callable[[Workbook, date], None]]] = {
     "pdg": (PDG_NAME, _pdg),
     "sit": (SIT_NAME.removesuffix(" file"), _sit),
     "commits": ("Commits", _commits),
+    "settings": ("Principal settings", _settings),
 }
 
 

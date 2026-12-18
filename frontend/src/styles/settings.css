@@ -101,7 +101,7 @@
 }
 
 .st-table {
-  min-width: 820px;
+  min-width: 660px;
 }
 
 .st-table th,
@@ -114,18 +114,134 @@
   position: static;
   padding-top: 9px;
   padding-bottom: 9px;
+  white-space: normal;
+  vertical-align: bottom;
 }
 
-.st-table thead th:nth-child(2) {
-  width: 64px;
+.st-table thead th:nth-child(n + 2) {
+  width: 108px;
 }
 
-.st-table thead th:nth-child(n + 3) {
-  width: 132px;
+.st-table thead th:nth-child(5) {
+  width: 140px;
 }
 
 .st-table thead th:last-child {
-  width: 168px;
+  width: 1%;
+}
+
+/* A saved value: plain text, lined up with where its input sits while the row is edited. */
+.st-table td.st-value {
+  white-space: nowrap;
+  padding-top: 19px;
+  font-size: 13px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.st-table td.st-value-missing {
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.st-table td.st-value-blank {
+  color: var(--muted);
+}
+
+.st-table tbody tr.st-row-open {
+  background: var(--action-tint);
+}
+
+.st-table td.st-actions {
+  padding-top: 12px;
+}
+
+.st-row-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Save above Cancel, so an open row needs no wider a column than Edit and Delete do. */
+.st-row-open .st-row-buttons {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.st-row-buttons .btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.st-row-buttons .btn.st-row-save {
+  font-weight: 600;
+  color: var(--action-dark);
+  border-color: var(--action);
+}
+
+.st-row-buttons .btn.st-delete {
+  color: var(--muted);
+}
+
+.st-row-buttons .btn.st-delete:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+.st-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 190px;
+}
+
+.st-confirm-text {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--danger);
+  text-align: right;
+}
+
+.st-row-buttons .btn.st-delete-yes {
+  font-weight: 600;
+  color: var(--surface);
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+/* Export, Import and the template links, at the end of the toolbar. */
+.st-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.st-file .btn {
+  height: 36px;
+}
+
+.st-file-links {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.st-file-note {
+  max-width: none;
+  margin: 0;
+  padding: 10px 18px;
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--action-tint);
+  border-bottom: 1px solid var(--line);
+}
+
+.st-file-note-error {
+  color: var(--danger);
+  background: var(--danger-tint);
 }
 
 .st-table tr > :first-child {
@@ -140,7 +256,7 @@
 .st-table th.st-name {
   position: static;
   display: table-cell;
-  min-width: 200px;
+  min-width: 160px;
   padding-top: 19px;
   font-size: 14px;
   font-weight: 400;

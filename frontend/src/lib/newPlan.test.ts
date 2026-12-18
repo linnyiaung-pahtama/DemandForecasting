@@ -186,6 +186,7 @@ describe('blockedPrincipals', () => {
     lead_time_days: null,
     order_cycle_weeks: 4,
     sku_count: 1,
+    saved: true,
   })
 
   it('lists the principals with holding not set or no settings, with their SKU counts', () => {

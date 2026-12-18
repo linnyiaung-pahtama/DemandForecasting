@@ -102,6 +102,19 @@ class Repository:
                     for i in log_ids]
         return [_log_entry(r) for r in rows]
 
+    def delete_settings(self, supplier: str) -> bool:
+        """Remove a principal's saved settings and log it (field "deleted", old value its holding); False when it had
+        none. Plans already made keep the settings they were worked out with."""
+        with self._conn() as conn:
+            row = conn.execute("DELETE FROM supplier_settings WHERE supplier = %s RETURNING holding_days",
+                               (supplier,)).fetchone()
+            if row is None:
+                return False
+            conn.execute(
+                "INSERT INTO settings_log (supplier, field, old_value, new_value, changed_at)"
+                " VALUES (%s, 'deleted', %s, NULL, %s)", (supplier, row["holding_days"], _now()))
+        return True
+
     def get_settings_log(self, limit: int = 200) -> list[SettingsLogEntry]:
         with self._conn() as conn:
             rows = conn.execute(

@@ -33,12 +33,11 @@ from app.sit import SIT_NAME, apply_sit, parse_sit
 from app.stock import (PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg, replace_stock_report,
                        uncovered_skus)
 from app.summary import summarize_suppliers
+from app.settings_file import (MAX_HOLDING, MAX_LEAD_TIME_DAYS, MAX_ORDER_CYCLE, MIN_HOLDING, MIN_ORDER_CYCLE,
+                               build_settings_export, parse_settings_file)
 from app.templates import build_sample, build_template
 
 Version = Literal["original", "updated"]   # a submitted plan as submitted, or with its edits
-MIN_HOLDING, MAX_HOLDING = 15, 720  # days (half a month to 24 months)
-MAX_LEAD_TIME_DAYS = 365
-MIN_ORDER_CYCLE, MAX_ORDER_CYCLE = 1, 52  # weeks
 
 
 ONE_STOCK_FILE = "Upload the PG Expiry Check, the PDG Stock List, or both."
@@ -455,6 +454,15 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         except InputFileError as exc:
             raise HTTPException(status_code=422, detail=f"Commits file: {exc}") from exc
 
+    @app.post("/api/settings/read", response_model=list[SupplierSettings])
+    def read_settings_file(file: UploadFile = File(...)) -> list[SupplierSettings]:
+        """The principal settings Excel file's rows, for Principal settings to show as changes to review. Nothing is
+        saved."""
+        try:
+            return parse_settings_file(file.file.read())
+        except InputFileError as exc:
+            raise HTTPException(status_code=422, detail=f"Settings file: {exc}") from exc
+
     @app.get("/api/templates/{kind}")
     def template(kind: str):
         """A blank template for the Sales Forecast file ("forecast"), PG Expiry Check ("pg"), PDG Stock List ("pdg"),
@@ -570,7 +578,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                 supplier=name, holding_days=s.holding_days if s else None, moq=s.moq if s else 0,
                 lead_time_days=s.lead_time_days if s else None,
                 order_cycle_weeks=(s.order_cycle_weeks or DEFAULT_ORDER_CYCLE_WEEKS) if s else DEFAULT_ORDER_CYCLE_WEEKS,
-                sku_count=counts.get(name, 0)))
+                sku_count=counts.get(name, 0), saved=s is not None))
         return views
 
     @app.get("/api/settings", response_model=list[SupplierSettingView])
@@ -582,6 +590,24 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         changes = repo.save_settings(_parse_settings(items))
         if changes:
             repo.add_audit("Principal settings saved", _count(len(changes), "change"))
+        return settings_views()
+
+    @app.get("/api/settings/export")
+    def export_settings():
+        """Every principal on Principal settings, as the settings Excel file (the one the import reads)."""
+        items = [SupplierSettings(supplier=v.supplier, holding_days=v.holding_days, moq=v.moq,
+                                  lead_time_days=v.lead_time_days, order_cycle_weeks=v.order_cycle_weeks)
+                 for v in settings_views()]
+        filename = f"Principal settings {now_myanmar():%Y-%m-%d}.xlsx"
+        return Response(content=build_settings_export(items), media_type=XLSX_MEDIA_TYPE,
+                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+    @app.delete("/api/settings/{supplier:path}", response_model=list[SupplierSettingView])
+    def delete_settings(supplier: str) -> list[SupplierSettingView]:
+        """Forget a principal's saved settings. One still in the latest plan stays listed, with nothing set."""
+        if not repo.delete_settings(supplier):
+            raise HTTPException(status_code=404, detail=f"{supplier} has no saved settings.")
+        repo.add_audit("Principal settings deleted", supplier)
         return settings_views()
 
     @app.get("/api/history", response_model=HistorySummary)

@@ -6,6 +6,7 @@ import {
   logDayLabel,
   logFieldLabel,
   logValue,
+  mergeImport,
   missingHoldingFirst,
   savedValueText,
   settingFieldView,
@@ -76,7 +77,35 @@ const view = (
   moq = 0,
   lead_time_days: number | null = null,
   order_cycle_weeks = 4,
-): SupplierSettingView => ({ supplier, holding_days, moq, lead_time_days, order_cycle_weeks, sku_count: 1 })
+): SupplierSettingView => ({ supplier, holding_days, moq, lead_time_days, order_cycle_weeks, sku_count: 1, saved: true })
+
+describe('mergeImport', () => {
+  const setting = (supplier: string, holding_days: number | null, moq = 0, lead_time_days: number | null = null, order_cycle_weeks = 4) =>
+    ({ supplier, holding_days, moq, lead_time_days, order_cycle_weeks })
+
+  it('names the principals the file changes and adds, leaving the rest out', () => {
+    const rows = [view('A', 60), view('B', null, 0, 14)]
+    const out = mergeImport(rows, [setting('A', 60), setting('B', 30, 0, 14), setting('New Co', 45, 10, 7, 2)])
+    expect(out.changed).toEqual(['B', 'New Co'])
+    expect(out.added).toEqual(['New Co'])
+    expect(out.rows.map((r) => r.supplier)).toEqual(['A', 'B', 'New Co'])
+    // a new principal is listed unsaved, with nothing set, so all its values show as changes
+    expect(out.rows[2]).toEqual({ ...setting('New Co', null), sku_count: 0, saved: false })
+  })
+
+  it('does not add a principal already listed', () => {
+    const rows = [view('A', 60)]
+    expect(mergeImport(rows, [setting('A', 90)]).rows).toBe(rows)
+  })
+})
+
+describe('deleted settings in the change log', () => {
+  it('reads as Deleted, from the holding it had', () => {
+    expect(logFieldLabel('deleted')).toBe('Deleted')
+    expect(logValue('deleted', 60)).toBe('holding 60 days')
+    expect(logValue('deleted', null)).toBe('saved settings')
+  })
+})
 
 describe('changedSettings', () => {
   it('returns the full row for suppliers with any field changed', () => {
