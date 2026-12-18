@@ -171,25 +171,26 @@ def _commits(wb: Workbook, today: date) -> None:
 
 
 def _settings(wb: Workbook, today: date) -> None:
-    """One principal per row, as parse_settings_file reads it (and the settings export writes it)."""
+    """One SKU per row, as parse_settings_file reads it (and the settings export writes it)."""
     settings_workbook(wb, [])
-    for column, low, high in ((2, MIN_HOLDING, MAX_HOLDING), (4, 0, MAX_LEAD_TIME_DAYS),
-                              (5, MIN_ORDER_CYCLE, MAX_ORDER_CYCLE)):
+    for column, low, high in ((4, MIN_HOLDING, MAX_HOLDING), (6, 0, MAX_LEAD_TIME_DAYS),
+                              (7, MIN_ORDER_CYCLE, MAX_ORDER_CYCLE)):
         dv = DataValidation(type="whole", operator="between", formula1=str(low), formula2=str(high), allow_blank=True)
         letter = get_column_letter(column)
         dv.add(f"{letter}2:{letter}5000")
         wb.active.add_data_validation(dv)
     _notes(wb, [
-        "Principal settings: one principal per row. Import it on Principal settings: its values show there as "
-        "changes to check, and nothing is saved until you press Save settings.",
-        "Principal: the name exactly as in the Sales Forecast file's By Principal column.",
-        f"Holding (days): days of stock to keep, {MIN_HOLDING} to {MAX_HOLDING}. Blank means not set: the principal's "
-        "SKUs get no order until it is.",
-        "MOQ (cartons): the smallest order for each SKU of the principal. Blank or 0 means no minimum.",
+        "SKU settings: one SKU per row. Import it on SKU settings: its values show there as changes to check, and "
+        "nothing is saved until you press Save.",
+        "SAP code: the SKU's code exactly as in the Sales Forecast file. Rows are matched by it.",
+        "SKU name and Principal: for reading only; the import doesn't use them, and they can be left blank.",
+        f"Holding (days): days of stock to keep, {MIN_HOLDING} to {MAX_HOLDING}. Blank means not set: the SKU gets no "
+        "order until it is.",
+        "MOQ (cartons): the smallest order of the SKU. Blank or 0 means no minimum.",
         f"Lead time (days): 0 to {MAX_LEAD_TIME_DAYS}; it only sets the next calculation date. Blank means not set.",
-        f"Order cycle (weeks): how often the principal is ordered from, {MIN_ORDER_CYCLE} to {MAX_ORDER_CYCLE}. "
+        f"Order cycle (weeks): how often the SKU is ordered, {MIN_ORDER_CYCLE} to {MAX_ORDER_CYCLE}. "
         f"Blank means {DEFAULT_ORDER_CYCLE_WEEKS}.",
-        "Principals not in the file are left as they are: the import changes and adds, it never deletes.",
+        "SKUs not in the file are left as they are: the import changes and adds, it never deletes.",
     ])
 
 
@@ -289,10 +290,10 @@ def _sample_commits(wb: Workbook, today: date) -> None:
 
 
 def _sample_settings(wb: Workbook, today: date) -> None:
-    """The two sample principals: one with everything set, one with holding and lead time left blank."""
+    """Two sample SKUs of one principal: one with everything set, one with holding and lead time left blank."""
     _rows(wb[SETTINGS_SHEET], 2, [
-        ["Sample Principal A", 45, 10, 14, 4],
-        ["Sample Principal B", None, 0, None, 2],
+        ["1000000001", "Sample SKU A", "Sample Principal A", 45, 10, 14, 4],
+        ["1000000002", "Sample SKU B", "Sample Principal A", None, 0, None, 2],
     ])
 
 
@@ -320,7 +321,7 @@ _BUILDERS: dict[str, tuple[str, Callable[[Workbook, date], None]]] = {
     "pdg": (PDG_NAME, _pdg),
     "sit": (SIT_NAME.removesuffix(" file"), _sit),
     "commits": ("Commits", _commits),
-    "settings": ("Principal settings", _settings),
+    "settings": ("SKU settings", _settings),
 }
 
 
