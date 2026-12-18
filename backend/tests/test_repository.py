@@ -1,5 +1,5 @@
 from app.holding import plan_sku
-from app.models import HoldingPlan, StockFileSummary, StockResult, SupplierSettings
+from app.models import HoldingPlan, SkuSettings, StockFileSummary, StockResult, SupplierSettings
 from app.parsing import parse_input
 from app.repository import Repository
 from app.sales import actual_cartons, parse_sales
@@ -29,30 +29,29 @@ def _build_run():
     return parsed, actual, result
 
 
-def S(supplier, holding, moq=0, lead=None, cycle=4):
-    return SupplierSettings(supplier=supplier, holding_days=holding, moq=moq, lead_time_days=lead,
-                            order_cycle_weeks=cycle)
+def S(code, holding, moq=0, lead=None, cycle=4):
+    return SkuSettings(sap_code=code, holding_days=holding, moq=moq, lead_time_days=lead, order_cycle_weeks=cycle)
 
 
 def test_order_cycle_saved_and_logged(db):
     repo = Repository(**db)
-    repo.save_settings([S("A", 2, cycle=3)])
-    assert repo.get_settings()["A"].order_cycle_weeks == 3
+    repo.save_sku_settings([S("A", 2, cycle=3)], {})
+    assert repo.get_sku_settings()["A"].order_cycle_weeks == 3
     log = repo.get_settings_log()
     assert {(e.field, e.old_value, e.new_value) for e in log} == {("holding_days", None, 2),
                                                                   ("order_cycle_weeks", 4, 3)}
-    assert repo.save_settings([S("A", 2, cycle=3)]) == []
-    second = repo.save_settings([S("A", 2, cycle=4)])
+    assert repo.save_sku_settings([S("A", 2, cycle=3)], {}) == []
+    second = repo.save_sku_settings([S("A", 2, cycle=4)], {})
     assert [(e.field, e.old_value, e.new_value) for e in second] == [("order_cycle_weeks", 3, 4)]
 
 
 def test_holdings_and_log(db):
     repo = Repository(**db)
-    repo.save_settings([S("A", 3)])
-    repo.save_settings([S("A", 3)])      # unchanged: no log
-    repo.save_settings([S("A", 2.5)])
-    repo.save_settings([S("A", None)])   # cleared
-    assert repo.get_settings() == {"A": S("A", None)}
+    repo.save_sku_settings([S("A", 3)], {})
+    repo.save_sku_settings([S("A", 3)], {})      # unchanged: no log
+    repo.save_sku_settings([S("A", 2.5)], {})
+    repo.save_sku_settings([S("A", None)], {})   # cleared
+    assert repo.get_sku_settings() == {"A": S("A", None)}
     log = repo.get_settings_log()
     assert [(e.field, e.old_value, e.new_value) for e in log] == [
         ("holding_days", 2.5, None), ("holding_days", 3, 2.5), ("holding_days", None, 3)]
@@ -60,33 +59,33 @@ def test_holdings_and_log(db):
 
 def test_save_settings_returns_only_new_entries_and_limit(db):
     repo = Repository(**db)
-    first = repo.save_settings([S("A", 3), S("B", None)])
-    assert [(e.supplier, e.old_value, e.new_value) for e in first] == [("A", None, 3)]
-    second = repo.save_settings([S("A", 3), S("B", 1.5)])
-    assert [(e.supplier, e.old_value, e.new_value) for e in second] == [("B", None, 1.5)]
-    assert repo.get_settings() == {"A": S("A", 3), "B": S("B", 1.5)}
+    first = repo.save_sku_settings([S("A", 3), S("B", None)], {})
+    assert [(e.sap_code, e.old_value, e.new_value) for e in first] == [("A", None, 3)]
+    second = repo.save_sku_settings([S("A", 3), S("B", 1.5)], {})
+    assert [(e.sap_code, e.old_value, e.new_value) for e in second] == [("B", None, 1.5)]
+    assert repo.get_sku_settings() == {"A": S("A", 3), "B": S("B", 1.5)}
     assert len(repo.get_settings_log(limit=1)) == 1
-    assert repo.get_settings_log(limit=1)[0].supplier == "B"
+    assert repo.get_settings_log(limit=1)[0].sap_code == "B"
 
 
 def test_save_settings_logs_each_changed_field(db):
     repo = Repository(**db)
-    repo.save_settings([S("A", 2, 0, 14)])
-    second = repo.save_settings([S("A", 2, 8000, None)])
+    repo.save_sku_settings([S("A", 2, 0, 14)], {})
+    second = repo.save_sku_settings([S("A", 2, 8000, None)], {})
     assert sorted((e.field, e.old_value, e.new_value) for e in second) == [
         ("lead_time_days", 14, None), ("moq", 0, 8000)]
-    assert repo.get_settings()["A"] == S("A", 2, 8000, None)
-    assert repo.save_settings([S("A", 2, 8000, None)]) == []
+    assert repo.get_sku_settings()["A"] == S("A", 2, 8000, None)
+    assert repo.save_sku_settings([S("A", 2, 8000, None)], {}) == []
 
 
 def test_fresh_database_has_no_prefill(db):
     repo = Repository(**db)
-    assert repo.get_settings() == {} and repo.get_settings_log() == []
+    assert repo.get_sku_settings() == {} and repo.get_settings_log() == []
 
 
 def test_data_is_kept_on_reopen(db):
-    Repository(**db).save_settings([S("A", 3)])
-    assert Repository(**db).get_settings() == {"A": S("A", 3)}   # opening again creates nothing and loses nothing
+    Repository(**db).save_sku_settings([S("A", 3)], {})
+    assert Repository(**db).get_sku_settings() == {"A": S("A", 3)}   # opening again creates nothing and loses nothing
     assert len(Repository(**db).get_settings_log()) == 1
 
 
@@ -205,5 +204,5 @@ def test_failed_call_saves_nothing(db):
     bad = SupplierSettings.model_construct(supplier="B", holding_days="not a number", moq=0, lead_time_days=None,
                                            order_cycle_weeks=4)   # skips validation, so the database refuses it
     with pytest.raises(Exception):
-        repo.save_settings([S("A", 3), bad])
-    assert repo.get_settings() == {} and repo.get_settings_log() == []
+        repo.save_sku_settings([S("A", 3), bad], {})
+    assert repo.get_sku_settings() == {} and repo.get_settings_log() == []

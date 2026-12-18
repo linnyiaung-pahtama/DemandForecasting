@@ -5,7 +5,7 @@ from typing import Iterator
 
 import psycopg
 
-from app.db import connect, init_schema, run_id_for
+from app.db import SKU_DIRECTORY_SQL, connect, init_schema, run_id_for
 from app.models import (
     DEFAULT_ORDER_CYCLE_WEEKS,
     ActualSales,
@@ -20,6 +20,7 @@ from app.models import (
     RunListItem,
     RunRecord,
     SettingsLogEntry,
+    SkuSettings,
     StockResult,
     SupplierSettings,
 )
@@ -57,63 +58,73 @@ class Repository:
         with connect(self.database_url, self.schema) as conn:
             yield conn
 
-    def get_settings(self) -> dict[str, SupplierSettings]:
+    def get_principal_settings(self) -> dict[str, SupplierSettings]:
+        """The old per-principal settings (kept unread since settings moved to SKUs; see db._copy_principal_settings)."""
         with self._conn() as conn:
             rows = conn.execute(
                 "SELECT supplier, holding_days, moq, lead_time_days, order_cycle_weeks FROM supplier_settings"
             ).fetchall()
         return {r["supplier"]: _settings(r) for r in rows}
 
-    def save_settings(self, items: list[SupplierSettings]) -> list[SettingsLogEntry]:
-        """Upsert settings and log each field whose value changed. A supplier with no stored row
-        counts as holding None, MOQ 0, lead time None, order cycle 4 weeks."""
+    def get_sku_settings(self) -> dict[str, SkuSettings]:
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT sap_code, holding_days, moq, lead_time_days, order_cycle_weeks FROM sku_settings").fetchall()
+        return {r["sap_code"]: _sku_settings(r) for r in rows}
+
+    def save_sku_settings(self, items: list[SkuSettings], principals: dict[str, str]) -> list[SettingsLogEntry]:
+        """Upsert SKU settings and log each field whose value changed, with the SKU's principal from `principals`
+        ("" when unknown). A SKU with no stored row counts as holding None, MOQ 0, lead time None, 4 weeks."""
         now = _now()
         with self._conn() as conn:
-            stored = {r["supplier"]: _settings(r) for r in conn.execute(
-                "SELECT supplier, holding_days, moq, lead_time_days, order_cycle_weeks FROM supplier_settings")}
+            stored = {r["sap_code"]: _sku_settings(r) for r in conn.execute(
+                "SELECT sap_code, holding_days, moq, lead_time_days, order_cycle_weeks FROM sku_settings")}
             log_ids: list[int] = []
             for item in items:
-                old = stored.get(item.supplier, SupplierSettings(supplier=item.supplier, holding_days=None,
-                                                                 moq=0, lead_time_days=None,
-                                                                 order_cycle_weeks=DEFAULT_ORDER_CYCLE_WEEKS))
+                old = stored.get(item.sap_code, SkuSettings(sap_code=item.sap_code, holding_days=None, moq=0,
+                                                            lead_time_days=None,
+                                                            order_cycle_weeks=DEFAULT_ORDER_CYCLE_WEEKS))
                 changed = [f for f in SETTING_FIELDS if getattr(old, f) != getattr(item, f)]
                 if not changed:
                     continue
                 conn.execute(
-                    "INSERT INTO supplier_settings"
-                    " (supplier, holding_days, moq, lead_time_days, order_cycle_weeks, updated_at)"
-                    " VALUES (%s, %s, %s, %s, %s, %s)"
-                    " ON CONFLICT (supplier) DO UPDATE SET"
+                    "INSERT INTO sku_settings (sap_code, holding_days, moq, lead_time_days, order_cycle_weeks,"
+                    " updated_at) VALUES (%s, %s, %s, %s, %s, %s)"
+                    " ON CONFLICT (sap_code) DO UPDATE SET"
                     " holding_days = excluded.holding_days, moq = excluded.moq,"
                     " lead_time_days = excluded.lead_time_days, order_cycle_weeks = excluded.order_cycle_weeks,"
                     " updated_at = excluded.updated_at",
-                    (item.supplier, item.holding_days, item.moq, item.lead_time_days, item.order_cycle_weeks,
-                     now),
-                )
+                    (item.sap_code, item.holding_days, item.moq, item.lead_time_days, item.order_cycle_weeks, now))
                 for field in changed:
                     row = conn.execute(
-                        "INSERT INTO settings_log (supplier, field, old_value, new_value, changed_at)"
-                        " VALUES (%s, %s, %s, %s, %s) RETURNING id",
-                        (item.supplier, field, getattr(old, field), getattr(item, field), now),
+                        "INSERT INTO settings_log (supplier, sap_code, field, old_value, new_value, changed_at)"
+                        " VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                        (principals.get(item.sap_code, ""), item.sap_code, field, getattr(old, field),
+                         getattr(item, field), now),
                     ).fetchone()
                     log_ids.append(int(row["id"]))
-                stored[item.supplier] = item
-            rows = [conn.execute("SELECT * FROM settings_log WHERE id = %s", (i,)).fetchone()
-                    for i in log_ids]
+                stored[item.sap_code] = item
+            rows = [conn.execute("SELECT * FROM settings_log WHERE id = %s", (i,)).fetchone() for i in log_ids]
         return [_log_entry(r) for r in rows]
 
-    def delete_settings(self, supplier: str) -> bool:
-        """Remove a principal's saved settings and log it (field "deleted", old value its holding); False when it had
-        none. Plans already made keep the settings they were worked out with."""
+    def delete_sku_settings(self, sap_code: str, supplier: str = "") -> bool:
+        """Remove a SKU's saved settings and log it (field "deleted", old value its holding); False when it had none.
+        Plans already made keep the settings they were worked out with."""
         with self._conn() as conn:
-            row = conn.execute("DELETE FROM supplier_settings WHERE supplier = %s RETURNING holding_days",
-                               (supplier,)).fetchone()
+            row = conn.execute("DELETE FROM sku_settings WHERE sap_code = %s RETURNING holding_days",
+                               (sap_code,)).fetchone()
             if row is None:
                 return False
             conn.execute(
-                "INSERT INTO settings_log (supplier, field, old_value, new_value, changed_at)"
-                " VALUES (%s, 'deleted', %s, NULL, %s)", (supplier, row["holding_days"], _now()))
+                "INSERT INTO settings_log (supplier, sap_code, field, old_value, new_value, changed_at)"
+                " VALUES (%s, %s, 'deleted', %s, NULL, %s)", (supplier, sap_code, row["holding_days"], _now()))
         return True
+
+    def sku_directory(self) -> dict[str, tuple[str, str]]:
+        """SAP code -> (name, principal) as in the latest saved plan that has the SKU."""
+        with self._conn() as conn:
+            rows = conn.execute(SKU_DIRECTORY_SQL).fetchall()
+        return {r["sap_code"]: (r["description"], r["supplier"]) for r in rows}
 
     def get_settings_log(self, limit: int = 200) -> list[SettingsLogEntry]:
         with self._conn() as conn:
@@ -419,10 +430,16 @@ def _po(row: dict) -> PurchaseOrder:
                          history=[POStatusChange.model_validate(h) for h in json.loads(row["history_json"])])
 
 
+def _sku_settings(row: dict) -> SkuSettings:
+    return SkuSettings(sap_code=row["sap_code"], holding_days=row["holding_days"], moq=row["moq"],
+                       lead_time_days=row["lead_time_days"], order_cycle_weeks=row["order_cycle_weeks"])
+
+
 def _log_entry(row: dict) -> SettingsLogEntry:
     return SettingsLogEntry(
         id=row["id"],
         supplier=row["supplier"],
+        sap_code=row.get("sap_code"),
         field=row["field"],
         old_value=row["old_value"],
         new_value=row["new_value"],

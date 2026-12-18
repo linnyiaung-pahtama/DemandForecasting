@@ -25,6 +25,11 @@ when there is one), for the Audit trail page. Never deleted with its plan.
 sales_history holds monthly sales in cartons per SAP code and city ('' for plans saved before the city split),
 gathered from every plan's sales file (complete months only; a later plan's figure replaces an earlier one). It
 feeds Forecast intelligence and outlives the plans it came from.
+
+sku_settings holds each SKU's holding, MOQ, lead time and order cycle (one row per SAP code, both regions). It replaced
+supplier_settings (one row per principal), which is kept unread; on the first startup with sku_settings each principal's
+row was copied onto its SKUs (see _copy_principal_settings; app_flags records that it ran). settings_log.sap_code is
+NULL on lines written while settings were per principal.
 """
 from datetime import datetime, timedelta
 
@@ -112,6 +117,27 @@ CREATE TABLE IF NOT EXISTS sales_history (
     cartons double precision NOT NULL,
     PRIMARY KEY (sap_code, city, month)
 );
+CREATE TABLE IF NOT EXISTS sku_settings (
+    sap_code text PRIMARY KEY,
+    holding_days double precision NULL,
+    moq double precision NOT NULL DEFAULT 0,
+    lead_time_days integer NULL,
+    order_cycle_weeks integer NOT NULL DEFAULT 4,
+    updated_at text NOT NULL
+);
+ALTER TABLE settings_log ADD COLUMN IF NOT EXISTS sap_code text NULL;
+CREATE TABLE IF NOT EXISTS app_flags (
+    name text PRIMARY KEY,
+    at text NOT NULL
+);
+"""
+
+# Each SAP code in the saved plans with its principal and name in the latest plan it is in (a SKU has a row per region).
+SKU_DIRECTORY_SQL = """
+SELECT DISTINCT ON (s->>'sap_code') s->>'sap_code' AS sap_code, s->>'supplier' AS supplier,
+       s->>'description' AS description
+FROM runs, json_array_elements(result_json::json->'skus') AS s
+ORDER BY s->>'sap_code', runs.id DESC
 """
 
 
@@ -146,6 +172,38 @@ def init_schema(conn: psycopg.Connection) -> None:
     conn.execute(SCHEMA)
     _renumber_runs(conn)
     _add_saved_at(conn)
+    _copy_principal_settings(conn)
+
+
+def _copy_principal_settings(conn: psycopg.Connection) -> None:
+    """Settings moved from principals to SKUs: once, give every SAP code in the saved plans its principal's saved
+    values (its principal in the latest plan it is in). supplier_settings is left as it was. Marked done in app_flags
+    even when there was nothing to copy, so it never runs again (deleting every SKU row later brings nothing back)."""
+    from app.repository import now_myanmar   # here, not at the top: repository imports this module
+
+    if conn.execute("SELECT 1 FROM app_flags WHERE name = 'sku_settings_copied'").fetchone():
+        return
+    now = now_myanmar().replace(tzinfo=None, microsecond=0).isoformat(timespec="seconds")
+    principals = {r["supplier"]: r for r in conn.execute(
+        "SELECT supplier, holding_days, moq, lead_time_days, order_cycle_weeks FROM supplier_settings")}
+    copied, used = 0, set()
+    if principals:
+        for sku in conn.execute(SKU_DIRECTORY_SQL).fetchall():
+            p = principals.get(sku["supplier"])
+            if p is None:
+                continue
+            conn.execute(
+                "INSERT INTO sku_settings (sap_code, holding_days, moq, lead_time_days, order_cycle_weeks, updated_at)"
+                " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (sap_code) DO NOTHING",
+                (sku["sap_code"], p["holding_days"], p["moq"], p["lead_time_days"], p["order_cycle_weeks"], now))
+            copied += 1
+            used.add(sku["supplier"])
+    if copied:
+        conn.execute("INSERT INTO audit_log (at, action, detail, run_id) VALUES (%s, %s, %s, NULL)",
+                     (now, "SKU settings copied from principal settings",
+                      f"{copied} SKU{'s' if copied != 1 else ''} from {len(used)} principal"
+                      f"{'s' if len(used) != 1 else ''}"))
+    conn.execute("INSERT INTO app_flags (name, at) VALUES ('sku_settings_copied', %s)", (now,))
 
 
 def _add_saved_at(conn: psycopg.Connection) -> None:

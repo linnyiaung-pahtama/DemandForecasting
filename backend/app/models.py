@@ -350,9 +350,27 @@ SettingField = Literal["holding_days", "moq", "lead_time_days", "order_cycle_wee
                        "order_cycle_months", "deleted"]   # deleted: old_value is the holding the row had
 
 
+class SkuSettings(BaseModel):
+    """One SKU's settings (both regions). In plans saved before settings moved to SKUs, settings_used held one entry
+    per principal; HoldingPlan spreads those onto the principal's SKUs when the plan is read."""
+    sap_code: str
+    holding_days: float | None
+    moq: float | None = None  # None only when spread from a run saved before MOQ moved to supplier settings
+    lead_time_days: int | None = None
+    order_cycle_weeks: int | None = None  # None only when spread from a run saved before the weekly order cycle
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_month_holding(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "holding_months" in data and "holding_days" not in data:
+            data = {**data, "holding_days": _months_to_days(data["holding_months"])}
+        return data
+
+
 class SettingsLogEntry(BaseModel):
     id: int
-    supplier: str
+    supplier: str   # the principal; for SKU lines the SKU's principal when it was saved ("" if unknown)
+    sap_code: str | None = None   # None for lines written while settings were per principal
     field: SettingField
     old_value: float | None
     new_value: float | None
@@ -451,14 +469,28 @@ class SupplierSummary(BaseModel):
     plan_twelve_month_total: int | None = None
 
 
-class SupplierSettingView(BaseModel):
+class SupplierSettingView(BaseModel):   # removed with the principal settings API (task 4)
     supplier: str
     holding_days: float | None
     moq: float
     lead_time_days: int | None
     order_cycle_weeks: int
     sku_count: int
-    saved: bool = False   # has a saved settings row (one only in the latest plan shows the defaults, unsaved)
+    saved: bool = False
+
+
+class SkuSettingView(BaseModel):
+    """A row of SKU settings: the SKU's saved values, or the defaults (holding not set, MOQ 0, no lead time, 4 weeks)
+    for a SKU in the latest plan with nothing saved."""
+    sap_code: str
+    description: str | None   # from the latest plan the SKU is in; None when no plan has it
+    supplier: str | None
+    bu: str | None = None
+    holding_days: float | None
+    moq: float
+    lead_time_days: int | None
+    order_cycle_weeks: int
+    saved: bool = False
 
 
 # ---- Purchase orders ---------------------------------------------------------------------------------------------
