@@ -11,6 +11,7 @@ from app.commits import apply_commits, remove_commits
 from app.main import create_app
 from app.models import CityInput, Commit, ParsedInput, SitArrival, SkuInput
 from tests.helpers import sit_from_data, with_city_forecast
+from tests.test_api import principal_rows
 
 FIX = Path(__file__).parent / "fixtures"
 DATA = (FIX / "sample_input.xlsx").read_bytes()
@@ -103,8 +104,7 @@ def test_inspect_lists_the_skus_for_the_commit_picker(client):
 
 
 def test_run_with_commits_counts_them_and_keeps_them_on_recalculate(client):
-    client.put("/api/settings", json=[{"supplier": "CFC", "holding_days": 90, "moq": 0, "lead_time_days": 7,
-                                       "order_cycle_weeks": 4}])
+    client.put("/api/settings", json=principal_rows("CFC", 90, lead=7))
     plain = client.post("/api/runs", files=files(), data={"plan_date": "2026-10-12"}).json()
     commits = [{"sap_code": CODE, "cartons": 50, "arrival_week": "2026-10-26", "region": "YGN"}]
     run = client.post("/api/runs", files=files(), data={"plan_date": "2026-10-12",
@@ -171,8 +171,7 @@ def test_commits_on_an_older_run_keep_its_sit_on_the_plan_date():
 
 
 def test_put_commits_replaces_them_in_place_and_recalculates(client):
-    client.put("/api/settings", json=[{"supplier": "CFC", "holding_days": 90, "moq": 0, "lead_time_days": 7,
-                                       "order_cycle_weeks": 4}])
+    client.put("/api/settings", json=principal_rows("CFC", 90, lead=7))
     first = [{"sap_code": CODE, "cartons": 50, "arrival_week": "2026-10-26", "region": "YGN"}]
     run = client.post("/api/runs", files=files(), data={"commits": json.dumps(first)}).json()
     plain = client.post("/api/runs", files=files()).json()

@@ -15,10 +15,21 @@ def client(db):
     return TestClient(create_app(**db))
 
 
-def row(supplier, holding, moq=0, lead=None, cycle=4):
-    """One PUT /api/settings item; every key is required."""
-    return {"supplier": supplier, "holding_days": holding, "moq": moq, "lead_time_days": lead,
+def row(code, holding, moq=0, lead=None, cycle=4):
+    """One PUT /api/settings item (one SKU); every key is required."""
+    return {"sap_code": code, "holding_days": holding, "moq": moq, "lead_time_days": lead,
             "order_cycle_weeks": cycle}
+
+
+def codes_of(supplier: str) -> list[str]:
+    """The fixture's SAP codes of one principal."""
+    from app.parsing import parse_input
+    return [s.sap_code for s in parse_input(CITY_DATA).skus if s.supplier == supplier]
+
+
+def principal_rows(supplier, holding, **kw) -> list[dict]:
+    """PUT /api/settings items giving every fixture SKU of `supplier` the same values."""
+    return [row(code, holding, **kw) for code in codes_of(supplier)]
 
 
 def files(data=CITY_DATA, sales=SALES, pg=DATA, pdg=DATA, sit=SIT):
@@ -41,12 +52,13 @@ def test_new_run_blocks_all_suppliers_until_holding_set(client):
     assert run["result"]["counts"]["HOLDING_NOT_SET"] == len(run["result"]["skus"]) > 212
     assert len(run["result"]["blocked_suppliers"]) == 17
     s = client.get("/api/settings").json()
-    assert len(s) == 17 and all(x["holding_days"] is None for x in s)
+    assert len(s) == 212 and all(x["holding_days"] is None for x in s)
+    assert len({x["supplier"] for x in s}) == 17
 
 
 def test_set_holding_recalculates_real_sku(client):
     run = client.post("/api/runs", files=files()).json()
-    assert client.put("/api/settings", json=[row("CFC", 90, lead=7)]).status_code == 200
+    assert client.put("/api/settings", json=principal_rows("CFC", 90, lead=7)).status_code == 200
     rec = client.post(f"/api/runs/{run['id']}/recalculate").json()
     sku = next(x for x in rec["result"]["skus"] if x["sap_code"] == "3102111001" and x["city"] == "YGN")
     # Yangon actuals 52.9, 36.375, 41.25 (Yangon branches only); Yangon forecast 55, 55, 55 -> average 49.254 a month;
@@ -57,7 +69,7 @@ def test_set_holding_recalculates_real_sku(client):
     assert sku["next_calc_date"] == "2026-10-19"
     log = client.get("/api/settings/log").json()
     holding = next(e for e in log if e["field"] == "holding_days")
-    assert holding["supplier"] == "CFC" and holding["old_value"] is None and holding["new_value"] == 90
+    assert holding["supplier"] == "CFC" and holding["sap_code"] in codes_of("CFC") and holding["old_value"] is None and holding["new_value"] == 90
 
 
 def test_holding_validation(client):
@@ -121,13 +133,13 @@ def test_holding_error_names_supplier_and_rejects_non_numbers(client):
     for bad in (0, 14, 721, 45.5, "abc", True, [3]):
         r = client.put("/api/settings", json=[row("Acme", bad)])
         assert r.status_code == 422
-        assert r.json()["detail"] == "Principal 'Acme': holding must be a whole number of days from 15 to 720, or blank."
+        assert r.json()["detail"] == "SKU Acme: holding must be a whole number of days from 15 to 720, or blank."
 
 
 def test_failed_batch_saves_nothing(client):
     client.post("/api/runs", files=files())
     before = client.get("/api/settings").json()
-    r = client.put("/api/settings", json=[row("CFC", 90),
+    r = client.put("/api/settings", json=[row("3102111001", 90),
                                           row("Bad", 999)])
     assert r.status_code == 422
     assert client.get("/api/settings").json() == before
@@ -163,7 +175,7 @@ def test_window_coverage_warnings_reach_inspect_and_the_stored_run(client):
     ignored = ("Stock and SIT columns in the Data sheet are ignored; stock comes from the PDG Stock List and PG Expiry "
                "Check files, and stock in transit from the Stock in Transit file.")
     # ...and the MOQ / Lead Time columns, which now come from supplier settings
-    settings_ignored = "MOQ and Lead Time columns in the Data sheet are ignored; they come from Principal settings."
+    settings_ignored = "MOQ and Lead Time columns in the Data sheet are ignored; they come from SKU settings."
     parsed_messages = [ignored, settings_ignored, *expected]
     inspected = client.post("/api/inspect", files=files(data, sales, sit=sit_from_data(data))).json()
     # inspect = Data warnings, then the stock reports' merge warnings (the fixture's stock sheets have none of F1's codes)
@@ -281,19 +293,21 @@ def test_run_stores_stock_without_a_date_warning(client):
     assert client.get("/api/runs").json()[0]["pdg_file_name"] == "pdg.xlsx"
 
 
-MOQ_ERROR = "Principal 'Acme': MOQ must be a whole number of cartons, 0 or more."
-LEAD_ERROR = "Principal 'Acme': lead time must be a whole number of days from 0 to 365, or blank."
+MOQ_ERROR = "SKU Acme: MOQ must be a whole number of cartons, 0 or more."
+LEAD_ERROR = "SKU Acme: lead time must be a whole number of days from 0 to 365, or blank."
 
 
 def test_settings_round_trip(client):
     client.post("/api/runs", files=files())
-    assert client.put("/api/settings", json=[row("CFC", 90, moq=200, lead=7)]).status_code == 200
-    s = {x["supplier"]: x for x in client.get("/api/settings").json()}
-    assert (s["CFC"]["holding_days"], s["CFC"]["moq"], s["CFC"]["lead_time_days"], s["CFC"]["sku_count"]) == (90, 200, 7, 5)
-    assert all(x["moq"] == 0 and x["lead_time_days"] is None for name, x in s.items() if name != "CFC")
+    assert client.put("/api/settings", json=[row("3102111001", 90, moq=200, lead=7)]).status_code == 200
+    s = {x["sap_code"]: x for x in client.get("/api/settings").json()}
+    one = s["3102111001"]
+    assert (one["holding_days"], one["moq"], one["lead_time_days"], one["supplier"]) == (90, 200, 7, "CFC")
+    assert all(x["moq"] == 0 and x["lead_time_days"] is None for code, x in s.items() if code != "3102111001")
     log = client.get("/api/settings/log").json()
-    assert sorted((e["supplier"], e["field"], e["new_value"]) for e in log) == [
-        ("CFC", "holding_days", 90), ("CFC", "lead_time_days", 7), ("CFC", "moq", 200)]
+    assert sorted((e["sap_code"], e["supplier"], e["field"], e["new_value"]) for e in log) == [
+        ("3102111001", "CFC", "holding_days", 90), ("3102111001", "CFC", "lead_time_days", 7),
+        ("3102111001", "CFC", "moq", 200)]
 
 
 def test_settings_validation_moq_and_lead(client):
@@ -306,21 +320,21 @@ def test_settings_validation_moq_and_lead(client):
     r = client.put("/api/settings", json=[row("Good", 60, moq=8000.0, lead=None), row("Acme", 60, moq=-1)])
     assert r.status_code == 422 and client.get("/api/settings/log").json() == []
     assert client.put("/api/settings", json=[row("Good", 60, moq=8000.0, lead=None)]).status_code == 200
-    good = next(x for x in client.get("/api/settings").json() if x["supplier"] == "Good")
+    good = next(x for x in client.get("/api/settings").json() if x["sap_code"] == "Good")
     assert good["moq"] == 8000 and good["lead_time_days"] is None
 
 
 def test_settings_missing_keys_returns_422(client):
     r = client.put("/api/settings", json=[{"supplier": "A", "holding_days": 90}])
     assert r.status_code == 422
-    assert r.json()["detail"] == ("Each setting needs a supplier name and holding_days, moq, lead_time_days "
+    assert r.json()["detail"] == ("Each setting needs a SAP code and holding_days, moq, lead_time_days "
                                   "and order_cycle_weeks values.")
     old_client_body = {"supplier": "A", "holding_days": 90, "moq": 0, "lead_time_days": None,
                        "order_cycle_months": 1}   # a client still sending the months cycle
     assert client.put("/api/settings", json=[old_client_body]).status_code == 422
 
 
-CYCLE_ERROR = "Principal 'Acme': order cycle must be a whole number of weeks from 1 to 52."
+CYCLE_ERROR = "SKU Acme: order cycle must be a whole number of weeks from 1 to 52."
 
 
 @pytest.mark.parametrize("bad", [0, 53, 1.5, "4", None, True, -1])
@@ -332,13 +346,13 @@ def test_order_cycle_validation(client, bad):
 def test_order_cycle_default_and_round_trip(client):
     client.post("/api/runs", files=files())
     assert all(v["order_cycle_weeks"] == 4 for v in client.get("/api/settings").json())
-    assert client.put("/api/settings", json=[row("CFC", 90, cycle=52.0)]).status_code == 200
-    s = {x["supplier"]: x for x in client.get("/api/settings").json()}
-    assert s["CFC"]["order_cycle_weeks"] == 52
-    assert all(x["order_cycle_weeks"] == 4 for name, x in s.items() if name != "CFC")
+    assert client.put("/api/settings", json=[row("3102111001", 90, cycle=52.0)]).status_code == 200
+    s = {x["sap_code"]: x for x in client.get("/api/settings").json()}
+    assert s["3102111001"]["order_cycle_weeks"] == 52
+    assert all(x["order_cycle_weeks"] == 4 for code, x in s.items() if code != "3102111001")
     log = client.get("/api/settings/log").json()
-    assert ("CFC", "order_cycle_weeks", 4, 52) in [(e["supplier"], e["field"], e["old_value"], e["new_value"])
-                                                   for e in log]
+    assert ("3102111001", "order_cycle_weeks", 4, 52) in [(e["sap_code"], e["field"], e["old_value"], e["new_value"])
+                                                          for e in log]
 
 
 def test_saved_month_cycle_run_shows_recalculate(client, db_conn):
@@ -354,7 +368,7 @@ def test_saved_month_cycle_run_shows_recalculate(client, db_conn):
     old = client.get(f"/api/runs/{run_id}").json()["result"]
     assert all(s["order_plan"] is None and s["plan_order_qty"] is None for s in old["skus"])
     assert old["plan_counts"] is None and all(s["monthly"] is not None for s in old["skus"])
-    assert all(x["order_cycle_weeks"] is None and x["plan_total_order_qty"] is None
+    assert all(x["plan_total_order_qty"] is None
                for x in client.get(f"/api/runs/{run_id}/suppliers").json())
     assert client.get(f"/api/runs/{run_id}/export").status_code == 200
     fresh = client.post(f"/api/runs/{run_id}/recalculate").json()["result"]
@@ -363,11 +377,11 @@ def test_saved_month_cycle_run_shows_recalculate(client, db_conn):
 
 def test_recalculate_refreshes_monthly_plan(client):
     run = client.post("/api/runs", files=files()).json()
-    assert client.put("/api/settings", json=[row("CFC", 90, moq=500, lead=7)]).status_code == 200
+    assert client.put("/api/settings", json=principal_rows("CFC", 90, moq=500, lead=7)).status_code == 200
     rec = client.post(f"/api/runs/{run['id']}/recalculate").json()
     orders = [m["order"] for m in next(s for s in rec["result"]["skus"] if s["sap_code"] == "3102111001")["monthly"]]
     assert 500 in orders and 0 in orders and rec["result"]["plan_months"][0] == "2026-10"
-    assert client.put("/api/settings", json=[row("CFC", 90, moq=0, lead=7)]).status_code == 200
+    assert client.put("/api/settings", json=principal_rows("CFC", 90, moq=0, lead=7)).status_code == 200
     rec = client.post(f"/api/runs/{run['id']}/recalculate").json()
     orders = [m["order"] for m in next(s for s in rec["result"]["skus"] if s["sap_code"] == "3102111001")["monthly"]]
     assert 500 not in orders

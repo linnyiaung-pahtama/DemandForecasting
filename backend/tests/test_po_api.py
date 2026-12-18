@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from tests.test_api import files, row
+from tests.test_api import principal_rows, files, row
 
 
 @pytest.fixture
@@ -17,7 +17,7 @@ def run(client):
     POs are only made from a submitted plan."""
     run = client.post("/api/runs", files=files()).json()
     client.post(f"/api/runs/{run['id']}/save")
-    client.put("/api/settings", json=[row(s["supplier"], 90, lead=7) for s in client.get("/api/settings").json()])
+    client.put("/api/settings", json=[row(s["sap_code"], 90, lead=7) for s in client.get("/api/settings").json()])
     client.post(f"/api/runs/{run['id']}/recalculate")
     return client.post(f"/api/runs/{run['id']}/submit").json()
 
@@ -40,7 +40,7 @@ def test_create_makes_one_draft_per_chosen_principal(client, run):
 def test_pos_need_a_submitted_plan(client):
     run = client.post("/api/runs", files=files()).json()
     client.post(f"/api/runs/{run['id']}/save")
-    client.put("/api/settings", json=[row(s["supplier"], 90, lead=7) for s in client.get("/api/settings").json()])
+    client.put("/api/settings", json=[row(s["sap_code"], 90, lead=7) for s in client.get("/api/settings").json()])
     run = client.post(f"/api/runs/{run['id']}/recalculate").json()
     r = client.post(f"/api/runs/{run['id']}/pos", json={"suppliers": suppliers_with_orders(run)[:1]})
     assert r.status_code == 409
@@ -67,7 +67,7 @@ def test_numbers_are_not_reused_after_delete(client, run):
 
 def test_po_is_a_copy(client, run):
     po = client.post(f"/api/runs/{run['id']}/pos", json={"suppliers": suppliers_with_orders(run)[:1]}).json()[0]
-    client.put("/api/settings", json=[row(po["supplier"], 400, lead=7)])
+    client.put("/api/settings", json=principal_rows(po["supplier"], 400, lead=7))
     client.post(f"/api/runs/{run['id']}/recalculate")
     assert client.get("/api/pos").json()[0]["lines"] == po["lines"]
     client.delete(f"/api/runs/{run['id']}")

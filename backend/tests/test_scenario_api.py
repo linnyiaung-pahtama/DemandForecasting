@@ -13,7 +13,7 @@ def client(db):
 
 def test_scenario_compares_without_saving(client):
     run = client.post("/api/runs", files=files()).json()
-    client.put("/api/settings", json=[row(s["supplier"], 90, lead=7) for s in client.get("/api/settings").json()])
+    client.put("/api/settings", json=[row(s["sap_code"], 90, lead=7) for s in client.get("/api/settings").json()])
     run = client.post(f"/api/runs/{run['id']}/recalculate").json()
 
     same = client.get(f"/api/runs/{run['id']}/scenario").json()

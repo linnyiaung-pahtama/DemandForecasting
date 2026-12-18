@@ -21,11 +21,11 @@ def test_changes_are_logged_newest_first(client):
     rid = run["id"]
     assert actions(client)[0][0] == "Plan calculated" and f"Plan {rid}" in actions(client)[0][1]
 
-    suppliers = [s["supplier"] for s in client.get("/api/settings").json()]
-    client.put("/api/settings", json=[row(s, 90, lead=7) for s in suppliers])
-    assert actions(client)[0] == ("Principal settings saved", f"{len(suppliers) * 2} changes")
-    client.put("/api/settings", json=[row(s, 90, lead=7) for s in suppliers])  # nothing changed: no line
-    assert actions(client)[0][0] == "Principal settings saved" and len(actions(client)) == 2
+    codes = [s["sap_code"] for s in client.get("/api/settings").json()]
+    client.put("/api/settings", json=[row(s, 90, lead=7) for s in codes])
+    assert actions(client)[0] == ("SKU settings saved", f"{len(codes) * 2} changes")
+    client.put("/api/settings", json=[row(s, 90, lead=7) for s in codes])  # nothing changed: no line
+    assert actions(client)[0][0] == "SKU settings saved" and len(actions(client)) == 2
 
     client.post(f"/api/runs/{rid}/recalculate")
     client.put(f"/api/runs/{rid}/commits", json=[])
@@ -44,7 +44,7 @@ def test_changes_are_logged_newest_first(client):
     assert [a for a, _ in log] == [
         "PO deleted", "PO Approved", "POs created", "Submitted plan edited", "Plan submitted", "Plan saved",
         "Commits saved",
-        "Plan recalculated", "Principal settings saved", "Plan calculated"]
+        "Plan recalculated", "SKU settings saved", "Plan calculated"]
     assert log[0][1] == f"{po['id']} · {sku['supplier']}"
     assert log[2][1] == f"1 from plan {rid}"
     assert log[3][1] == f"Plan {rid} · 1 order changed"

@@ -33,7 +33,7 @@ def submitted_plan_with_orders(client):
     """A saved, submitted plan with holding set for every principal, so it has next orders to make POs from."""
     run = client.post("/api/runs", files=files()).json()
     client.post(f"/api/runs/{run['id']}/save")
-    client.put("/api/settings", json=[row(s["supplier"], 90, lead=7) for s in client.get("/api/settings").json()])
+    client.put("/api/settings", json=[row(s["sap_code"], 90, lead=7) for s in client.get("/api/settings").json()])
     client.post(f"/api/runs/{run['id']}/recalculate")
     return client.post(f"/api/runs/{run['id']}/submit").json()
 

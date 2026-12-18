@@ -501,16 +501,6 @@ class SupplierSummary(BaseModel):
     plan_twelve_month_total: int | None = None
 
 
-class SupplierSettingView(BaseModel):   # removed with the principal settings API (task 4)
-    supplier: str
-    holding_days: float | None
-    moq: float
-    lead_time_days: int | None
-    order_cycle_weeks: int
-    sku_count: int
-    saved: bool = False
-
-
 class SkuSettingView(BaseModel):
     """A row of SKU settings: the SKU's saved values, or the defaults (holding not set, MOQ 0, no lead time, 4 weeks)
     for a SKU in the latest plan with nothing saved."""

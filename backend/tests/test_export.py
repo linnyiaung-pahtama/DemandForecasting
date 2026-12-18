@@ -41,8 +41,8 @@ def load(content: bytes) -> openpyxl.Workbook:
 
 def test_export_v2_sheets_and_values(db):
     c = TestClient(create_app(**db))
-    item = {"supplier": "CFC", "holding_days": 90, "moq": 0, "lead_time_days": 7, "order_cycle_weeks": 4}
-    assert c.put("/api/settings", json=[item]).status_code == 200
+    from tests.test_api import principal_rows
+    assert c.put("/api/settings", json=principal_rows("CFC", 90, lead=7)).status_code == 200
     run = c.post("/api/runs", files={"data_file": ("d.xlsx", with_city_forecast(DATA)), "sales_file": ("s.xlsx", SALES),
                                      "pg_file": ("pg.xlsx", DATA), "pdg_file": ("pdg.xlsx", DATA),
                                      "sit_file": ("sit.xlsx", sit_from_data(DATA))}).json()

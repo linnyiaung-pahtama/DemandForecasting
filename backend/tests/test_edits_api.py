@@ -17,7 +17,7 @@ def run(client):
     """The fixture plan with holding set for every principal (so rows have orders), not submitted yet."""
     run = client.post("/api/runs", files=files()).json()
     client.post(f"/api/runs/{run['id']}/save")
-    client.put("/api/settings", json=[row(s["supplier"], 90, lead=7) for s in client.get("/api/settings").json()])
+    client.put("/api/settings", json=[row(s["sap_code"], 90, lead=7) for s in client.get("/api/settings").json()])
     return client.post(f"/api/runs/{run['id']}/recalculate").json()
 
 

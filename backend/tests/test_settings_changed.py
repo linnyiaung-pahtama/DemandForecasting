@@ -1,4 +1,4 @@
-"""A plan says which principals' settings changed since it was calculated, so the planner knows to recalculate it.
+"""A plan says which SKUs' settings changed since it was calculated, so the planner knows to recalculate it.
 Saving settings recalculates no plan."""
 import pytest
 from fastapi.testclient import TestClient
@@ -12,11 +12,10 @@ def client(db):
     return TestClient(create_app(**db))
 
 
-def test_a_plan_lists_the_principals_whose_settings_changed_until_recalculated(client):
+def test_a_plan_lists_the_skus_whose_settings_changed_until_recalculated(client):
     run = client.post("/api/runs", files=files()).json()
     assert run["settings_changed"] == []
-    suppliers = sorted({s["supplier"] for s in run["result"]["skus"]})
-    first = suppliers[0]
+    first = sorted({s["sap_code"] for s in run["result"]["skus"]})[0]
 
     client.put("/api/settings", json=[row(first, 45, moq=10, lead=7, cycle=2)])
     fetched = client.get(f"/api/runs/{run['id']}").json()
@@ -31,6 +30,6 @@ def test_a_submitted_plan_lists_none(client):
     run = client.post("/api/runs", files=files()).json()
     client.post(f"/api/runs/{run['id']}/save")
     client.post(f"/api/runs/{run['id']}/submit")
-    supplier = run["result"]["skus"][0]["supplier"]
+    supplier = run["result"]["skus"][0]["sap_code"]
     client.put("/api/settings", json=[row(supplier, 45)])
     assert client.get(f"/api/runs/{run['id']}").json()["settings_changed"] == []

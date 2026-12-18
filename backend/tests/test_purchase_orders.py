@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.models import HoldingPlan, POLine
 from app.purchase_orders import lines_by_supplier, po_order_date
-from tests.test_api import files, row
+from tests.test_api import files, principal_rows, row
 
 
 @pytest.fixture
@@ -15,7 +15,7 @@ def plan(db) -> HoldingPlan:
     """The fixture plan with holding set for CFC only: the other principals' rows have no order."""
     client = TestClient(create_app(**db))
     run = client.post("/api/runs", files=files()).json()
-    client.put("/api/settings", json=[row("CFC", 90, lead=7)])
+    client.put("/api/settings", json=principal_rows("CFC", 90, lead=7))
     return HoldingPlan.model_validate(client.post(f"/api/runs/{run['id']}/recalculate").json()["result"])
 
 

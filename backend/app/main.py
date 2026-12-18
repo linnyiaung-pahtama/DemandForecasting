@@ -19,8 +19,8 @@ from app.export import XLSX_MEDIA_TYPE, build_export, build_po_export
 from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, AuditEntry, Commit, InputFileError,
                         HistoryImportResult, HistorySummary, HoldingPlan, InspectResponse, ParsedInput,
                         OrderEdit, POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
-                        RunRecord, SettingsLogEntry, SkuOption, StockResult, SupplierSettings,
-                        SupplierSettingView, SupplierSummary)
+                        RunRecord, SettingsLogEntry, SkuOption, SkuSettings, SkuSettingView, StockResult,
+                        SupplierSummary)
 from app.parsing import drop_unused_warnings, parse_input
 from app.history_import import import_history
 from app.intelligence import (Accuracy, Baseline, PlanSnapshot, baseline, forecast_accuracy, history_from_actual,
@@ -33,8 +33,7 @@ from app.sit import SIT_NAME, apply_sit, parse_sit
 from app.stock import (PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg, replace_stock_report,
                        uncovered_skus)
 from app.summary import summarize_suppliers
-from app.settings_file import (MAX_HOLDING, MAX_LEAD_TIME_DAYS, MAX_ORDER_CYCLE, MIN_HOLDING, MIN_ORDER_CYCLE,
-                               build_settings_export, parse_settings_file)
+from app.settings_file import build_settings_export, parse_settings_file, setting_problem
 from app.templates import build_sample, build_template
 
 Version = Literal["original", "updated"]   # a submitted plan as submitted, or with its edits
@@ -144,44 +143,29 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def _is_whole(value: Any) -> bool:
-    return _is_number(value) and float(value).is_integer()
-
-
-def _parse_settings(items: list[Any]) -> list[SupplierSettings]:
-    """Validate the raw PUT body so every bad value is reported with its supplier's name."""
-    settings: list[SupplierSettings] = []
+def _parse_settings(items: list[Any]) -> list[SkuSettings]:
+    """Validate the raw PUT body so every bad value is reported with its SAP code."""
+    settings: list[SkuSettings] = []
     for raw in items:
-        if (not isinstance(raw, dict) or not isinstance(raw.get("supplier"), str)
+        if (not isinstance(raw, dict) or not isinstance(raw.get("sap_code"), str) or not raw["sap_code"].strip()
                 or any(key not in raw for key in ("holding_days", "moq", "lead_time_days", "order_cycle_weeks"))):
             raise HTTPException(
                 status_code=422,
-                detail="Each setting needs a supplier name and holding_days, moq, lead_time_days "
+                detail="Each setting needs a SAP code and holding_days, moq, lead_time_days "
                        "and order_cycle_weeks values.")
-        name, holding, moq, lead = raw["supplier"], raw["holding_days"], raw["moq"], raw["lead_time_days"]
+        code, holding, moq, lead = raw["sap_code"].strip(), raw["holding_days"], raw["moq"], raw["lead_time_days"]
         cycle = raw["order_cycle_weeks"]
-        if holding is not None and not (_is_whole(holding) and MIN_HOLDING <= holding <= MAX_HOLDING):
-            raise HTTPException(
-                status_code=422,
-                detail=f"Principal '{name}': holding must be a whole number of days from {MIN_HOLDING} to "
-                       f"{MAX_HOLDING}, or blank.")
-        if not (_is_whole(moq) and moq >= 0):
-            raise HTTPException(
-                status_code=422, detail=f"Principal '{name}': MOQ must be a whole number of cartons, 0 or more.")
-        if lead is not None and not (_is_whole(lead) and 0 <= lead <= MAX_LEAD_TIME_DAYS):
-            raise HTTPException(
-                status_code=422,
-                detail=f"Principal '{name}': lead time must be a whole number of days from 0 to "
-                       f"{MAX_LEAD_TIME_DAYS}, or blank.")
-        if not (_is_whole(cycle) and MIN_ORDER_CYCLE <= cycle <= MAX_ORDER_CYCLE):
-            raise HTTPException(
-                status_code=422,
-                detail=f"Principal '{name}': order cycle must be a whole number of weeks from "
-                       f"{MIN_ORDER_CYCLE} to {MAX_ORDER_CYCLE}.")
-        settings.append(SupplierSettings(supplier=name, holding_days=None if holding is None else float(holding),
-                                         moq=float(moq),
-                                         lead_time_days=None if lead is None else int(lead),
-                                         order_cycle_weeks=int(cycle)))
+        nan = float("nan")   # anything that isn't a number fails its own range check below, with that field's message
+
+        def num(v, blank_ok: bool):
+            return v if (v is None and blank_ok) or (v is not None and _is_number(v)) else nan
+
+        problem = setting_problem(code, num(holding, True), num(moq, False), num(lead, True), num(cycle, False))
+        if problem:
+            raise HTTPException(status_code=422, detail=f"SKU {problem}")
+        settings.append(SkuSettings(sap_code=code, holding_days=None if holding is None else float(holding),
+                                    moq=float(moq), lead_time_days=None if lead is None else int(lead),
+                                    order_cycle_weeks=int(cycle)))
     return settings
 
 
@@ -213,18 +197,18 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                                       else repo.submitted_for_date(run.plan_date, run.id)})
 
     def settings_changed(result: HoldingPlan) -> list[str]:
-        """Principals whose current settings differ from those the plan was calculated with. A setting the plan
-        didn't record (plans from before it existed) isn't compared: those plans already ask for a recalculation."""
-        stored = repo.get_settings()
+        """SAP codes whose current settings differ from those the plan was calculated with. A setting the plan didn't
+        record (plans from before it existed) isn't compared: those plans already ask for a recalculation."""
+        stored = repo.get_sku_settings()
         changed = []
         for used in result.settings_used:
-            now = stored.get(used.supplier)
+            now = stored.get(used.sap_code)
             current = (now.holding_days if now else None, (now.moq or 0.0) if now else 0.0,
                        now.lead_time_days if now else None,
                        (now.order_cycle_weeks or DEFAULT_ORDER_CYCLE_WEEKS) if now else DEFAULT_ORDER_CYCLE_WEEKS)
             then = (used.holding_days, used.moq, used.lead_time_days, used.order_cycle_weeks)
             if any(t is not None and t != c for t, c in zip(then[1:], current[1:])) or then[0] != current[0]:
-                changed.append(used.supplier)
+                changed.append(used.sap_code)
         return sorted(changed)
 
     @app.get("/api/health")
@@ -269,7 +253,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             parsed = apply_commits(parsed, _parse_commits(commits), chosen)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        result = plan_all(parsed, actual, repo.get_settings(), chosen)
+        result = plan_all(parsed, actual, repo.get_sku_settings(), chosen)
         repo.clear_working_copies()  # plans calculated but never saved, from before yesterday
         run_id = repo.create_run(data_file.filename or "", sales_file.filename or "",
                                  _name(pg_file), _name(pdg_file), sit_file.filename or "",
@@ -369,7 +353,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     def recalculate(run_id: int) -> RunRecord:
         run = get_run_or_404(run_id)
         ensure_not_submitted(run, "recalculated")
-        result = plan_all(run.parsed, run.actual, repo.get_settings(), run.result.plan_date)
+        result = plan_all(run.parsed, run.actual, repo.get_sku_settings(), run.result.plan_date)
         repo.update_run_result(run_id, result)
         repo.add_audit("Plan recalculated", f"Plan {run_id}", run_id)
         return get_run_or_404(run_id)
@@ -391,7 +375,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             parsed = apply_commits(remove_commits(stored.parsed), commits, plan_date)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        result = plan_all(parsed, stored.actual, repo.get_settings(), plan_date)
+        result = plan_all(parsed, stored.actual, repo.get_sku_settings(), plan_date)
         repo.update_run_inputs(run_id, parsed, result)
         repo.add_audit("Commits saved", f"Plan {run_id} · {_count(len(commits), 'commit')}", run_id)
         return get_run_or_404(run_id)
@@ -426,7 +410,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                 parsed, stock = replace_stock_report(parsed, stock, (parse_pg if kind == "pg" else parse_pdg)(data))
         except InputFileError as exc:
             raise HTTPException(status_code=400, detail=f"{name}: {exc}") from exc
-        result = plan_all(parsed, actual, repo.get_settings(), run.result.plan_date)
+        result = plan_all(parsed, actual, repo.get_sku_settings(), run.result.plan_date)
         repo.replace_run_file(run_id, column, file.filename or "", parsed, actual, stock, result)
         if kind == "sales":
             repo.save_history(history_from_actual(actual))
@@ -454,9 +438,9 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         except InputFileError as exc:
             raise HTTPException(status_code=422, detail=f"Commits file: {exc}") from exc
 
-    @app.post("/api/settings/read", response_model=list[SupplierSettings])
-    def read_settings_file(file: UploadFile = File(...)) -> list[SupplierSettings]:
-        """The principal settings Excel file's rows, for Principal settings to show as changes to review. Nothing is
+    @app.post("/api/settings/read", response_model=list[SkuSettings])
+    def read_settings_file(file: UploadFile = File(...)) -> list[SkuSettings]:
+        """The SKU settings Excel file's rows, for SKU settings to show as changes to review. Nothing is
         saved."""
         try:
             return parse_settings_file(file.file.read())
@@ -560,54 +544,75 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         repo.add_audit("PO deleted", f"{po.id} · {po.supplier}", po.run_id)
         return Response(status_code=204)
 
-    def settings_views() -> list[SupplierSettingView]:
-        """Every supplier in the latest run or the stored settings; one with no stored row shows
-        holding not set, MOQ 0, no lead time and an order cycle of 4 weeks."""
-        stored = repo.get_settings()
-        counts: dict[str, int] = {}
+    def settings_views() -> list[SkuSettingView]:
+        """Every SKU in the latest plan, plus every SKU with saved settings, by principal then SAP code. A SKU with no
+        saved row shows holding not set, MOQ 0, no lead time and an order cycle of 4 weeks. Name, principal and BU come
+        from the latest plan; for a SKU not in it, name and principal from the latest plan that has it."""
+        stored = repo.get_sku_settings()
+        known: dict[str, tuple[str | None, str | None, str | None]] = {}
         latest = repo.latest_run_id()
         if latest is not None:
-            codes: dict[str, set[str]] = {}
-            for sku in get_run_or_404(latest).result.skus:   # a SKU has a row per city; count it once
-                codes.setdefault(sku.supplier, set()).add(sku.sap_code)
-            counts = {supplier: len(c) for supplier, c in codes.items()}
+            for sku in get_run_or_404(latest).result.skus:   # a SKU has a row per city; the first is enough
+                known.setdefault(sku.sap_code, (sku.description, sku.supplier, sku.bu))
+        missing = [code for code in stored if code not in known]
+        if missing:
+            directory = repo.sku_directory()
+            for code in missing:
+                name, supplier = directory.get(code, (None, None))
+                known[code] = (name, supplier, None)
         views = []
-        for name in sorted(set(counts) | set(stored)):
-            s = stored.get(name)
-            views.append(SupplierSettingView(
-                supplier=name, holding_days=s.holding_days if s else None, moq=s.moq if s else 0,
+        for code, (name, supplier, bu) in known.items():
+            s = stored.get(code)
+            views.append(SkuSettingView(
+                sap_code=code, description=name, supplier=supplier, bu=bu,
+                holding_days=s.holding_days if s else None, moq=(s.moq or 0) if s else 0,
                 lead_time_days=s.lead_time_days if s else None,
                 order_cycle_weeks=(s.order_cycle_weeks or DEFAULT_ORDER_CYCLE_WEEKS) if s else DEFAULT_ORDER_CYCLE_WEEKS,
-                sku_count=counts.get(name, 0), saved=s is not None))
+                saved=s is not None))
+        views.sort(key=lambda v: (v.supplier is None, v.supplier or "", v.sap_code))
         return views
 
-    @app.get("/api/settings", response_model=list[SupplierSettingView])
-    def get_settings() -> list[SupplierSettingView]:
+    def principals_of(codes) -> dict[str, str]:
+        """Each SKU's principal for the change log: from the settings list, else from the latest plan's input file
+        (which also has SKUs the plan has no rows for), else from the latest plan that has the SKU."""
+        wanted = set(codes)
+        found = {v.sap_code: v.supplier for v in settings_views() if v.sap_code in wanted and v.supplier}
+        latest = repo.latest_run_id()
+        if wanted - found.keys() and latest is not None:
+            for sku in get_run_or_404(latest).parsed.skus:
+                if sku.sap_code in wanted:
+                    found.setdefault(sku.sap_code, sku.supplier)
+        if wanted - found.keys():
+            for code, (_, supplier) in repo.sku_directory().items():
+                if code in wanted and supplier:
+                    found.setdefault(code, supplier)
+        return found
+
+    @app.get("/api/settings", response_model=list[SkuSettingView])
+    def get_settings() -> list[SkuSettingView]:
         return settings_views()
 
-    @app.put("/api/settings", response_model=list[SupplierSettingView])
-    def put_settings(items: list[Any]) -> list[SupplierSettingView]:
-        changes = repo.save_settings(_parse_settings(items))
+    @app.put("/api/settings", response_model=list[SkuSettingView])
+    def put_settings(items: list[Any]) -> list[SkuSettingView]:
+        parsed = _parse_settings(items)
+        changes = repo.save_sku_settings(parsed, principals_of(s.sap_code for s in parsed))
         if changes:
-            repo.add_audit("Principal settings saved", _count(len(changes), "change"))
+            repo.add_audit("SKU settings saved", _count(len(changes), "change"))
         return settings_views()
 
     @app.get("/api/settings/export")
     def export_settings():
-        """Every principal on Principal settings, as the settings Excel file (the one the import reads)."""
-        items = [SupplierSettings(supplier=v.supplier, holding_days=v.holding_days, moq=v.moq,
-                                  lead_time_days=v.lead_time_days, order_cycle_weeks=v.order_cycle_weeks)
-                 for v in settings_views()]
-        filename = f"Principal settings {now_myanmar():%Y-%m-%d}.xlsx"
-        return Response(content=build_settings_export(items), media_type=XLSX_MEDIA_TYPE,
+        """Every SKU on SKU settings, as the settings Excel file (the one the import reads)."""
+        filename = f"SKU settings {now_myanmar():%Y-%m-%d}.xlsx"
+        return Response(content=build_settings_export(settings_views()), media_type=XLSX_MEDIA_TYPE,
                         headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
-    @app.delete("/api/settings/{supplier:path}", response_model=list[SupplierSettingView])
-    def delete_settings(supplier: str) -> list[SupplierSettingView]:
-        """Forget a principal's saved settings. One still in the latest plan stays listed, with nothing set."""
-        if not repo.delete_settings(supplier):
-            raise HTTPException(status_code=404, detail=f"{supplier} has no saved settings.")
-        repo.add_audit("Principal settings deleted", supplier)
+    @app.delete("/api/settings/{sap_code:path}", response_model=list[SkuSettingView])
+    def delete_settings(sap_code: str) -> list[SkuSettingView]:
+        """Forget a SKU's saved settings. One still in the latest plan stays listed, with nothing set."""
+        if not repo.delete_sku_settings(sap_code, principals_of([sap_code]).get(sap_code, "")):
+            raise HTTPException(status_code=404, detail=f"{sap_code} has no saved settings.")
+        repo.add_audit("SKU settings deleted", sap_code)
         return settings_views()
 
     @app.get("/api/history", response_model=HistorySummary)
