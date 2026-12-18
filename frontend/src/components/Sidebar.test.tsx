@@ -27,7 +27,7 @@ describe('Sidebar', () => {
     expect(groups).toEqual([
       { name: 'Cycle', links: ['Command Center', 'New plan', 'Plans'] },
       { name: 'Intelligence', links: ['Forecast intelligence', 'Inventory health', 'Scenario lab'] },
-      { name: 'Execution', links: ['Purchase orders', 'Principal settings'] },
+      { name: 'Execution', links: ['Purchase orders', 'SKU settings'] },
       { name: 'System', links: ['Data hub', 'Audit trail'] },
     ])
   })
@@ -42,7 +42,7 @@ describe('Sidebar', () => {
       'Inventory health': '/inventory',
       'Scenario lab': '/scenario',
       'Purchase orders': '/pos',
-      'Principal settings': '/settings',
+      'SKU settings': '/settings',
       'Data hub': '/data',
       'Audit trail': '/audit',
     }
@@ -85,7 +85,7 @@ describe('Sidebar', () => {
     localStorage.setItem('orderplan.sidebar', 'folded')
     renderAt('/')
     expect(sidebar().hasAttribute('data-folded')).toBe(true)
-    for (const name of ['New plan', 'Plans', 'Principal settings']) {
+    for (const name of ['New plan', 'Plans', 'SKU settings']) {
       const link = screen.getByRole('link', { name })
       expect(link.getAttribute('aria-label')).toBe(name)
       expect(link.getAttribute('title')).toBe(name)

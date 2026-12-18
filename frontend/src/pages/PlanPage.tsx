@@ -1,6 +1,7 @@
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ColumnSwitch, { type ColumnView } from '../components/ColumnSwitch'
+import { BuFilter, PrincipalFilter, SkuFilter } from '../components/FilterPickers'
 import Icon from '../components/Icon'
 import ModeSwitch from '../components/ModeSwitch'
 import SelectAllButtons from '../components/SelectAllButtons'
@@ -48,12 +49,7 @@ import {
 } from '../lib/mode'
 import {
   buChoices,
-  busLabel,
-  type BuChoice,
-  principalsLabel,
   skuChoices,
-  skusLabel,
-  type SkuChoice,
   readColumns,
   type ColumnGroup,
   demandBars,
@@ -67,7 +63,6 @@ import {
   ROW_CHUNK,
   rowsToDraw,
 } from '../lib/planView'
-import { popoverShift } from '../lib/popover'
 import { ROW_PARAM, useRun } from '../lib/runContext'
 import { runWarnings } from '../lib/runInfo'
 import {
@@ -81,6 +76,7 @@ import {
 import { daysOfHolding, periodLedger, roundLedger } from '../lib/ledger'
 import { qtyFor, readUnit, UNIT_KEY, type Qty, type QtyUnit } from '../lib/units'
 import { usePlanMode } from '../lib/usePlanMode'
+import { usePopover } from '../lib/usePopover'
 import type { City, HoldingPlan, MonthPlan, RunRecord, SkuResult } from '../types'
 import '../styles/plan.css'
 
@@ -385,19 +381,19 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
             )}
           </div>
           <div className="op-filter-row">
-            <PrincipalPicker
+            <PrincipalFilter
               principals={suppliers}
               rowCounts={rowCountBySupplier}
               picked={pickedSuppliers}
               onChange={pickSuppliers}
             />
-            <SkuPicker
+            <SkuFilter
               choices={skuList}
               picked={pickedSkus}
               onChange={setPickedSkus}
               narrowed={pickedSuppliers.length > 0}
             />
-            {hasBu && <BuPicker choices={buList} picked={pickedBus} onChange={setPickedBus} />}
+            {hasBu && <BuFilter choices={buList} picked={pickedBus} onChange={setPickedBus} />}
             {byCity && (
               <div role="group" aria-label="Region" className="toggle-group">
                 {REGIONS.map((r) => (
@@ -608,48 +604,6 @@ function WarningsCell({
 
 // ---- Popovers: the explanation and the Columns menu -------------------------------------------------------------
 
-/** Open state for a popover anchored to a button: Esc closes it (focus back on the button), so does a click outside. */
-function usePopover<T extends HTMLElement = HTMLDivElement>() {
-  const [open, setOpen] = useState(false)
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const popRef = useRef<T>(null)
-  // A popover opens from its button's edge; slide it back if it would run off the window's right or under the sidebar
-  // on the left (the page column starts where the sidebar ends; at 0 on narrow screens, where the bar is on top).
-  useLayoutEffect(() => {
-    const el = popRef.current
-    if (!open || !el) return
-    el.style.translate = ''
-    const margin = 8
-    const pageLeft = document.querySelector('.shell-main')?.getBoundingClientRect().left ?? 0
-    const room = { left: pageLeft + margin, right: document.documentElement.clientWidth - margin }
-    const dx = popoverShift(el.getBoundingClientRect(), room)
-    if (dx !== 0) el.style.translate = `${dx}px 0`
-  }, [open])
-  useEffect(() => {
-    if (!open) return
-    // Capture phase + preventDefault: an open popover takes the Esc first, so the SKU drawer (which ignores an Esc
-    // already handled) stays open.
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
-        e.preventDefault()
-        setOpen(false)
-        buttonRef.current?.focus()
-      }
-    }
-    function onPointer(e: PointerEvent) {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('keydown', onKey, true)
-    document.addEventListener('pointerdown', onPointer)
-    return () => {
-      document.removeEventListener('keydown', onKey, true)
-      document.removeEventListener('pointerdown', onPointer)
-    }
-  }, [open])
-  return { open, setOpen, wrapRef, buttonRef, popRef }
-}
-
 function InfoButton({ mode }: { mode: PlanMode }) {
   const { open, setOpen, wrapRef, buttonRef, popRef } = usePopover()
   const id = useId()
@@ -743,256 +697,6 @@ function ColumnsMenu({
         ))}
         <p className="op-columns-note">With Actual sales or Sales forecast on, their monthly figures replace the mini chart.</p>
       </fieldset>
-    </div>
-  )
-}
-
-/**
- * BU filter, like the principal and SKU ones: a button that opens a checklist of BUs (PG, PDG, and No BU when some
- * SKUs have none). Ticking none shows every BU; a PG + PDG SKU shows under either.
- */
-function BuPicker({
-  choices,
-  picked,
-  onChange,
-}: {
-  choices: BuChoice[]
-  picked: string[]
-  onChange: (picked: string[]) => void
-}) {
-  const { open, setOpen, wrapRef, buttonRef, popRef } = usePopover()
-  const id = useId()
-  const pickedSet = new Set(picked)
-
-  // Keep the picked BUs in list order.
-  function set(next: Set<string>) {
-    onChange(choices.filter((c) => next.has(c.key)).map((c) => c.key))
-  }
-
-  function toggle(key: string, on: boolean) {
-    const next = new Set(pickedSet)
-    if (on) next.add(key)
-    else next.delete(key)
-    set(next)
-  }
-
-  return (
-    <div className="op-pop-wrap" ref={wrapRef}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={picked.length > 0 ? 'op-picker-on' : undefined}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-      >
-        <span className="muted">BU</span> {busLabel(picked)}
-        <Icon name="chevronDown" size={14} />
-      </button>
-      <div ref={popRef} id={id} className="op-pop op-principals op-bus" hidden={!open}>
-        <div className="op-principals-actions">
-          <SelectAllButtons
-            shown={choices.length}
-            selected={choices.filter((c) => pickedSet.has(c.key)).length}
-            onSelect={() => set(new Set(choices.map((c) => c.key)))}
-            onDeselect={() => onChange([])}
-          />
-        </div>
-        <fieldset className="op-principals-list">
-          <legend className="visually-hidden">BUs to show</legend>
-          {choices.map((c) => (
-            <label key={c.key}>
-              <input type="checkbox" checked={pickedSet.has(c.key)} onChange={(e) => toggle(c.key, e.target.checked)} />
-              <span className="op-principals-name">{c.label}</span>
-              <span className="op-principals-count">{c.rows}</span>
-            </label>
-          ))}
-        </fieldset>
-        <p className="op-principals-note">
-          {picked.length === 0 ? 'None ticked: every BU is shown.' : `${picked.length} ticked.`} Numbers are rows in
-          this run.
-        </p>
-      </div>
-    </div>
-  )
-}
-
-/**
- * Principal filter: a button that opens a checklist of principals (with a search box for long lists). Ticking
- * none shows every principal; the table keeps its grouping by principal either way.
- */
-function PrincipalPicker({
-  principals,
-  rowCounts,
-  picked,
-  onChange,
-}: {
-  principals: string[]
-  rowCounts: Map<string, number>
-  picked: string[]
-  onChange: (picked: string[]) => void
-}) {
-  const { open, setOpen, wrapRef, buttonRef, popRef } = usePopover()
-  const [query, setQuery] = useState('')
-  const id = useId()
-  const pickedSet = new Set(picked)
-  const needle = query.trim().toLowerCase()
-  const listed = needle === '' ? principals : principals.filter((p) => p.toLowerCase().includes(needle))
-
-  function toggle(name: string, on: boolean) {
-    const next = new Set(pickedSet)
-    if (on) next.add(name)
-    else next.delete(name)
-    onChange(principals.filter((p) => next.has(p)))
-  }
-
-  function pickListed() {
-    const next = new Set([...pickedSet, ...listed])
-    onChange(principals.filter((p) => next.has(p)))
-  }
-
-  return (
-    <div className="op-pop-wrap" ref={wrapRef}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={picked.length > 0 ? 'op-picker-on' : undefined}
-        aria-expanded={open}
-        aria-controls={id}
-        title={picked.length > 1 ? picked.join(', ') : undefined}
-        onClick={() => setOpen(!open)}
-      >
-        <span className="muted">Principal</span> {principalsLabel(picked)}
-        <Icon name="chevronDown" size={14} />
-      </button>
-      <div ref={popRef} id={id} className="op-pop op-principals" hidden={!open}>
-        <label className="search op-principals-search">
-          <span className="visually-hidden">Find a principal</span>
-          <Icon name="search" color="var(--muted)" />
-          <input type="text" placeholder="Find a principal" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        <div className="op-principals-actions">
-          <SelectAllButtons
-            shown={listed.length}
-            selected={listed.filter((p) => pickedSet.has(p)).length}
-            searching={needle !== ''}
-            onSelect={pickListed}
-            onDeselect={() => onChange(picked.filter((p) => !listed.includes(p)))}
-          />
-        </div>
-        <fieldset className="op-principals-list">
-          <legend className="visually-hidden">Principals to show</legend>
-          {listed.map((p) => (
-            <label key={p}>
-              <input type="checkbox" checked={pickedSet.has(p)} onChange={(e) => toggle(p, e.target.checked)} />
-              <span className="op-principals-name">{p}</span>
-              <span className="op-principals-count">{rowCounts.get(p) ?? 0}</span>
-            </label>
-          ))}
-          {listed.length === 0 && <p className="muted op-principals-none">No principal matches “{query.trim()}”.</p>}
-        </fieldset>
-        <p className="op-principals-note">
-          {picked.length === 0 ? 'None ticked: every principal is shown.' : `${picked.length} ticked.`} Numbers are rows in
-          this run.
-        </p>
-      </div>
-    </div>
-  )
-}
-
-/**
- * SKU filter, like the principal one: a button that opens a checklist of SKUs (description and SAP code), with a
- * search box that matches either. Ticking none shows every SKU; a ticked SKU shows its rows in both regions.
- */
-function SkuPicker({
-  choices,
-  picked,
-  onChange,
-  narrowed,
-}: {
-  choices: SkuChoice[]
-  picked: string[]
-  onChange: (picked: string[]) => void
-  narrowed: boolean // only the picked principals' SKUs are listed
-}) {
-  const { open, setOpen, wrapRef, buttonRef, popRef } = usePopover()
-  const [query, setQuery] = useState('')
-  const id = useId()
-  const pickedSet = new Set(picked)
-  const needle = query.trim().toLowerCase()
-  const listed =
-    needle === ''
-      ? choices
-      : choices.filter((c) => c.code.toLowerCase().includes(needle) || c.description.toLowerCase().includes(needle))
-
-  // Keep the picked codes in list order.
-  function set(next: Set<string>) {
-    onChange(choices.filter((c) => next.has(c.code)).map((c) => c.code))
-  }
-
-  function toggle(code: string, on: boolean) {
-    const next = new Set(pickedSet)
-    if (on) next.add(code)
-    else next.delete(code)
-    set(next)
-  }
-
-  return (
-    <div className="op-pop-wrap" ref={wrapRef}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={picked.length > 0 ? 'op-picker-on' : undefined}
-        aria-expanded={open}
-        aria-controls={id}
-        title={picked.length === 1 ? choices.find((c) => c.code === picked[0])?.description : undefined}
-        onClick={() => setOpen(!open)}
-      >
-        <span className="muted">SKU</span> {skusLabel(picked)}
-        <Icon name="chevronDown" size={14} />
-      </button>
-      <div ref={popRef} id={id} className="op-pop op-principals op-skus" hidden={!open}>
-        <label className="search op-principals-search">
-          <span className="visually-hidden">Find a SKU</span>
-          <Icon name="search" color="var(--muted)" />
-          <input
-            type="text"
-            placeholder="Find a SAP code or description"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <div className="op-principals-actions">
-          <SelectAllButtons
-            shown={listed.length}
-            selected={listed.filter((c) => pickedSet.has(c.code)).length}
-            searching={needle !== ''}
-            onSelect={() => set(new Set([...pickedSet, ...listed.map((c) => c.code)]))}
-            onDeselect={() => {
-              const off = new Set(listed.map((c) => c.code))
-              set(new Set(picked.filter((code) => !off.has(code))))
-            }}
-          />
-        </div>
-        <fieldset className="op-principals-list">
-          <legend className="visually-hidden">SKUs to show</legend>
-          {listed.map((c) => (
-            <label key={c.code} title={c.supplier}>
-              <input type="checkbox" checked={pickedSet.has(c.code)} onChange={(e) => toggle(c.code, e.target.checked)} />
-              <span className="op-skus-code">{c.code}</span>
-              <span className="op-principals-name" title={c.description}>
-                {c.description}
-              </span>
-              <span className="op-principals-count">{c.rows}</span>
-            </label>
-          ))}
-          {listed.length === 0 && <p className="muted op-principals-none">No SKU matches “{query.trim()}”.</p>}
-        </fieldset>
-        <p className="op-principals-note">
-          {picked.length === 0 ? 'None ticked: every SKU is shown.' : `${picked.length} ticked.`}
-          {narrowed ? ' Only the picked principals’ SKUs are listed.' : ''} Numbers are rows in this run.
-        </p>
-      </div>
     </div>
   )
 }

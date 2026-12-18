@@ -56,9 +56,10 @@
   border-bottom: 1px solid var(--line);
 }
 
-.st-search {
-  flex: 1 1 220px;
-  max-width: 300px;
+.st-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .st-filters {
@@ -118,11 +119,24 @@
   vertical-align: bottom;
 }
 
-.st-table thead th:nth-child(n + 2) {
+/* SAP code, SKU name, Principal, BU, then the four settings */
+.st-table thead th:nth-child(1) {
+  width: 104px;
+}
+
+.st-table thead th:nth-child(3) {
+  width: 130px;
+}
+
+.st-table thead th:nth-child(4) {
+  width: 72px;
+}
+
+.st-table thead th:nth-child(n + 5) {
   width: 108px;
 }
 
-.st-table thead th:nth-child(5) {
+.st-table thead th:nth-child(8) {
   width: 140px;
 }
 
@@ -283,8 +297,18 @@
   color: var(--danger);
 }
 
-.st-table td.st-skus {
+.st-table td.st-code {
+  padding-top: 20px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.st-table td.st-principal,
+.st-table td.st-bu {
   padding-top: 19px;
+  font-size: 13px;
   color: var(--text-2);
 }
 

@@ -1,5 +1,6 @@
 import { fmtCycle, fmtDate, fmtMonths, fmtQty } from './format'
-import type { SettingField, SupplierSettings, SupplierSettingView } from '../types'
+import type { SkuChoice } from './planView'
+import type { SettingField, SettingsLogEntry, SkuSettings, SkuSettingView } from '../types'
 
 export const HOLDING_MIN = 15 // days (half a month)
 export const HOLDING_MAX = 720 // days (24 months)
@@ -74,7 +75,7 @@ export function validateLeadTime(text: string): Parsed {
   return { value, error: null }
 }
 
-export type EditedSettings = Omit<SupplierSettings, 'supplier' | 'moq' | 'order_cycle_weeks'> & {
+export type EditedSettings = Omit<SkuSettings, 'sap_code' | 'moq' | 'order_cycle_weeks'> & {
   moq: number
   order_cycle_weeks: number
 }
@@ -83,7 +84,7 @@ export type SettingInput = 'holding' | 'moq' | 'lead' | 'cycle'
 
 /**
  * How one settings input is shown: plain; edited (differs from the saved value, "was X" under it); missing (holding
- * left blank, so the principal's SKUs are not calculated); invalid (the validation error under it).
+ * left blank, so the SKU is not calculated); invalid (the validation error under it).
  */
 export type FieldState = 'plain' | 'edited' | 'missing' | 'invalid'
 
@@ -102,13 +103,13 @@ export function savedValueText(input: SettingInput, value: number | null): strin
 
 /**
  * The state and hint of one input. `saved` is the value loaded from the server, `parsed` the validated draft, and
- * `skuCount` the principal's SKUs in the latest run (all of them are blocked while its holding is not set).
+ * `inPlan` whether the SKU is in the latest plan (where it gets no orders while its holding is not set).
  */
-export function settingFieldView(input: SettingInput, saved: number | null, parsed: Parsed, skuCount: number): FieldView {
+export function settingFieldView(input: SettingInput, saved: number | null, parsed: Parsed, inPlan: boolean): FieldView {
   if (parsed.error) return { state: 'invalid', changed: true, hint: parsed.error }
   const changed = parsed.value !== saved
   if (input === 'holding' && parsed.value === null) {
-    const required = skuCount > 0 ? `Required: ${skuCount} SKU${skuCount === 1 ? '' : 's'} blocked` : 'Required'
+    const required = inPlan ? 'Required: no orders until set' : 'Required'
     return { state: 'missing', changed, hint: changed ? `was ${savedValueText(input, saved)} · ${required}` : required }
   }
   if (changed) return { state: 'edited', changed, hint: `was ${savedValueText(input, saved)}` }
@@ -117,28 +118,71 @@ export function settingFieldView(input: SettingInput, saved: number | null, pars
 
 export type SettingsFilter = 'all' | 'missing' | 'edited'
 
-/** Principals with no holding first (their SKUs are blocked), otherwise in the order given. */
+/** SKUs with no holding first (they get no orders), otherwise in the order given. */
 export function missingHoldingFirst<T extends { holding_days: number | null }>(rows: T[]): T[] {
   return [...rows.filter((r) => r.holding_days === null), ...rows.filter((r) => r.holding_days !== null)]
 }
 
+/** The Principal, SKU and BU filters' ticks; none ticked in one means everything passes it. */
+export interface SettingsPicks {
+  principals: string[]
+  skus: string[]
+  bus: string[] // "PG", "PDG", "NONE" (no BU)
+}
+
 /**
- * The rows to show: name search (case-insensitive) and the All / Holding missing / Edited filter. "Holding missing"
- * goes by the saved holding, so a row does not disappear while its holding is being typed in.
+ * The rows to show: the picked principals, SKUs and BUs (a PG + PDG SKU shows under either), then All / Holding not
+ * set / Edited. "Holding not set" goes by the saved holding, so a row does not disappear while its holding is typed in.
  */
-export function filterSettingsRows<T extends { supplier: string; holding_days: number | null }>(
+export function filterSettingsRows<T extends Pick<SkuSettingView, 'sap_code' | 'supplier' | 'bu' | 'holding_days'>>(
   rows: T[],
-  query: string,
+  picks: SettingsPicks,
   filter: SettingsFilter,
   edited: ReadonlySet<string>,
 ): T[] {
-  const q = query.trim().toLowerCase()
+  const principals = new Set(picks.principals)
+  const skus = new Set(picks.skus)
+  const bus = new Set(picks.bus)
   return rows.filter((r) => {
-    if (q && !r.supplier.toLowerCase().includes(q)) return false
+    if (principals.size > 0 && !principals.has(r.supplier ?? '')) return false
+    if (skus.size > 0 && !skus.has(r.sap_code)) return false
+    if (bus.size > 0 && !(r.bu ? r.bu.split(' + ') : ['NONE']).some((b) => bus.has(b))) return false
     if (filter === 'missing') return r.holding_days === null
-    if (filter === 'edited') return edited.has(r.supplier)
+    if (filter === 'edited') return edited.has(r.sap_code)
     return true
   })
+}
+
+/** The Principal filter's list (by name) and how many SKUs each has. SKUs with no known principal are left out. */
+export function settingsPrincipals(rows: Pick<SkuSettingView, 'supplier'>[]): {
+  principals: string[]
+  counts: Map<string, number>
+} {
+  const counts = new Map<string, number>()
+  for (const r of rows) if (r.supplier) counts.set(r.supplier, (counts.get(r.supplier) ?? 0) + 1)
+  return { principals: [...counts.keys()].sort((a, b) => a.localeCompare(b)), counts }
+}
+
+/** The SKU filter's list, by principal then name (unknown ones first); with principals picked, only theirs. */
+export function settingsSkuChoices(rows: SkuSettingView[], principals: string[]): SkuChoice[] {
+  const only = new Set(principals)
+  return rows
+    .filter((r) => only.size === 0 || only.has(r.supplier ?? ''))
+    .map((r) => ({ code: r.sap_code, description: r.description ?? '', supplier: r.supplier ?? '', rows: 1 }))
+    .sort(
+      (a, b) =>
+        a.supplier.localeCompare(b.supplier) ||
+        a.description.localeCompare(b.description) ||
+        a.code.localeCompare(b.code),
+    )
+}
+
+/** Who a change-log line is about: "<SKU name> (<SAP code>)", or "Principal <name>" for a line from before settings
+ * were per SKU. `names` maps SAP codes to SKU names; a SKU with no known name shows its code. */
+export function logSubject(e: Pick<SettingsLogEntry, 'sap_code' | 'supplier'>, names: ReadonlyMap<string, string>): string {
+  if (e.sap_code === null) return `Principal ${e.supplier}`
+  const name = names.get(e.sap_code)
+  return name ? `${name} (${e.sap_code})` : e.sap_code
 }
 
 const SHORT_FIELD: Record<SettingField, string> = {
@@ -183,12 +227,22 @@ export function groupLogByDay<T extends { changed_at: string }>(
   return groups
 }
 
-/** A principal's settings as they were before any were saved: what a new principal starts from. */
-function unsaved(supplier: string): SupplierSettingView {
-  return { supplier, holding_days: null, moq: 0, lead_time_days: null, order_cycle_weeks: 4, sku_count: 0, saved: false }
+/** A SKU's settings as they were before any were saved: what a SKU new from a file starts from. */
+function unsaved(sap_code: string): SkuSettingView {
+  return {
+    sap_code,
+    description: null,
+    supplier: null,
+    bu: null,
+    holding_days: null,
+    moq: 0,
+    lead_time_days: null,
+    order_cycle_weeks: 4,
+    saved: false,
+  }
 }
 
-function sameSettings(a: SupplierSettings, b: SupplierSettings): boolean {
+function sameSettings(a: Omit<SkuSettings, 'sap_code'>, b: Omit<SkuSettings, 'sap_code'>): boolean {
   return (
     a.holding_days === b.holding_days &&
     (a.moq ?? 0) === (b.moq ?? 0) &&
@@ -198,47 +252,39 @@ function sameSettings(a: SupplierSettings, b: SupplierSettings): boolean {
 }
 
 /**
- * A settings file read for review: the rows with any principal not listed yet added (unsaved, nothing set, so its
- * values show as changes), the principals whose values the file changes (in file order) and those it adds.
- * Principals the file leaves out are left as they are.
+ * A settings file read for review: the rows with any SKU not listed yet added (unsaved, nothing set, so its values
+ * show as changes), the SKUs whose values the file changes (in file order) and those it adds. SKUs the file leaves
+ * out are left as they are.
  */
 export function mergeImport(
-  rows: SupplierSettingView[],
-  imported: SupplierSettings[],
-): { rows: SupplierSettingView[]; changed: string[]; added: string[] } {
-  const listed = new Map(rows.map((r) => [r.supplier, r]))
-  const added = imported.filter((s) => !listed.has(s.supplier)).map((s) => s.supplier)
+  rows: SkuSettingView[],
+  imported: SkuSettings[],
+): { rows: SkuSettingView[]; changed: string[]; added: string[] } {
+  const listed = new Map(rows.map((r) => [r.sap_code, r]))
+  const added = imported.filter((s) => !listed.has(s.sap_code)).map((s) => s.sap_code)
   const changed = imported.filter((s) => {
-    const row = listed.get(s.supplier)
+    const row = listed.get(s.sap_code)
     return !row || !sameSettings(row, s)
   })
   return {
     rows: added.length === 0 ? rows : [...rows, ...added.map(unsaved)],
-    changed: changed.map((s) => s.supplier),
+    changed: changed.map((s) => s.sap_code),
     added,
   }
 }
 
 /**
- * The suppliers whose edited holding, MOQ, lead time or order cycle differs from the loaded values, as full rows to save.
+ * The SKUs whose edited holding, MOQ, lead time or order cycle differs from the loaded values, as full rows to save.
  * Values are compared as parsed numbers; a cleared holding or lead time is included as null.
  */
-export function changedSettings(
-  original: SupplierSettingView[],
-  edited: Record<string, EditedSettings>,
-): SupplierSettings[] {
-  const out: SupplierSettings[] = []
+export function changedSettings(original: SkuSettingView[], edited: Record<string, EditedSettings>): SkuSettings[] {
+  const out: SkuSettings[] = []
   for (const o of original) {
-    const e = edited[o.supplier]
+    const e = edited[o.sap_code]
     if (!e) continue
-    if (
-      e.holding_days !== o.holding_days ||
-      e.moq !== o.moq ||
-      e.lead_time_days !== o.lead_time_days ||
-      e.order_cycle_weeks !== o.order_cycle_weeks
-    ) {
+    if (!sameSettings(e, o)) {
       out.push({
-        supplier: o.supplier,
+        sap_code: o.sap_code,
         holding_days: e.holding_days,
         moq: e.moq,
         lead_time_days: e.lead_time_days,

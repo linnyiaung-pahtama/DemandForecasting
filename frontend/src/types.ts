@@ -221,8 +221,10 @@ export interface DemandWeek {
 
 export type City = 'YGN' | 'MDY'
 
-export interface SupplierSettings {
-  supplier: string
+/** One SKU's settings (both regions). Plans saved while settings were per principal come with them spread onto the
+ * principal's SKUs. */
+export interface SkuSettings {
+  sap_code: string
   holding_days: number | null
   moq: number | null // null only in runs saved before MOQ moved to supplier settings
   lead_time_days: number | null
@@ -238,11 +240,12 @@ export type SettingField =
   | 'order_cycle_weeks'
   | 'holding_months'
   | 'order_cycle_months'
-  | 'deleted' // a principal's saved settings removed; old_value is the holding it had
+  | 'deleted' // a SKU's saved settings removed; old_value is the holding it had
 
 export interface SettingsLogEntry {
   id: number
-  supplier: string
+  supplier: string // the SKU's principal when it was saved ('' if unknown); the principal itself on old lines
+  sap_code: string | null // null on lines written while settings were per principal
   field: SettingField
   old_value: number | null
   new_value: number | null
@@ -255,8 +258,9 @@ export interface HoldingPlan {
   forecast_months: string[] // the 3 used
   plan_months: string[] // the 12 months of the 12-month plan; empty for runs saved before it
   skus: SkuResult[]
-  settings_used: SupplierSettings[]
-  blocked_suppliers: string[]
+  settings_used: SkuSettings[]
+  blocked_suppliers: string[] // principals whose every SKU has no holding
+  blocked_skus?: string[] // SAP codes with no holding (missing only from servers before SKU settings)
   counts: Record<string, number> // TO_ORDER, NO_ORDER_NEEDED, HOLDING_NOT_SET, NO_DEMAND_DATA, ZERO_FORECAST
   plan_counts: Record<string, number> | null // the same keys by order-plan status; null for older runs
 }
@@ -285,7 +289,7 @@ export interface RunRecord extends RunListItem {
   edit_count?: number
   edit_log?: EditLogEntry[]
   version?: PlanVersion
-  // Principals whose settings changed since the plan was calculated; empty once submitted. Recalculate to use them.
+  // SAP codes whose settings changed since the plan was calculated; empty once submitted. Recalculate to use them.
   settings_changed?: string[]
   // The other plan for this plan date that is submitted; null if none (or this one is). Only one per date is.
   date_submitted_by?: number | null
@@ -316,34 +320,33 @@ export interface EditLogEntry {
 
 export interface SupplierSummary {
   supplier: string
-  holding_days: number | null
   sku_count: number
   skus_to_order: number
   total_order_qty: number
   blocked_skus: number
   no_demand_skus: number
   zero_forecast_skus: number
-  moq: number | null // from the plan's settings; null for runs saved before supplier MOQ/lead time
-  lead_time_days: number | null
   monthly_order_qty: number[] | null // per plan month; null for runs saved before the 12-month plan
   twelve_month_total: number | null
-  // The order plan's figures; null for older runs. Monthly totals are also null for a principal whose holding
-  // is not set, and null in months without an order date.
-  order_cycle_weeks: number | null
+  // The order plan's figures; null for older runs. Monthly totals are also null when none of the principal's SKUs
+  // has holding set, and null in months without an order date.
   plan_skus_to_order: number | null
   plan_total_order_qty: number | null
   plan_monthly_order_qty: (number | null)[] | null
   plan_twelve_month_total: number | null
 }
 
-export interface SupplierSettingView {
-  supplier: string
+/** A row of SKU settings: the SKU's saved values, or the defaults for a SKU in the latest plan with nothing saved. */
+export interface SkuSettingView {
+  sap_code: string
+  description: string | null // from the latest plan the SKU is in; null when no plan has it
+  supplier: string | null
+  bu: string | null
   holding_days: number | null
   moq: number
   lead_time_days: number | null
   order_cycle_weeks: number
-  sku_count: number
-  saved: boolean // has saved settings (one only in the latest plan shows the defaults until saved)
+  saved: boolean // has saved settings
 }
 
 export type POStatus = 'Draft' | 'Approved' | 'Sent to principal' | 'Received' | 'Cancelled'

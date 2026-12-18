@@ -11,19 +11,24 @@ import {
   SETTINGS_SAMPLE_URL,
   SETTINGS_TEMPLATE_URL,
 } from '../api'
+import { BuFilter, PrincipalFilter, SkuFilter } from '../components/FilterPickers'
 import Icon from '../components/Icon'
 import { fmtCycle, fmtQty, fmtTime } from '../lib/format'
+import { buChoices } from '../lib/planView'
 import {
   changedSettings,
   filterSettingsRows,
   groupLogByDay,
   logFieldLabel,
+  logSubject,
   logValue,
   mergeImport,
   missingHoldingFirst,
   ORDER_CYCLE_MAX,
   ORDER_CYCLE_MIN,
   settingFieldView,
+  settingsPrincipals,
+  settingsSkuChoices,
   validateHolding,
   validateLeadTime,
   validateMoq,
@@ -32,8 +37,9 @@ import {
   type FieldView,
   type Parsed,
   type SettingsFilter,
+  type SettingsPicks,
 } from '../lib/settings'
-import type { SettingsLogEntry, SupplierSettings, SupplierSettingView } from '../types'
+import type { SettingsLogEntry, SkuSettings, SkuSettingView } from '../types'
 import '../styles/settings.css'
 
 interface Draft {
@@ -52,7 +58,7 @@ interface Checks {
 
 type Views = Record<keyof Draft, FieldView>
 
-function toDraft(r: SupplierSettings): Draft {
+function toDraft(r: SkuSettings): Draft {
   return {
     holding: r.holding_days === null ? '' : String(r.holding_days),
     moq: String(r.moq ?? 0),
@@ -61,10 +67,12 @@ function toDraft(r: SupplierSettings): Draft {
   }
 }
 
+const SKU_COUNT_NOTE = 'Numbers are SKUs.'
+
 const CYCLE_OPTIONS = Array.from({ length: ORDER_CYCLE_MAX - ORDER_CYCLE_MIN + 1 }, (_, i) => ORDER_CYCLE_MIN + i)
 
 /** The three number inputs of a row, in column order. */
-const NUMBER_INPUTS: { key: 'holding' | 'moq' | 'lead'; label: (supplier: string) => string }[] = [
+const NUMBER_INPUTS: { key: 'holding' | 'moq' | 'lead'; label: (sku: string) => string }[] = [
   { key: 'holding', label: (s) => `Holding days for ${s}` },
   { key: 'moq', label: (s) => `MOQ cartons for ${s}` },
   { key: 'lead', label: (s) => `Lead time days for ${s}` },
@@ -88,23 +96,35 @@ function localToday(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** The note under a principal's name, from its saved settings. */
-function rowNote(r: SupplierSettingView, added: boolean): { text: string; danger: boolean } | null {
-  if (added) return { text: 'New from the file: not in the latest plan', danger: false }
+/** A SKU as buttons and inputs name it: "Milk 1L (3102111001)", or the SAP code alone when no plan has the SKU. */
+function skuLabel(r: Pick<SkuSettingView, 'sap_code' | 'description'>): string {
+  return r.description ? `${r.description} (${r.sap_code})` : r.sap_code
+}
+
+/** The SKU is in a plan (so it has a name, and gets no orders while its holding is not set). */
+function inPlan(r: SkuSettingView): boolean {
+  return r.description !== null
+}
+
+/** The note under a SKU's name, from its saved settings. */
+function rowNote(r: SkuSettingView, added: boolean): { text: string; danger: boolean } | null {
+  if (added) return { text: 'New from the file: not in any plan', danger: false }
   if (r.holding_days === null && r.lead_time_days === null) return { text: 'Holding and lead time not set', danger: true }
   if (r.holding_days === null) return { text: 'Holding not set', danger: true }
   if (r.lead_time_days === null) return { text: 'Lead time not set: no next calculation date', danger: false }
-  if (r.sku_count === 0) return { text: 'Not in the latest plan', danger: false }
+  if (!inPlan(r)) return { text: 'Not in any plan', danger: false }
   return null
 }
+
+const NO_PICKS: SettingsPicks = { principals: [], skus: [], bus: [] }
 
 export default function SettingsPage() {
   const idBase = useId()
   const fileInput = useRef<HTMLInputElement>(null)
-  const [rows, setRows] = useState<SupplierSettingView[] | null>(null)
+  const [rows, setRows] = useState<SkuSettingView[] | null>(null)
   // Only the rows being edited have a draft; the rest show their saved values.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
-  // Principals the imported file added that are not saved yet: they leave the list if their edit is cancelled.
+  // SKUs the imported file added that are not saved yet: they leave the list if their edit is cancelled.
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set())
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -115,7 +135,7 @@ export default function SettingsPage() {
   const [reading, setReading] = useState(false)
   const [log, setLog] = useState<SettingsLogEntry[] | null>(null)
   const [logError, setLogError] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
+  const [picks, setPicks] = useState<SettingsPicks>(NO_PICKS)
   const [filter, setFilter] = useState<SettingsFilter>('all')
 
   useEffect(() => {
@@ -142,8 +162,8 @@ export default function SettingsPage() {
   // Drafts stay as text so a half-typed value like "1." is not rewritten under the cursor.
   const checks = useMemo(() => {
     const out: Record<string, Checks> = {}
-    for (const [supplier, d] of Object.entries(drafts)) {
-      out[supplier] = {
+    for (const [code, d] of Object.entries(drafts)) {
+      out[code] = {
         holding: validateHolding(d.holding),
         moq: validateMoq(d.moq),
         lead: validateLeadTime(d.lead),
@@ -156,29 +176,29 @@ export default function SettingsPage() {
   const views = useMemo(() => {
     const out: Record<string, Views> = {}
     for (const r of rows ?? []) {
-      const c = checks[r.supplier]
+      const c = checks[r.sap_code]
       if (!c) continue
-      out[r.supplier] = {
-        holding: settingFieldView('holding', r.holding_days, c.holding, r.sku_count),
-        moq: settingFieldView('moq', r.moq, c.moq, r.sku_count),
-        lead: settingFieldView('lead', r.lead_time_days, c.lead, r.sku_count),
-        cycle: settingFieldView('cycle', r.order_cycle_weeks, c.cycle, r.sku_count),
+      out[r.sap_code] = {
+        holding: settingFieldView('holding', r.holding_days, c.holding, inPlan(r)),
+        moq: settingFieldView('moq', r.moq, c.moq, inPlan(r)),
+        lead: settingFieldView('lead', r.lead_time_days, c.lead, inPlan(r)),
+        cycle: settingFieldView('cycle', r.order_cycle_weeks, c.cycle, inPlan(r)),
       }
     }
     return out
   }, [rows, checks])
 
-  const hasError = (supplier: string) => {
-    const c = checks[supplier]
+  const hasError = (code: string) => {
+    const c = checks[code]
     return !!c && !!(c.holding.error || c.moq.error || c.lead.error || c.cycle.error)
   }
   const hasErrors = Object.keys(checks).some(hasError)
 
   const changes = useMemo(() => {
     const edited: Record<string, EditedSettings> = {}
-    for (const [supplier, c] of Object.entries(checks)) {
+    for (const [code, c] of Object.entries(checks)) {
       if (!c.holding.error && !c.moq.error && !c.lead.error && c.moq.value !== null && c.cycle.value !== null) {
-        edited[supplier] = {
+        edited[code] = {
           holding_days: c.holding.value,
           moq: c.moq.value,
           lead_time_days: c.lead.value,
@@ -193,9 +213,9 @@ export default function SettingsPage() {
     const set = new Set<string>()
     let changed = 0
     let errors = 0
-    for (const [supplier, v] of Object.entries(views)) {
+    for (const [code, v] of Object.entries(views)) {
       const fields = [v.holding, v.moq, v.lead, v.cycle]
-      if (fields.some((f) => f.changed)) set.add(supplier)
+      if (fields.some((f) => f.changed)) set.add(code)
       changed += fields.filter((f) => f.changed && f.state !== 'invalid').length
       errors += fields.filter((f) => f.state === 'invalid').length
     }
@@ -203,29 +223,38 @@ export default function SettingsPage() {
   }, [views])
 
   const ordered = useMemo(() => missingHoldingFirst(rows ?? []), [rows])
-  const shown = useMemo(() => filterSettingsRows(ordered, query, filter, editedSet), [ordered, query, filter, editedSet])
+  const shown = useMemo(() => filterSettingsRows(ordered, picks, filter, editedSet), [ordered, picks, filter, editedSet])
+  const principalList = useMemo(() => settingsPrincipals(rows ?? []), [rows])
+  const skuList = useMemo(() => settingsSkuChoices(rows ?? [], picks.principals), [rows, picks.principals])
+  const buList = useMemo(() => buChoices(rows ?? []), [rows])
+  const names = useMemo(
+    () => new Map((rows ?? []).flatMap((r) => (r.description ? [[r.sap_code, r.description] as const] : []))),
+    [rows],
+  )
+  const labels = useMemo(() => new Map((rows ?? []).map((r) => [r.sap_code, skuLabel(r)])), [rows])
+  const nameOf = (code: string) => labels.get(code) ?? code
   const missingCount = ordered.filter((r) => r.holding_days === null).length
   const openCount = Object.keys(drafts).length
   const logDays = useMemo(() => groupLogByDay(log ?? [], localToday()), [log])
 
-  function edit(supplier: string, field: keyof Draft, value: string) {
-    setDrafts((prev) => ({ ...prev, [supplier]: { ...prev[supplier], [field]: value } }))
+  function edit(code: string, field: keyof Draft, value: string) {
+    setDrafts((prev) => ({ ...prev, [code]: { ...prev[code], [field]: value } }))
     setStatus(null)
   }
 
-  function open(r: SupplierSettingView) {
-    setDrafts((prev) => ({ ...prev, [r.supplier]: toDraft(r) }))
+  function open(r: SkuSettingView) {
+    setDrafts((prev) => ({ ...prev, [r.sap_code]: toDraft(r) }))
     setConfirmDelete(null)
     setStatus(null)
   }
 
-  /** Close the given rows' edits; principals the file added and never saved leave the list. */
-  function close(suppliers: string[]) {
-    const gone = new Set(suppliers)
+  /** Close the given rows' edits; SKUs the file added and never saved leave the list. */
+  function close(codes: string[]) {
+    const gone = new Set(codes)
     setDrafts((prev) => Object.fromEntries(Object.entries(prev).filter(([s]) => !gone.has(s))))
-    const unsaved = suppliers.filter((s) => added.has(s))
+    const unsaved = codes.filter((s) => added.has(s))
     if (unsaved.length > 0) {
-      setRows((prev) => (prev ? prev.filter((r) => !unsaved.includes(r.supplier)) : prev))
+      setRows((prev) => (prev ? prev.filter((r) => !unsaved.includes(r.sap_code)) : prev))
       setAdded((prev) => new Set([...prev].filter((s) => !gone.has(s))))
     }
   }
@@ -246,12 +275,12 @@ export default function SettingsPage() {
   }
 
   /** Save the given rows' changes (all open rows when none are named) and close those rows. */
-  async function save(suppliers?: string[]) {
-    const names = suppliers ?? Object.keys(drafts)
-    if (!rows || names.some(hasError)) return
-    const items = changes.filter((c) => names.includes(c.supplier))
+  async function save(only?: string[]) {
+    const codes = only ?? Object.keys(drafts)
+    if (!rows || codes.some(hasError)) return
+    const items = changes.filter((c) => codes.includes(c.sap_code))
     if (items.length === 0) {
-      close(names)
+      close(codes)
       return
     }
     setBusy('Saving…')
@@ -260,34 +289,34 @@ export default function SettingsPage() {
     try {
       // Only the settings: no plan is recalculated. A plan uses them once recalculated, and a new plan from the start.
       const fresh = await saveSettings(items)
-      const gone = new Set(names)
-      // Principals the file added that are still open stay listed until they are saved or cancelled.
-      setRows([...fresh, ...rows.filter((r) => added.has(r.supplier) && !gone.has(r.supplier))])
+      const gone = new Set(codes)
+      // SKUs the file added that are still open stay listed until they are saved or cancelled.
+      setRows([...fresh, ...rows.filter((r) => added.has(r.sap_code) && !gone.has(r.sap_code))])
       setDrafts((prev) => Object.fromEntries(Object.entries(prev).filter(([s]) => !gone.has(s))))
       setAdded((prev) => new Set([...prev].filter((s) => !gone.has(s))))
       setStatus(
-        `Saved ${items.length === 1 ? items[0].supplier : plural(items.length, 'principal', 'principals')}. ` +
+        `Saved ${items.length === 1 ? nameOf(items[0].sap_code) : plural(items.length, 'SKU', 'SKUs')}. ` +
           'Plans keep their numbers until you recalculate them; new plans use these settings.',
       )
-      if (!suppliers) setFileNote(null)
+      if (!only) setFileNote(null)
       await refreshLog()
     } catch (err) {
-      // A 422 detail already names the supplier, so it is shown as is.
+      // A 422 detail already names the SKU, so it is shown as is.
       setSaveError(errorText(err))
     } finally {
       setBusy(null)
     }
   }
 
-  async function remove(supplier: string) {
+  async function remove(code: string) {
     setBusy('Deleting…')
     setSaveError(null)
     setStatus(null)
     try {
-      const fresh = await deleteSettings(supplier)
-      setRows([...fresh, ...(rows ?? []).filter((r) => added.has(r.supplier))])
+      const fresh = await deleteSettings(code)
+      setRows([...fresh, ...(rows ?? []).filter((r) => added.has(r.sap_code))])
       setConfirmDelete(null)
-      setStatus(`Deleted ${supplier}'s settings.`)
+      setStatus(`Deleted ${nameOf(code)}'s settings.`)
       await refreshLog()
     } catch (err) {
       setSaveError(errorText(err))
@@ -306,10 +335,10 @@ export default function SettingsPage() {
       const merged = mergeImport(rows, imported)
       setRows(merged.rows)
       setAdded((prev) => new Set([...prev, ...merged.added]))
-      const bySupplier = new Map(imported.map((s) => [s.supplier, s]))
+      const byCode = new Map(imported.map((s) => [s.sap_code, s]))
       setDrafts((prev) => {
         const next = { ...prev }
-        for (const name of merged.changed) next[name] = toDraft(bySupplier.get(name)!)
+        for (const code of merged.changed) next[code] = toDraft(byCode.get(code)!)
         return next
       })
       setConfirmDelete(null)
@@ -320,7 +349,7 @@ export default function SettingsPage() {
         setFileNote({
           kind: 'ok',
           text:
-            `${file.name}: ${plural(merged.changed.length, 'principal', 'principals')} to change${newOnes}, open below. ` +
+            `${file.name}: ${plural(merged.changed.length, 'SKU', 'SKUs')} to change${newOnes}, open below. ` +
             'Check them, then save. Nothing is saved yet.',
         })
         setFilter('edited')
@@ -334,23 +363,22 @@ export default function SettingsPage() {
   }
 
   const intro =
-    'Holding, MOQ, lead time and order cycle per principal. Saving changes no plan: new plans use these settings, ' +
+    'Holding, MOQ, lead time and order cycle per SKU. Saving changes no plan: new plans use these settings, ' +
     'and a plan already made uses them once you recalculate it.'
 
   return (
     <>
       <div className="page-title">
-        <h1>Principal settings</h1>
+        <h1>SKU settings</h1>
         <p>{intro}</p>
         <details className="st-how">
           <summary>How these settings are used</summary>
           <p>
-            Holding is how many days of stock to keep for each principal: buffer = average monthly sales ÷ 30 × holding
-            days, and each order covers the buffer plus the sales until the next order. An order above 0 but below the
-            principal's MOQ is raised to the MOQ; the MOQ applies to each SKU of the principal on its own (0 = no
-            minimum). Lead time only sets the next calculation date. Order cycle is how often each principal is ordered
-            from, in weeks: 4 means one order every four weeks from the plan date (4 is the default until you enter a
-            principal's cycle).
+            Holding is how many days of stock to keep of each SKU: buffer = average monthly sales ÷ 30 × holding days,
+            and each order covers the buffer plus the sales until the next order. An order above 0 but below the SKU's
+            MOQ is raised to the MOQ (0 = no minimum). Lead time only sets the next calculation date. Order cycle is how
+            often the SKU is ordered, in weeks: 4 means one order every four weeks from the plan date (4 is the default
+            until you enter a SKU's cycle). A SKU with no holding gets no orders.
           </p>
         </details>
       </div>
@@ -368,16 +396,28 @@ export default function SettingsPage() {
           ) : (
             <>
               <div className="st-toolbar">
-                <label className="search st-search">
-                  <span className="visually-hidden">Search principals</span>
-                  <Icon name="search" color="var(--muted)" />
-                  <input
-                    type="search"
-                    placeholder="Search principals"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                <div className="st-pickers">
+                  <PrincipalFilter
+                    principals={principalList.principals}
+                    rowCounts={principalList.counts}
+                    picked={picks.principals}
+                    onChange={(principals) => setPicks((p) => ({ ...p, principals }))}
+                    countNote={SKU_COUNT_NOTE}
                   />
-                </label>
+                  <SkuFilter
+                    choices={skuList}
+                    picked={picks.skus}
+                    onChange={(skus) => setPicks((p) => ({ ...p, skus }))}
+                    narrowed={picks.principals.length > 0}
+                    countNote=""
+                  />
+                  <BuFilter
+                    choices={buList}
+                    picked={picks.bus}
+                    onChange={(bus) => setPicks((p) => ({ ...p, bus }))}
+                    countNote={SKU_COUNT_NOTE}
+                  />
+                </div>
                 <div role="group" aria-label="Show" className="st-filters">
                   <button
                     type="button"
@@ -393,7 +433,7 @@ export default function SettingsPage() {
                     aria-pressed={filter === 'missing'}
                     onClick={() => setFilter('missing')}
                   >
-                    Holding missing <span className="st-filter-count">{missingCount}</span>
+                    Holding not set <span className="st-filter-count">{missingCount}</span>
                   </button>
                   <button
                     type="button"
@@ -418,7 +458,7 @@ export default function SettingsPage() {
                     type="file"
                     accept=".xlsx"
                     hidden
-                    aria-label="Principal settings Excel file"
+                    aria-label="SKU settings Excel file"
                     onChange={(e) => {
                       const file = e.target.files?.[0]
                       if (file) void onFile(file)
@@ -429,7 +469,7 @@ export default function SettingsPage() {
                       Template
                     </a>
                     {' · '}
-                    <a href={SETTINGS_SAMPLE_URL} download aria-label="Principal settings sample">
+                    <a href={SETTINGS_SAMPLE_URL} download aria-label="SKU settings sample">
                       Sample
                     </a>
                   </span>
@@ -446,14 +486,17 @@ export default function SettingsPage() {
 
               {rows.length === 0 ? (
                 <p className="st-empty muted">
-                  No principals yet. They appear here after you <Link to="/">make a plan</Link>, or import a settings file.
+                  No SKUs yet. They appear here after you <Link to="/">make a plan</Link>, or import a settings file.
                 </p>
               ) : (
                 <div className="st-table-wrap">
                   <table className="st-table">
                     <thead>
                       <tr>
+                        <th scope="col">SAP code</th>
+                        <th scope="col">SKU name</th>
                         <th scope="col">Principal</th>
+                        <th scope="col">BU</th>
                         <th scope="col">Holding (days)</th>
                         <th scope="col">MOQ (cartons)</th>
                         <th scope="col">Lead time (days)</th>
@@ -466,18 +509,19 @@ export default function SettingsPage() {
                     <tbody>
                       {shown.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="st-no-match muted">
+                          <td colSpan={9} className="st-no-match muted">
                             {filter === 'edited' && editedSet.size === 0
-                              ? 'No edited principals.'
+                              ? 'No edited SKUs.'
                               : filter === 'missing' && missingCount === 0
-                                ? 'Every principal has a holding.'
-                                : 'No principals match the search.'}
+                                ? 'Every SKU has a holding.'
+                                : 'No SKUs match the filters.'}
                           </td>
                         </tr>
                       )}
                       {shown.map((r) => {
-                        const d = drafts[r.supplier]
-                        const isAdded = added.has(r.supplier)
+                        const d = drafts[r.sap_code]
+                        const isAdded = added.has(r.sap_code)
+                        const label = skuLabel(r)
                         const note = rowNote(r, isAdded)
                         const rowClass = [
                           r.holding_days === null && !d ? 'st-row-missing' : '',
@@ -486,19 +530,23 @@ export default function SettingsPage() {
                           .filter(Boolean)
                           .join(' ')
                         return (
-                          <tr key={r.supplier} className={rowClass || undefined}>
+                          <tr key={r.sap_code} className={rowClass || undefined}>
+                            <td className="st-code">{r.sap_code}</td>
                             <th scope="row" className="st-name">
-                              <strong>{r.supplier}</strong>
+                              <strong>{r.description ?? <span className="muted">Not in any plan</span>}</strong>
                               {note && (
                                 <span className={note.danger ? 'st-note st-note-danger' : 'st-note'}>{note.text}</span>
                               )}
                             </th>
+                            <td className="st-principal">{r.supplier ?? <span className="muted">—</span>}</td>
+                            <td className="st-bu">{r.bu ?? <span className="muted">—</span>}</td>
                             {d ? (
                               <EditCells
-                                supplier={r.supplier}
+                                code={r.sap_code}
+                                label={label}
                                 rowId={`${idBase}-${ordered.indexOf(r)}`}
                                 draft={d}
-                                views={views[r.supplier]}
+                                views={views[r.sap_code]}
                                 onEdit={edit}
                               />
                             ) : (
@@ -519,9 +567,9 @@ export default function SettingsPage() {
                                   <button
                                     type="button"
                                     className="btn st-row-save"
-                                    onClick={() => void save([r.supplier])}
-                                    disabled={!!busy || hasError(r.supplier)}
-                                    aria-label={`Save ${r.supplier}`}
+                                    onClick={() => void save([r.sap_code])}
+                                    disabled={!!busy || hasError(r.sap_code)}
+                                    aria-label={`Save ${label}`}
                                   >
                                     <Icon name="check" size={14} />
                                     Save
@@ -529,18 +577,18 @@ export default function SettingsPage() {
                                   <button
                                     type="button"
                                     className="btn"
-                                    onClick={() => close([r.supplier])}
+                                    onClick={() => close([r.sap_code])}
                                     disabled={!!busy}
-                                    aria-label={`Cancel editing ${r.supplier}`}
+                                    aria-label={`Cancel editing ${label}`}
                                   >
                                     Cancel
                                   </button>
                                 </span>
-                              ) : confirmDelete === r.supplier ? (
-                                <span className="st-confirm" role="group" aria-label={`Delete ${r.supplier}'s settings?`}>
+                              ) : confirmDelete === r.sap_code ? (
+                                <span className="st-confirm" role="group" aria-label={`Delete ${label}'s settings?`}>
                                   <span className="st-confirm-text">
-                                    {r.sku_count > 0
-                                      ? `Delete? Its ${plural(r.sku_count, 'SKU gets', 'SKUs get')} no order until a holding is set again.`
+                                    {inPlan(r)
+                                      ? 'Delete? It gets no orders until a holding is set again.'
                                       : 'Delete? It leaves this list.'}
                                   </span>
                                   <span className="st-row-buttons">
@@ -550,9 +598,9 @@ export default function SettingsPage() {
                                     <button
                                       type="button"
                                       className="btn st-delete-yes"
-                                      onClick={() => void remove(r.supplier)}
+                                      onClick={() => void remove(r.sap_code)}
                                       disabled={!!busy}
-                                      aria-label={`Yes, delete ${r.supplier}'s settings`}
+                                      aria-label={`Yes, delete ${label}'s settings`}
                                     >
                                       {busy === 'Deleting…' ? 'Deleting…' : 'Delete'}
                                     </button>
@@ -565,7 +613,7 @@ export default function SettingsPage() {
                                     className="btn"
                                     onClick={() => open(r)}
                                     disabled={!!busy}
-                                    aria-label={`Edit ${r.supplier}`}
+                                    aria-label={`Edit ${label}`}
                                   >
                                     <Icon name="edit" size={14} />
                                     Edit
@@ -575,11 +623,11 @@ export default function SettingsPage() {
                                       type="button"
                                       className="btn st-delete"
                                       onClick={() => {
-                                        setConfirmDelete(r.supplier)
+                                        setConfirmDelete(r.sap_code)
                                         setStatus(null)
                                       }}
                                       disabled={!!busy}
-                                      aria-label={`Delete ${r.supplier}'s settings`}
+                                      aria-label={`Delete ${label}'s settings`}
                                     >
                                       <Icon name="trash" size={14} />
                                     </button>
@@ -604,7 +652,7 @@ export default function SettingsPage() {
                       <span className="st-unsaved">
                         <span className="st-dot" aria-hidden="true" />
                         {plural(changeCount, 'unsaved change', 'unsaved changes')} in{' '}
-                        {plural(editedSet.size, 'principal', 'principals')}
+                        {plural(editedSet.size, 'SKU', 'SKUs')}
                       </span>
                     ) : status ? (
                       <span role="status">{status}</span>
@@ -667,7 +715,7 @@ export default function SettingsPage() {
                       <span className="st-log-time">{fmtTime(e.changed_at)}</span>
                       <div className="st-log-body">
                         <span>
-                          <strong>{e.supplier}</strong> · {logFieldLabel(e.field)}
+                          <strong>{logSubject(e, names)}</strong> · {logFieldLabel(e.field)}
                         </span>
                         {e.field === 'deleted' ? (
                           <span className="st-log-values">Settings removed (had {logValue(e.field, e.old_value)})</span>
@@ -703,17 +751,19 @@ export default function SettingsPage() {
 
 /** The four inputs of a row being edited. */
 function EditCells({
-  supplier,
+  code,
+  label,
   rowId,
   draft,
   views,
   onEdit,
 }: {
-  supplier: string
+  code: string
+  label: string // the SKU as the inputs' labels name it
   rowId: string
   draft: Draft
   views: Views | undefined
-  onEdit: (supplier: string, field: keyof Draft, value: string) => void
+  onEdit: (code: string, field: keyof Draft, value: string) => void
 }) {
   const cycleView = views?.cycle
   const cycleValue = Number(draft.cycle)
@@ -728,7 +778,7 @@ function EditCells({
         return (
           <td key={input.key} className="st-cell">
             <label className="visually-hidden" htmlFor={id}>
-              {input.label(supplier)}
+              {input.label(label)}
             </label>
             <input
               id={id}
@@ -739,7 +789,7 @@ function EditCells({
               aria-invalid={state === 'invalid' || state === 'missing'}
               aria-describedby={view?.hint ? `${id}-hint` : undefined}
               value={draft[input.key]}
-              onChange={(e) => onEdit(supplier, input.key, e.target.value)}
+              onChange={(e) => onEdit(code, input.key, e.target.value)}
             />
             {view?.hint && (
               <span id={`${id}-hint`} className={`st-hint is-${state}`}>
@@ -751,7 +801,7 @@ function EditCells({
       })}
       <td className="st-cell">
         <label className="visually-hidden" htmlFor={`${rowId}-cycle`}>
-          {`Order cycle for ${supplier}`}
+          {`Order cycle for ${label}`}
         </label>
         <select
           id={`${rowId}-cycle`}
@@ -759,7 +809,7 @@ function EditCells({
           aria-invalid={cycleView?.state === 'invalid'}
           aria-describedby={cycleView?.hint ? `${rowId}-cycle-hint` : undefined}
           value={draft.cycle}
-          onChange={(e) => onEdit(supplier, 'cycle', e.target.value)}
+          onChange={(e) => onEdit(code, 'cycle', e.target.value)}
         >
           {draft.cycle === '' && <option value="">Choose…</option>}
           {cycleOptions.map((w) => (

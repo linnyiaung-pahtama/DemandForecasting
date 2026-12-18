@@ -192,7 +192,7 @@ export interface BuChoice {
 const BU_LABEL: Record<string, string> = { PG: 'PG', PDG: 'PDG', NONE: 'No BU' }
 
 /** The BU filter's checklist: PG and PDG always, No BU only when some row has no BU. A PG + PDG row counts in both. */
-export function buChoices(skus: SkuResult[]): BuChoice[] {
+export function buChoices(skus: { bu?: string | null }[]): BuChoice[] {
   const rows: Record<string, number> = { PG: 0, PDG: 0, NONE: 0 }
   for (const s of skus) for (const b of s.bu ? s.bu.split(' + ') : ['NONE']) rows[b] = (rows[b] ?? 0) + 1
   return (['PG', 'PDG', 'NONE'] as const)

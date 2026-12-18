@@ -33,7 +33,7 @@ const GROUPS: { name: string; pages: Page[] }[] = [
     name: 'Execution',
     pages: [
       { to: '/pos', name: 'Purchase orders', icon: 'box' },
-      { to: '/settings', name: 'Principal settings', icon: 'settings' },
+      { to: '/settings', name: 'SKU settings', icon: 'settings' },
     ],
   },
   {

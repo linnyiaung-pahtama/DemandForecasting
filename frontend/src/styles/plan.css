@@ -170,32 +170,6 @@ button.op-clear {
 
 /* ---- Popovers (explanation, Columns menu) ------------------------------------------------- */
 
-.op-pop-wrap {
-  position: relative;
-}
-
-.op-pop {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 20;
-  margin: 0;
-  padding: 14px 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-pop);
-}
-
-.op-pop[hidden] {
-  display: none;
-}
-
-.op-pop-end {
-  right: 0;
-  left: auto;
-}
-
 .op-info {
   width: min(460px, calc(100vw - 32px));
   font-size: 13px;
@@ -239,90 +213,6 @@ button.op-clear {
   font-size: 13px;
   color: var(--text);
   cursor: pointer;
-}
-
-/* Principal picker: a checklist of principals in a popover. */
-button.op-picker-on {
-  color: var(--action-dark);
-  background: var(--action-tint);
-  border-color: var(--action-line);
-}
-
-.op-principals {
-  width: min(340px, calc(100vw - 32px));
-}
-
-.op-skus {
-  width: min(440px, calc(100vw - 32px));
-}
-
-.op-skus-code {
-  flex: none;
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.op-principals-search {
-  max-width: none;
-}
-
-.op-principals-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 8px 0 4px;
-  font-size: 13px;
-}
-
-.op-principals-actions button.link-button {
-  min-height: 32px;
-}
-
-.op-principals-list {
-  min-width: 0; /* a fieldset otherwise grows to its longest line */
-  max-height: 300px;
-  margin: 0 -16px;
-  padding: 0 16px;
-  overflow-y: auto;
-  border: none;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.op-principals-list label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  font-size: 13px;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.op-principals-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.op-principals-count {
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.op-principals-none {
-  margin: 10px 0;
-  font-size: 13px;
-}
-
-.op-principals-note {
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--muted);
 }
 
 .op-columns-note {

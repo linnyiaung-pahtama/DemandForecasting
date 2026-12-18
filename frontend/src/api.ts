@@ -16,8 +16,8 @@ import type {
   ScenarioRequest,
   ScenarioResult,
   SettingsLogEntry,
-  SupplierSettings,
-  SupplierSettingView,
+  SkuSettings,
+  SkuSettingView,
   SupplierSummary,
 } from './types'
 
@@ -181,28 +181,28 @@ export function getSupplierSummary(id: number, version?: PlanVersion): Promise<S
   return request<SupplierSummary[]>(`/api/runs/${id}/suppliers${version ? `?version=${version}` : ''}`)
 }
 
-export function getSettings(): Promise<SupplierSettingView[]> {
-  return request<SupplierSettingView[]>('/api/settings')
+export function getSettings(): Promise<SkuSettingView[]> {
+  return request<SkuSettingView[]>('/api/settings')
 }
 
-export function saveSettings(items: SupplierSettings[]): Promise<SupplierSettingView[]> {
-  return request<SupplierSettingView[]>('/api/settings', {
+export function saveSettings(items: SkuSettings[]): Promise<SkuSettingView[]> {
+  return request<SkuSettingView[]>('/api/settings', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(items),
   })
 }
 
-/** Forget a principal's saved settings; returns the settings list as it is now. */
-export function deleteSettings(supplier: string): Promise<SupplierSettingView[]> {
-  return request<SupplierSettingView[]>(`/api/settings/${encodeURIComponent(supplier)}`, { method: 'DELETE' })
+/** Forget a SKU's saved settings; returns the settings list as it is now. */
+export function deleteSettings(sapCode: string): Promise<SkuSettingView[]> {
+  return request<SkuSettingView[]>(`/api/settings/${encodeURIComponent(sapCode)}`, { method: 'DELETE' })
 }
 
-/** The settings Excel file's rows, for review on Principal settings. Nothing is saved. */
-export function readSettingsFile(file: File): Promise<SupplierSettings[]> {
+/** The settings Excel file's rows, for review on SKU settings. Nothing is saved. */
+export function readSettingsFile(file: File): Promise<SkuSettings[]> {
   const form = new FormData()
   form.append('file', file)
-  return request<SupplierSettings[]>('/api/settings/read', { method: 'POST', body: form })
+  return request<SkuSettings[]>('/api/settings/read', { method: 'POST', body: form })
 }
 
 export const SETTINGS_EXPORT_URL = '/api/settings/export'
