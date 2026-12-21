@@ -64,8 +64,9 @@ def test_set_holding_recalculates_real_sku(client):
     # Yangon actuals 52.9, 36.375, 41.25 (Yangon branches only); Yangon forecast 55, 55, 55 -> average 49.254 a month;
     # buffer = 49.254 / 30 x 90 days = 147.7625
     assert sku["avg_sales"] == pytest.approx(49.2541667) and sku["buffer"] == pytest.approx(147.7625)
-    assert sku["target"] == pytest.approx(147.7625) and sku["available"] == pytest.approx(38.15)
-    assert sku["order_qty"] == 110 and sku["status"] == "TO_ORDER"
+    assert sku["target"] == pytest.approx(147.7625) and sku["available"] == pytest.approx(37.1)
+    # 37.1, not 38.15: 1.05 ctns sit in a warehouse the list counts as non-sellable (as most of its cartons were)
+    assert sku["order_qty"] == 111 and sku["status"] == "TO_ORDER"
     assert sku["next_calc_date"] == "2026-10-19"
     log = client.get("/api/settings/log").json()
     holding = next(e for e in log if e["field"] == "holding_days")

@@ -24,7 +24,8 @@ def _old_state(db, principals, runs):
     """The database as it was before the switch: principal rows, saved runs, and the copy not yet done."""
     Repository(**db)   # creates the tables (and marks the copy done on this empty database)
     with connect(**db) as conn:
-        conn.execute("DELETE FROM app_flags")
+        conn.execute("DELETE FROM app_flags WHERE name = 'sku_settings_copied'")
+        conn.execute("DELETE FROM audit_log")   # leaves out the starting warehouse list's line
         for name, holding, moq, lead, cycle in principals:
             conn.execute("INSERT INTO supplier_settings (supplier, holding_days, moq, lead_time_days,"
                          " order_cycle_weeks, updated_at) VALUES (%s, %s, %s, %s, %s, 'x')",
@@ -63,7 +64,8 @@ def test_fresh_database_copies_nothing(db):
     repo = Repository(**db)
     assert repo.get_sku_settings() == {}
     with connect(**db) as conn:
-        assert conn.execute("SELECT count(*) AS n FROM audit_log").fetchone()["n"] == 0
+        assert conn.execute("SELECT count(*) AS n FROM audit_log"
+                            " WHERE action <> 'Warehouse list filled'").fetchone()["n"] == 0
 
 
 def test_save_logs_each_field_with_sap_code_and_principal(db):
