@@ -242,6 +242,9 @@ class OrderLine(BaseModel):
     qty: int
     moq_applied: bool = False
     original_qty: int | None = None  # set in the updated order plan when this order was edited: the submitted qty
+    # In the updated order plan of a submitted plan: qty was worked out again from actual sales (original_qty is the
+    # submitted qty; POs keep using that until the planner edits the order).
+    recalculated: bool = False
     # The order's arithmetic: qty = buffer + cover - counted, rounded up (never below 0), then raised to the MOQ.
     # None in order plans saved before the buffer was kept whole.
     cover: float | None = None  # forecast sales from this order until the next order date
@@ -269,6 +272,30 @@ class DemandWeek(BaseModel):
     start: date  # first day of the week inside its month
     end: date  # last day of the week inside its month
     cartons: float
+
+
+class WeekActual(BaseModel):
+    """What a plan row really sold in one week of the month (keyed by the week's first day), typed by the planner."""
+    sap_code: str
+    city: str | None
+    week: date
+    cartons: float
+
+
+class ActualChange(BaseModel):
+    """One change to a plan's actual sales: `week` is any day of the week; cartons None clears it."""
+    sap_code: str
+    city: str | None
+    week: date
+    cartons: float | None
+
+
+class ActualWeek(BaseModel):
+    """A week with actual sales on a plan row, with the forecast it replaced (days from the plan date only)."""
+    start: date
+    end: date
+    cartons: float
+    forecast: float
 
 
 class SkuResult(BaseModel):
@@ -323,6 +350,8 @@ class SkuResult(BaseModel):
     # avg sales, or a run saved before the weekly forecast (or between 8 and 13 Dec 2026, when shaping was off).
     demand_weeks: list[DemandWeek] | None = None
     edited: bool = False  # in the updated order plan of a submitted plan: one of this row's orders was edited
+    # The row's weeks with actual sales, in date order, when a plan is read with them laid on (see actuals.py).
+    actual_weeks: list[ActualWeek] | None = None
     # "PG", "PDG" or "PG + PDG": from the stock report(s) the SKU is in, else its principal's (see bu.py). Worked out
     # whenever a plan is read, so older runs get it too; None when it can't be told.
     bu: str | None = None

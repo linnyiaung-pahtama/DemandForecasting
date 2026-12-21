@@ -106,18 +106,29 @@ def apply_edits(plan: HoldingPlan, edits: Iterable[OrderEdit]) -> HoldingPlan:
             month.closing = month.opening + (month.arrivals or 0) + (month.order or 0) - month.demand
             stock = month.closing
         sku.edited = any(m.edited for m in sku.order_plan)
-        first = next((o for m in sku.order_plan for o in m.orders), None)
-        if first is not None:
-            sku.plan_order_qty = first.qty
-            sku.plan_moq_applied = first.moq_applied
-        if sku.plan_status in (SkuStatus.TO_ORDER, SkuStatus.NO_ORDER_NEEDED):
-            sku.plan_status = SkuStatus.TO_ORDER if (sku.plan_order_qty or 0) > 0 else SkuStatus.NO_ORDER_NEEDED
-    if out.plan_counts is not None:
-        counts = {k: 0 for k in out.plan_counts}
-        for sku in out.skus:
-            if sku.plan_status is not None:
-                key = sku.plan_status.value if hasattr(sku.plan_status, "value") else str(sku.plan_status)
-                counts[key] = counts.get(key, 0) + 1
-        counts["ZERO_FORECAST"] = out.plan_counts.get("ZERO_FORECAST", 0)
-        out.plan_counts = counts
+        refresh_row(sku)
+    refresh_counts(out)
     return out
+
+
+def refresh_row(sku: SkuResult) -> None:
+    """After a row's orders changed: its this-month order (the first) and its order-plan status follow them."""
+    first = next((o for m in sku.order_plan or [] for o in m.orders), None)
+    if first is not None:
+        sku.plan_order_qty = first.qty
+        sku.plan_moq_applied = first.moq_applied
+    if sku.plan_status in (SkuStatus.TO_ORDER, SkuStatus.NO_ORDER_NEEDED):
+        sku.plan_status = SkuStatus.TO_ORDER if (sku.plan_order_qty or 0) > 0 else SkuStatus.NO_ORDER_NEEDED
+
+
+def refresh_counts(plan: HoldingPlan) -> None:
+    """The order-plan counts worked out again from the rows (a new dict, so a copied plan's counts aren't shared)."""
+    if plan.plan_counts is None:
+        return
+    counts = {k: 0 for k in plan.plan_counts}
+    for sku in plan.skus:
+        if sku.plan_status is not None:
+            key = sku.plan_status.value if hasattr(sku.plan_status, "value") else str(sku.plan_status)
+            counts[key] = counts.get(key, 0) + 1
+    counts["ZERO_FORECAST"] = plan.plan_counts.get("ZERO_FORECAST", 0)
+    plan.plan_counts = counts

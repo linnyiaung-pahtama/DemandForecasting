@@ -1,6 +1,7 @@
 """Holding-based order calculation: buffer, target, required and order quantity per SKU."""
 import calendar
 import math
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from app.models import (DAYS_PER_MONTH, DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, DemandValue, HoldingPlan, MonthPlan, OrderLine,
@@ -143,7 +144,9 @@ def arrival_days(sku: SkuResult, plan_date: date) -> list[tuple[date, float]]:
     return sorted(by_day.items())
 
 
-def weekly_order_plan(sku: SkuResult, months: list[str], plan_date: date, cycle_weeks: int) -> list[MonthPlan]:
+def weekly_order_plan(sku: SkuResult, months: list[str], plan_date: date, cycle_weeks: int,
+                      daily: Callable[[date], float] | None = None,
+                      fixed: dict[date, OrderLine] | None = None) -> list[MonthPlan]:
     """The order plan: an order on the plan date and every `cycle_weeks` weeks after it. Each tops stock up to the
     buffer plus the forecast sales until the next order date (raised to MOQ), so the buffer is still in stock when the
     next order is placed. Stock on hand is followed day by day from the plan date, starting at sellable: each day its
@@ -151,11 +154,15 @@ def weekly_order_plan(sku: SkuResult, months: list[str], plan_date: date, cycle_
     the weekly forecast, else its month's demand / the month's days) is used. Each order counts stock on hand plus
     the SIT still to arrive, so SIT on its way is never ordered twice and the orders don't depend on when it lands.
     Each month shows its arrivals, its orders and their total; a month whose days are all before the plan date has
-    no demand and no order. No orders when holding is not set (no buffer)."""
+    no demand and no order. No orders when holding is not set (no buffer).
+
+    `daily` replaces the row's daily demand (actual sales, see actuals.py); on a date in `fixed` that order is used
+    as given instead of being worked out."""
     buffer = sku.buffer
     planned = order_dates(plan_date, months, cycle_weeks)
     dates = set(planned)
-    daily = daily_demand(sku, months)
+    daily = daily or daily_demand(sku, months)
+    fixed = fixed or {}
     landing = dict(arrival_days(sku, plan_date))
     pending = sum(landing.values())  # SIT not landed yet
     # The forecast sales from each order date until the next one (a whole cycle, past the last plan month too).
@@ -176,7 +183,10 @@ def weekly_order_plan(sku: SkuResult, months: list[str], plan_date: date, cycle_
                 pending -= landing[day]
             if day in dates:
                 order_month = True
-                if buffer is not None:
+                if buffer is not None and day in fixed:
+                    lines.append(fixed[day].model_copy())
+                    stock += fixed[day].qty
+                elif buffer is not None:
                     counted = stock + pending
                     qty, raised = _raise_to_moq(_required(buffer + cover[day], counted, sku.valid_count), sku.moq)
                     lines.append(OrderLine(date=day, qty=qty, moq_applied=raised, cover=cover[day], counted=counted))
