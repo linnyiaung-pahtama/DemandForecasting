@@ -190,11 +190,15 @@ function stockWalk(sku: SkuResult, planDate: string, mode: PlanMode, last: strin
 function walkDays(sku: SkuResult, planDate: string, mode: PlanMode, last: string): Walk {
   const daily = dailyDemand(sku)
   const byDay = landingsByDay(sku, planDate, mode)
+  // A week with actual sales sells nothing on its days but the last, which sells the actual (as backend actuals.py).
+  const actual = new Map((sku.actual_weeks ?? []).map((w) => [w.start, w]))
   const walk = new Map<string, { stock: number; sold: number }>()
   let stock = Math.max(0, sku.sellable)
   for (let day = planDate; day <= last; day = nextDay(day)) {
     for (const l of byDay.get(day) ?? []) stock += l.cartons
-    const sold = Math.min(stock, daily(day))
+    const week = actual.get(weekStart(day))
+    const demand = week ? (day === week.end ? week.cartons : 0) : daily(day)
+    const sold = Math.min(stock, demand)
     stock -= sold
     walk.set(day, { stock, sold })
   }

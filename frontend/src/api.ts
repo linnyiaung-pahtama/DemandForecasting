@@ -2,6 +2,7 @@ import type {
   Accuracy,
   AuditEntry,
   Baseline,
+  City,
   Commit,
   HistoryImportResult,
   HistorySummary,
@@ -145,6 +146,18 @@ export function saveEdits(runId: number, edits: OrderEdit[]): Promise<RunRecord>
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(edits),
+  })
+}
+
+/** Enter, change or clear (cartons null) actual sales by week on a saved plan; all or nothing. */
+export function saveActuals(
+  runId: number,
+  items: { sap_code: string; city: City; week: string; cartons: number | null }[],
+): Promise<RunRecord> {
+  return request<RunRecord>(`/api/runs/${runId}/actuals`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(items),
   })
 }
 

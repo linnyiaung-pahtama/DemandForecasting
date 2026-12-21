@@ -1,4 +1,4 @@
-import type { City, DemandValue, MonthPlan, OrderLine, SitArrival, SkuResult, SkuStatus } from '../types'
+import type { ActualWeek, City, DemandValue, MonthPlan, OrderLine, SitArrival, SkuResult, SkuStatus } from '../types'
 
 /**
  * The plan table with Both regions picked: one row per SKU adding its Yangon and Mandalay rows together. Orders are
@@ -130,5 +130,17 @@ function combine(rows: SkuResult[]): SkuResult {
     // The weekly shape is per region; the added-up row shows flat months.
     demand_weeks: null,
     edited: rows.some((r) => r.edited) || undefined,
+    actual_weeks: actualWeeks(rows),
   }
+}
+
+/** Both regions' actual sales weeks added up by week; null when neither has any. */
+function actualWeeks(rows: SkuResult[]): ActualWeek[] | null {
+  const byStart = new Map<string, ActualWeek>()
+  for (const w of rows.flatMap((r) => r.actual_weeks ?? [])) {
+    const had = byStart.get(w.start)
+    byStart.set(w.start, had ? { ...had, cartons: had.cartons + w.cartons, forecast: had.forecast + w.forecast } : { ...w })
+  }
+  if (byStart.size === 0) return null
+  return [...byStart.values()].sort((a, b) => a.start.localeCompare(b.start))
 }

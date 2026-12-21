@@ -73,6 +73,24 @@ describe('monthEnd', () => {
   })
 })
 
+describe('actual sales weeks', () => {
+  // Oct W3 is 15–21 Oct; 12–14 Oct sell 10 a day, leaving 670.
+  const withActual = (cartons: number) =>
+    sku({ actual_weeks: [{ start: '2026-10-15', end: '2026-10-21', cartons, forecast: 70 }] })
+
+  it('sells the actual on the week’s last day instead of the forecast', () => {
+    const s = withActual(30)
+    const [mid, end] = stockAtEnds(s, PLAN_DATE, 'plan', ['2026-10-20', '2026-10-21'])
+    expect(mid).toBeCloseTo(670)
+    expect(end).toBeCloseTo(640)
+    expect(salesInPeriods(s, PLAN_DATE, 'plan', [{ start: '2026-10-15', end: '2026-10-21' }])[0]).toBeCloseTo(30)
+  })
+
+  it('an actual of 0 sells nothing that week', () => {
+    expect(stockAtEnds(withActual(0), PLAN_DATE, 'plan', ['2026-10-21'])[0]).toBeCloseTo(670)
+  })
+})
+
 describe('stockAtEnds', () => {
   it('gives the stock left at the end of each period day', () => {
     // 20 days of October at 10 a day, then November's 310.

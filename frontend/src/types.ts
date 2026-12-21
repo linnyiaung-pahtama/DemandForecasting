@@ -141,6 +141,9 @@ export interface OrderLine {
   qty: number
   moq_applied: boolean
   original_qty?: number | null // in the updated order plan of a submitted plan: the qty as submitted, when edited
+  // In the updated order plan of a submitted plan: qty was worked out again from actual sales (original_qty is the
+  // submitted qty, which POs keep using until the order is edited).
+  recalculated?: boolean
   // The order's arithmetic: qty = buffer + cover − counted, rounded up (never below 0), then raised to the MOQ.
   // Missing in plans calculated before the buffer was kept whole.
   cover?: number | null // forecast sales from this order until the next order date
@@ -215,6 +218,8 @@ export interface SkuResult {
   // demand is flat (no weekly forecast, or a run saved before it).
   demand_weeks?: DemandWeek[] | null
   edited?: boolean // in the updated order plan of a submitted plan: one of this row's orders was edited
+  // The row's weeks with actual sales, in date order (missing or null without any).
+  actual_weeks?: ActualWeek[] | null
   // "PG", "PDG" or "PG + PDG": the stock report(s) the SKU is in, else its principal's BU; null when it can't be told.
   bu?: string | null
 }
@@ -223,6 +228,22 @@ export interface SkuResult {
 export interface DemandWeek {
   start: string // first day of the week inside its month
   end: string // last day of the week inside its month
+  cartons: number
+}
+
+/** A week with actual sales on a plan row, with the forecast it replaced (days from the plan date only). */
+export interface ActualWeek {
+  start: string
+  end: string
+  cartons: number
+  forecast: number
+}
+
+/** What a plan row really sold in one week of the month (`week`: the week's first day), typed by the planner. */
+export interface WeekActual {
+  sap_code: string
+  city: City | null
+  week: string
   cartons: number
 }
 
@@ -296,6 +317,7 @@ export interface RunRecord extends RunListItem {
   edit_count?: number
   edit_log?: EditLogEntry[]
   version?: PlanVersion
+  actuals?: WeekActual[] // the plan's actual sales by week (missing from servers before them)
   // SAP codes whose settings changed since the plan was calculated; empty once submitted. Recalculate to use them.
   settings_changed?: string[]
   // The other plan for this plan date that is submitted; null if none (or this one is). Only one per date is.

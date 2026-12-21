@@ -55,6 +55,29 @@ function row(city: 'YGN' | 'MDY' | null, over: Partial<SkuResult> = {}): SkuResu
   } as SkuResult
 }
 
+describe('combineRegions with actual sales', () => {
+  it('adds up both regions’ actual weeks by week', () => {
+    const w1 = { start: '2026-12-01', end: '2026-12-07' }
+    const [both] = combineRegions([
+      row('YGN', { actual_weeks: [{ ...w1, cartons: 3, forecast: 5 }] }),
+      row('MDY', {
+        actual_weeks: [
+          { ...w1, cartons: 4, forecast: 6 },
+          { start: '2026-12-08', end: '2026-12-14', cartons: 1, forecast: 2 },
+        ],
+      }),
+    ])
+    expect(both.actual_weeks).toEqual([
+      { ...w1, cartons: 7, forecast: 11 },
+      { start: '2026-12-08', end: '2026-12-14', cartons: 1, forecast: 2 },
+    ])
+  })
+
+  it('has none when neither region has any', () => {
+    expect(combineRegions([row('YGN'), row('MDY')])[0].actual_weeks).toBeNull()
+  })
+})
+
 describe('combineRegions', () => {
   const ygn = row('YGN')
   const mdy = row('MDY', {
