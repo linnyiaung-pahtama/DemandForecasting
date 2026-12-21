@@ -145,9 +145,11 @@ class Repository:
                 key = warehouse_key(w.name)
                 old = conn.execute("SELECT name, sellable FROM warehouses WHERE source = %s AND key = %s",
                                    (w.source, key)).fetchone()
-                if old is None:
+                if old is None:   # ON CONFLICT: another save may have added it since the SELECT
                     conn.execute("INSERT INTO warehouses (source, key, name, sellable, updated_at)"
-                                 " VALUES (%s, %s, %s, %s, %s)", (w.source, key, w.name, w.sellable, now))
+                                 " VALUES (%s, %s, %s, %s, %s) ON CONFLICT (source, key) DO UPDATE SET"
+                                 " sellable = excluded.sellable, updated_at = excluded.updated_at",
+                                 (w.source, key, w.name, w.sellable, now))
                     changes.append(f"{w.source} {w.name} added: {word(w.sellable)}")
                 elif old["sellable"] != w.sellable:
                     conn.execute("UPDATE warehouses SET sellable = %s, updated_at = %s WHERE source = %s AND key = %s",

@@ -96,6 +96,7 @@ def _parse(data: bytes, source: StockSource, name: str, required: list[str], mis
     lines: list[StockLine] = []
     skipped_codes: list[str] = []
     unlisted: dict[str, list] = {}  # warehouse key -> [name as first written, cartons]
+    no_warehouse = [0, 0.0]  # rows with a blank warehouse cell, their cartons
     unreadable = 0
     seen_data = False
 
@@ -123,8 +124,11 @@ def _parse(data: bytes, source: StockSource, name: str, required: list[str], mis
         warehouse = warehouse_name(cell(c_warehouse))
         key = warehouse_key(warehouse)
         sellable = warehouses.get((source, key))
-        if sellable is None:
-            entry = unlisted.setdefault(key, [warehouse or "(blank)", 0.0])
+        if sellable is None and not key:
+            no_warehouse[0] += 1
+            no_warehouse[1] += cartons
+        elif sellable is None:
+            entry = unlisted.setdefault(key, [warehouse, 0.0])
             entry[1] += cartons
         lines.append(StockLine(code=code, sellable=bool(sellable), cartons=cartons, warehouse=warehouse,
                                city=branch_city(cell(c_city) if c_city is not None else None)))
@@ -144,6 +148,9 @@ def _parse(data: bytes, source: StockSource, name: str, required: list[str], mis
         warn(f"{name}: {len(named)} warehouse{'s are' if len(named) != 1 else ' is'} not on the warehouse list: "
              f"{listed}{f' and {more} more' if more > 0 else ''}; counted as non-sellable. "
              "Add them on the Warehouses page.")
+    if no_warehouse[0]:
+        warn(f"{name}: {no_warehouse[0]} rows have no {WAREHOUSE_COLUMN[source]} ({_cartons(no_warehouse[1])} ctns); "
+             "counted as non-sellable.")
     if unreadable:
         what = "Ctn" if source == "PG" else "Bin_Qty or U_Ratio"
         warn(f"{name}: {unreadable} rows have no readable {what}; skipped")

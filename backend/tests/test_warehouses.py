@@ -89,6 +89,18 @@ def test_a_new_database_starts_with_the_list_once(db):
     assert Repository(**db).get_warehouses() == []   # not filled again
 
 
+def test_the_list_is_filled_once_even_when_the_flag_is_already_being_set(db):
+    # a second process that starts while the first is filling finds the flag taken and adds no audit line
+    from app.db import _fill_warehouses, connect
+    from app.repository import Repository
+    Repository(**db)
+    with connect(**db) as conn:
+        conn.execute("DELETE FROM app_flags WHERE name = 'warehouses_filled'")
+        conn.execute("INSERT INTO app_flags (name, at) VALUES ('warehouses_filled', 'x')")
+        _fill_warehouses(conn)
+        assert conn.execute("SELECT count(*) AS n FROM audit_log").fetchone()["n"] == 1
+
+
 def test_save_adds_changes_and_reports_only_real_changes(db):
     from app.repository import Repository
     repo = Repository(**db)

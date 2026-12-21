@@ -106,6 +106,9 @@ describe('WarehousesPage', () => {
     const review = await screen.findByRole('region', { name: 'Changes from list.xlsx' })
     expect(within(review).getByText(/1 new and 1 changed/)).toBeTruthy()
     expect(within(review).getByText('New Warehouse')).toBeTruthy()
+    // While the file's changes wait to be checked, single-row edits are off, so nothing can drop them
+    expect((screen.getByRole('button', { name: 'Add warehouse' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Edit PG WD-YGN01' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(within(review).getByRole('button', { name: 'Save 2 changes' }))
     expect(await screen.findByText(/Saved 2 warehouses/)).toBeTruthy()
     expect(puts).toEqual([

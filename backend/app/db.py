@@ -194,17 +194,17 @@ def _fill_warehouses(conn: psycopg.Connection) -> None:
     from app.warehouse_seed import STARTING_WAREHOUSES
     from app.warehouses import warehouse_key
 
-    if conn.execute("SELECT 1 FROM app_flags WHERE name = 'warehouses_filled'").fetchone():
-        return
     now = now_myanmar().replace(tzinfo=None, microsecond=0).isoformat(timespec="seconds")
+    # Taking the flag first: a second process starting at the same moment waits on it, then finds it taken.
+    if conn.execute("INSERT INTO app_flags (name, at) VALUES ('warehouses_filled', %s) ON CONFLICT (name) DO NOTHING"
+                    " RETURNING name", (now,)).fetchone() is None:
+        return
     for source, name, sellable in STARTING_WAREHOUSES:
         conn.execute("INSERT INTO warehouses (source, key, name, sellable, updated_at) VALUES (%s, %s, %s, %s, %s)"
                      " ON CONFLICT (source, key) DO NOTHING", (source, warehouse_key(name), name, sellable, now))
     counts = {s: sum(1 for w in STARTING_WAREHOUSES if w[0] == s) for s in ("PG", "PDG")}
     conn.execute("INSERT INTO audit_log (at, action, detail, run_id) VALUES (%s, %s, %s, NULL)",
                  (now, "Warehouse list filled", f"{counts['PG']} PG, {counts['PDG']} PDG"))
-    conn.execute("INSERT INTO app_flags (name, at) VALUES ('warehouses_filled', %s) ON CONFLICT (name) DO NOTHING",
-                 (now,))
 
 
 def _copy_principal_settings(conn: psycopg.Connection) -> None:

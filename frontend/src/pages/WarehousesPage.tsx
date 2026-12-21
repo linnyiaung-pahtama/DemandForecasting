@@ -196,8 +196,9 @@ export default function WarehousesPage() {
                     setAdding({ source: file === 'PDG' ? 'PDG' : 'PG', name: '', sellable: true })
                     setEditing(null)
                     setStatus(null)
+                    setError(null)
                   }}
-                  disabled={busy || !!adding}
+                  disabled={busy || !!adding || !!review}
                 >
                   <Icon name="plus" size={14} />
                   Add warehouse
@@ -379,7 +380,7 @@ export default function WarehousesPage() {
                         <td>
                           {open ? (
                             <StockSelect
-                              id={`wh-stock-${key}`}
+                              id={`wh-stock-${shown.indexOf(w)}`}
                               labelText={`Stock in ${label(w)}`}
                               value={open.sellable}
                               onChange={(sellable) => setEditing({ ...open, sellable })}
@@ -439,8 +440,9 @@ export default function WarehousesPage() {
                                   setEditing({ ...w })
                                   setConfirmDelete(null)
                                   setStatus(null)
+                                  setError(null)
                                 }}
-                                disabled={busy}
+                                disabled={busy || !!review}
                                 aria-label={`Edit ${label(w)}`}
                               >
                                 <Icon name="edit" size={14} />
@@ -452,8 +454,9 @@ export default function WarehousesPage() {
                                 onClick={() => {
                                   setConfirmDelete(key)
                                   setStatus(null)
+                                  setError(null)
                                 }}
-                                disabled={busy}
+                                disabled={busy || !!review}
                                 aria-label={`Delete ${label(w)}`}
                               >
                                 <Icon name="trash" size={14} />

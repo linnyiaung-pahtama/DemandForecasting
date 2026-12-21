@@ -68,8 +68,9 @@ def test_warehouses_not_on_the_list_count_as_non_sellable_with_one_warning_namin
                                    ["E", "W", None, 1, 1, 4, None, None]]), WH)
     assert [l.sellable for l in r.lines] == [False, False, False, False, True]
     assert [w.message for w in r.warnings] == [
-        "PG Expiry Check: 3 warehouses are not on the warehouse list: WY-1 (12.5 ctns), WX-9 (2.5 ctns), "
-        "(blank) (1 ctns); counted as non-sellable. Add them on the Warehouses page."]
+        "PG Expiry Check: 2 warehouses are not on the warehouse list: WY-1 (12.5 ctns), WX-9 (2.5 ctns); counted as "
+        "non-sellable. Add them on the Warehouses page.",
+        "PG Expiry Check: 1 rows have no Whs Code (1 ctns); counted as non-sellable."]
     p = parse_pdg(make_pdg_workbook([["1", "x", "Hold Warehouse", None, 4, 6, None]]), WH)
     assert p.warnings[0].message == ("PDG Stock List: 1 warehouse is not on the warehouse list: Hold Warehouse "
                                      "(1.5 ctns); counted as non-sellable. Add them on the Warehouses page.")

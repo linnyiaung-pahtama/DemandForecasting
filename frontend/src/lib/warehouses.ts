@@ -9,9 +9,10 @@ export function cleanName(name: string): string {
   return name.replace(/\s+/g, ' ').trim()
 }
 
-/** How warehouses are matched, as the server does: case and extra spaces don't matter. */
+/** How warehouses are matched, as the server does (parsing._norm: casefold, curly apostrophes as plain ones): case
+ * and extra spaces don't matter. */
 export function warehouseKey(name: string): string {
-  return cleanName(name).toLowerCase()
+  return cleanName(name).replace(/[\u2018\u2019]/g, "'").toLowerCase().replace(/ß/g, 'ss').replace(/ς/g, 'σ')
 }
 
 function id(w: Pick<Warehouse, 'source' | 'name'>): string {

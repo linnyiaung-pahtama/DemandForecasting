@@ -14,6 +14,10 @@ describe('warehouseKey', () => {
     expect(warehouseKey('Damage\u00a0Warehouse  Pinlon - YANGON ')).toBe(warehouseKey('damage warehouse pinlon - yangon'))
     expect(cleanName('  Event\u00a0 Warehouse ')).toBe('Event Warehouse')
   })
+  it('matches curly apostrophes and ß as the server does', () => {
+    expect(warehouseKey('Kyaw\u2019s Store')).toBe(warehouseKey("kyaw's store"))
+    expect(warehouseKey('Straße')).toBe(warehouseKey('STRASSE'))
+  })
 })
 
 describe('filterWarehouses', () => {

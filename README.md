@@ -66,8 +66,9 @@ Each cycle needs five files. All five are required, because a missing stock repo
 **Templates.** New plan has a **Download template** link under every file except the Actual Sales file (a system export). Each template is a blank `.xlsx` with exactly the sheet layout and headers the tool reads, plus a "How to fill" sheet, dated from the day it is downloaded (Myanmar time); fill in one row per SKU (or stock line) and upload it. They come from `GET /api/templates/{forecast|pg|pdg|sit}`.
 
 - **Sales Forecast:** the `Data` sheet with `SAP Code`, `By Principal`, `Description`, `UOM`, this month's MTD column (MTD up to yesterday, so the default plan date is today) and the weekly forecast for this month and the 11 after it, under `YGN IMS` and `MDY IMS`. It has no monthly forecast columns: each month is the sum of its weeks (see [Weekly forecast](#weekly-forecast)).
-- **PG Expiry Check:** `Item Code`, `BranchName`, `Location` (a Sellable / Non-Sellable drop-down) and `Ctn`.
-- **PDG Stock List:** `StockCode`, `WH B` (Yangon / Mandalay drop-down), `Bin_Qty`, `U_Ratio` and `Sell or Non` (blank or Non).
+- **PG Expiry Check:** `Item Code`, `BranchName`, `Whs Code` and `Ctn`.
+- **PDG Stock List:** `StockCode`, `WH B` (Yangon / Mandalay drop-down), `Location`, `Bin_Qty` and `U_Ratio`.
+- **Warehouse list:** `File` (PG / PDG), `Warehouse` and `Sellable` (Yes / No), imported on Warehouses.
 - **Stock in Transit:** `SAP Code`, `Description` (not read) and the `<Month> W<n> Arrival` columns for this month and the next 2, under `YGN` and `MDY`.
 
 ### Sales Forecast file
@@ -111,22 +112,33 @@ Also warned about, and the run continues: extra months in the export (ignored), 
 
 The batch-level stock report for the PG warehouses.
 
-- The sheet is found by its headers, not its name: the first sheet whose header row (within the first 10 rows) contains `Item Code`, `Location` and `Ctn`. An optional totals row above the headers is fine.
+- The sheet is found by its headers, not its name: the first sheet whose header row (within the first 10 rows) contains `Item Code`, `Whs Code` and `Ctn`. An optional totals row above the headers is fine.
 - One row per item, batch, warehouse and bin.
-- Columns read: `Item Code` (matched to the Sales Forecast file's `SAP Code`; text or number), `Ctn` (cartons) and `Location`. `expired Date` and `Day Left` are not read.
+- Columns read: `Item Code` (matched to the Sales Forecast file's `SAP Code`; text or number), `Ctn` (cartons) and `Whs Code` (the warehouse). `Location`, `expired Date` and `Day Left` are not read.
 - **`BranchName` sets the region** with the same rule as the Actual Sales file (Mandalay, Taunggyi, Naypyitaw → Mandalay; every other branch → Yangon). Without it all PG stock counts as Yangon, with a warning.
-- **`Location` alone decides sellable:** `Sellable` counts as sellable, `Non-Sellable` as non-sellable. The `WH Code info` sheet and its `SellableFlag` are **not** used (they disagree with `Location` for some transit warehouses, and the Data sheet has always followed `Location`).
+- **The warehouse list decides sellable:** each row's `Whs Code` is looked up on the list kept on the **Warehouses** page (see [Warehouse list](#warehouse-list)).
 
 ### PDG Stock List
 
 The system stock report for the PDG warehouses.
 
-- The sheet is found by its headers: the first sheet whose header row (within the first 10 rows) contains `StockCode`, `Bin_Qty`, `U_Ratio` and `Sell or Non`. Report-parameter rows above the headers (`Printed_Date` and so on) are fine, and are not read.
+- The sheet is found by its headers: the first sheet whose header row (within the first 10 rows) contains `StockCode`, `Bin_Qty`, `U_Ratio` and `Location`. Report-parameter rows above the headers (`Printed_Date` and so on) are fine, and are not read.
 - One row per stock code, location, bin and batch.
-- Columns read: `StockCode` (matched to `SAP Code`; text or number), `Bin_Qty` (pieces), `U_Ratio` (pieces per carton) and `Sell or Non`. `Location` is not needed and not read.
+- Columns read: `StockCode` (matched to `SAP Code`; text or number), `Bin_Qty` (pieces), `U_Ratio` (pieces per carton) and `Location` (the warehouse, by name, such as "Event Warehouse - Yangon"). `Sell or Non` is not read.
 - **Cartons per row = `Bin_Qty` / `U_Ratio`.** A `cs` column, if the file has one, is not needed.
 - **`WH B` sets the region:** `Mandalay` is Mandalay, anything else Yangon. Without it all PDG stock counts as Yangon, with a warning.
-- **`Sell or Non` decides sellable:** blank means sellable, `Non` means non-sellable.
+- **The warehouse list decides sellable:** each row's `Location` is looked up on the list kept on the **Warehouses** page.
+
+### Warehouse list
+
+Which warehouses hold sellable stock, kept on the **Warehouses** page (under Execution) instead of in the uploads.
+
+- One row per warehouse: its file (PG for a `Whs Code`, PDG for a `Location` name) and whether its stock is sellable.
+- Warehouses match without regard to case or extra spaces (non-breaking spaces count as spaces).
+- A warehouse not on the list counts as **non-sellable**, and the plan warns once per report, naming each such warehouse with its cartons ("PG Expiry Check: 2 warehouses are not on the warehouse list: WX-YGN09 (12.5 ctns), WX-MDY02 (3 ctns); counted as non-sellable. Add them on the Warehouses page."). Rows with a blank warehouse are counted as non-sellable with their own warning.
+- Add, edit and delete on the page; export the list to Excel, or import one (its changes are shown to check before saving, and the import never deletes). A template and a sample are on the page. Every change is in the audit trail.
+- The list started with the 145 warehouses of the December 2026 PG and PDG files (132 PG codes, each with the answer most of its cartons had, and 13 PDG locations), filled once on first start.
+- Plans already made keep their numbers; new plans, and stock files replaced on a draft plan, use the list.
 
 ### Stock in Transit file
 
@@ -144,8 +156,8 @@ Stock in transit (SIT) by arrival week, for example the planning workbook's "SIT
 
 For each SKU in the Sales Forecast file:
 
-- **PG sellable / non-sellable** = the sum of `Ctn` over the PG rows for that code, split by `Location`.
-- **PDG sellable / non-sellable** = the sum of `Bin_Qty / U_Ratio` over the PDG rows for that code, split by `Sell or Non`.
+- **PG sellable / non-sellable** = the sum of `Ctn` over the PG rows for that code, split by the warehouse list.
+- **PDG sellable / non-sellable** = the sum of `Bin_Qty / U_Ratio` over the PDG rows for that code, split by the warehouse list.
 - **Total Sellable** = PG sellable + PDG sellable, and Inventory = Total Sellable + SIT, as before. Non-sellable stock is shown for information only.
 - A SKU in neither file has 0 stock, with no warning. A code in both files simply adds up.
 - All sellable stock counts, however close to expiry (see the limitations).
@@ -154,7 +166,7 @@ For each SKU in the Sales Forecast file:
 
 A stock file is rejected (error shown under "PG Expiry Check: " or "PDG Stock List: ") if it is not a readable `.xlsx`, if no sheet has the required headers, or if the sheet has no data rows under the header. Otherwise these are warned about and the run continues:
 
-- **Unknown flag value**, one warning per distinct value: "PG Expiry Check: 3 rows have Location 'Quarantine' (not Sellable or Non-Sellable); counted as non-sellable". For PDG it is "PDG Stock List: N rows have Sell or Non 'X' (not blank or Non); counted as non-sellable". Unknown stock counts as non-sellable, so it never reduces an order.
+- **Warehouse not on the warehouse list**, one warning per report naming them: "PG Expiry Check: 1 warehouse is not on the warehouse list: WX-YGN09 (12.5 ctns); counted as non-sellable. Add them on the Warehouses page." Its stock counts as non-sellable, so it never reduces an order.
 - **Unreadable quantity**, one warning per file: "PG Expiry Check: N rows have no readable Ctn; skipped" (for PDG: "no readable Bin_Qty or U_Ratio", which also covers a missing, 0 or negative `U_Ratio`). A SKU in the Sales Forecast file that lost a row also gets its own warning.
 - **Codes not in the Sales Forecast file**, one warning per file: "PDG Stock List: 8 stock codes are not in the Data sheet; ignored".
 - **No matching SKUs**: "PG Expiry Check has no stock for any SKU in the Data sheet — check that it is the right report". A warning, not a rejection, because a principal group can legitimately have no stock.
