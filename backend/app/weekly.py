@@ -1,40 +1,27 @@
 """The weekly forecast: which days each forecast week covers, and the demand it shapes.
 
-The planners' weekly file numbers weeks inside each month: Sunday-to-Saturday blocks, week 1 holding the 1st, cut at
-the month's ends. A block of a single day at the start of a month joins the next block, and one at the end joins the
-previous block, so a month has at most 5 weeks (the file's 5 columns per month). A week's demand is used on its
-Monday-to-Saturday days: the file gives Sundays no working days.
+The planners' weekly file numbers weeks inside each month: 7-day blocks from the 1st (1–7, 8–14, 15–21, 22–28,
+29–end), so a month has 5 weeks, a 28-day February 4 (the file's columns per month). A week's demand is used on its
+days other than Sundays: the file gives Sundays no working days.
 """
 import calendar
 from collections.abc import Callable
 from datetime import date, timedelta
 
 from app.models import DemandWeek, SkuResult
+from app.weeks import month_weeks
 
 _SUNDAY = 6  # date.weekday()
 
 
 def forecast_weeks(month: str) -> list[tuple[date, date]]:
-    """The weeks of "YYYY-MM" as (first day, last day) inside the month, in order."""
+    """The weeks of "YYYY-MM" as (first day, last day) inside the month, in order (see app.weeks)."""
     year, mon = map(int, month.split("-"))
-    last = calendar.monthrange(year, mon)[1]
-    blocks: list[list[date]] = [[]]
-    for d in range(1, last + 1):
-        day = date(year, mon, d)
-        if blocks[-1] and day.weekday() == _SUNDAY:
-            blocks.append([])
-        blocks[-1].append(day)
-    if len(blocks) > 1 and len(blocks[0]) == 1:      # a lone first day joins week 2
-        blocks[1] = blocks[0] + blocks[1]
-        del blocks[0]
-    if len(blocks) > 1 and len(blocks[-1]) == 1:     # a lone last day joins the week before
-        blocks[-2] = blocks[-2] + blocks[-1]
-        del blocks[-1]
-    return [(b[0], b[-1]) for b in blocks]
+    return month_weeks(year, mon)
 
 
 def demand_days(start: date, end: date) -> list[date]:
-    """The days a week's demand is spread over: its Monday-to-Saturday days, or all its days when it has none."""
+    """The days a week's demand is spread over: its days other than Sundays, or all its days when it has none."""
     days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
     working = [day for day in days if day.weekday() != _SUNDAY]
     return working or days

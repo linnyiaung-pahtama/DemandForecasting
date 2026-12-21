@@ -4,27 +4,14 @@ from app.weekly import demand_days, forecast_weeks
 from tests.helpers import spread
 
 
-def test_weeks_run_sunday_to_saturday():
-    assert forecast_weeks("2026-11") == [(d(2026, 11, 1), d(2026, 11, 7)), (d(2026, 11, 8), d(2026, 11, 14)),
-                                         (d(2026, 11, 15), d(2026, 11, 21)), (d(2026, 11, 22), d(2026, 11, 28)),
-                                         (d(2026, 11, 29), d(2026, 11, 30))]
-    assert forecast_weeks("2026-10") == [(d(2026, 10, 1), d(2026, 10, 3)), (d(2026, 10, 4), d(2026, 10, 10)),
-                                         (d(2026, 10, 11), d(2026, 10, 17)), (d(2026, 10, 18), d(2026, 10, 24)),
-                                         (d(2026, 10, 25), d(2026, 10, 31))]
-
-
-def test_one_day_start_joins_the_next_week():      # 1 May 2027 is a Saturday
-    assert forecast_weeks("2027-05")[0] == (d(2027, 5, 1), d(2027, 5, 8)) and len(forecast_weeks("2027-05")) == 5
-
-
-def test_one_day_end_joins_the_previous_week():    # 31 Jan 2027 and 28 Feb 2027 are Sundays
-    assert forecast_weeks("2027-01")[-1] == (d(2027, 1, 24), d(2027, 1, 31)) and len(forecast_weeks("2027-01")) == 5
-    assert forecast_weeks("2027-02") == [(d(2027, 2, 1), d(2027, 2, 6)), (d(2027, 2, 7), d(2027, 2, 13)),
-                                         (d(2027, 2, 14), d(2027, 2, 20)), (d(2027, 2, 21), d(2027, 2, 28))]
-
+def test_forecast_weeks_are_the_months_seven_day_blocks():
+    assert forecast_weeks("2026-10") == [(d(2026, 10, 1), d(2026, 10, 7)), (d(2026, 10, 8), d(2026, 10, 14)),
+                                         (d(2026, 10, 15), d(2026, 10, 21)), (d(2026, 10, 22), d(2026, 10, 28)),
+                                         (d(2026, 10, 29), d(2026, 10, 31))]
+    assert len(forecast_weeks("2027-02")) == 4
 
 def test_demand_days_skip_sundays():
-    assert [len(demand_days(*w)) for w in forecast_weeks("2026-11")] == [6, 6, 6, 6, 1]
+    assert [len(demand_days(*w)) for w in forecast_weeks("2026-11")] == [6, 6, 6, 6, 1]   # 1, 8, 15, 22, 29 Nov are Sundays
     assert demand_days(d(2026, 11, 29), d(2026, 11, 30)) == [d(2026, 11, 30)]
     assert demand_days(d(2026, 11, 1), d(2026, 11, 1)) == [d(2026, 11, 1)]   # a lone Sunday keeps its day
 
@@ -59,7 +46,7 @@ def _result(avg: float, holding: int = 30, sellable: float = 0.0, sit: float = 0
 def test_each_week_sells_the_files_forecast():
     w = shaped_weeks({"2026-10": [3, 6, 6, 6, 4]}, 100.0, ["2026-10"])
     assert [x.cartons for x in w] == [3, 6, 6, 6, 4]   # as in the file, not scaled to avg sales
-    assert (w[0].start, w[0].end) == (d(2026, 10, 1), d(2026, 10, 3))
+    assert (w[0].start, w[0].end) == (d(2026, 10, 1), d(2026, 10, 7))
 
 
 def test_the_year_sells_the_files_total():
@@ -84,7 +71,7 @@ def test_no_weekly_zero_weekly_or_no_avg_is_flat():
 def test_daily_demand_skips_sundays_and_is_flat_elsewhere():
     sku = _result(avg=100.0, demand_weeks=shaped_weeks({"2026-10": [3, 6, 6, 6, 4]}, 100.0, ["2026-10"]))
     daily = daily_demand(sku, ["2026-10", "2026-11"])
-    assert daily(d(2026, 10, 1)) == pytest.approx(1) and daily(d(2026, 10, 4)) == 0      # Thu in week 1; a Sunday
+    assert daily(d(2026, 10, 1)) == pytest.approx(0.5) and daily(d(2026, 10, 4)) == 0    # 3 over week 1's 6 working days; a Sunday
     assert daily(d(2026, 11, 5)) == pytest.approx(100 / 30)                                # no weekly: avg sales
     assert monthly_demand(sku, ["2026-10"])["2026-10"] == pytest.approx(25)                # the file's October
 
