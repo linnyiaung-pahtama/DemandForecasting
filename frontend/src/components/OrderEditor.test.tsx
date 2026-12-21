@@ -47,6 +47,21 @@ describe('OrderEditor', () => {
     expect(screen.getByText(/below the MOQ of 40/)).toBeTruthy()
   })
 
+  it('starts an order worked out again from actual sales at its submitted quantity, and can take the new one', async () => {
+    const onSave = vi.fn(async () => {})
+    const recalculated: OrderLine[] = [
+      { date: '2027-01-04', qty: 96, moq_applied: false, original_qty: 110, recalculated: true },
+    ]
+    render(<OrderEditor orders={recalculated} moq={0} onSave={onSave} />)
+    expect(input(/4 Jan 2027/).value).toBe('110')
+    expect(screen.getByText(/now 96/)).toBeTruthy()
+    expect(save().disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Use new quantity' }))
+    expect(input(/4 Jan 2027/).value).toBe('96')
+    fireEvent.click(save())
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith([{ date: '2027-01-04', qty: 96 }]))
+  })
+
   it('shows the error when saving fails, keeping the typed quantities', async () => {
     const onSave = vi.fn(async () => {
       throw new Error('Plan 1 could not be saved.')

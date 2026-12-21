@@ -99,6 +99,109 @@
   color: var(--dim);
 }
 
+/* Actual sales by week, typed in the ledger's Sold row and the drawer (ActualCell) */
+.ac {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.ac-input {
+  width: 64px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ac-input::placeholder {
+  color: var(--muted);
+}
+
+.ac-input:focus {
+  border-style: solid;
+}
+
+.ac-has {
+  border-style: solid;
+  border-color: var(--violet);
+  background: color-mix(in srgb, var(--violet) 8%, transparent);
+  font-weight: 600;
+}
+
+.ac-bad {
+  border-color: var(--danger);
+}
+
+.ac-button {
+  min-width: 64px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: pointer;
+}
+
+.ac-tag {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--violet);
+}
+
+.ac-error {
+  max-width: 200px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--danger);
+  text-align: right;
+  white-space: normal;
+}
+
+.ac-form {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 210px;
+  margin-top: 4px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface, #fff);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+  text-align: left;
+}
+
+.ac-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.ac-form-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.op-led-recalc {
+  color: var(--violet);
+}
+
 .run-version {
   margin-top: 10px;
   width: fit-content;

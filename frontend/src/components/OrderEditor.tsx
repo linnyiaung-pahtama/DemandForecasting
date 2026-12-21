@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { errorText } from '../api'
+import { poQty } from '../lib/actuals'
 import { fmtDate, fmtQty } from '../lib/format'
 import type { OrderLine } from '../types'
 import '../styles/edits.css'
@@ -18,11 +19,17 @@ const WHOLE = /^\d+$/
  * edited order shows what it was when submitted. The parent keys it by the orders, so a save starts it afresh.
  */
 export default function OrderEditor({ orders, moq, onSave }: Props) {
-  const [qty, setQty] = useState(() => orders.map((o) => String(o.qty)))
+  // An order worked out again from actual sales starts at its submitted quantity, the one POs use.
+  const [qty, setQty] = useState(() => orders.map((o) => String(poQty(o))))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const changed = orders.flatMap((o, i) => (qty[i].trim() !== String(o.qty) ? [i] : []))
+  const changed = orders.flatMap((o, i) => (qty[i].trim() !== String(poQty(o)) ? [i] : []))
+  const setAt = (i: number, value: string) => {
+    const next = [...qty]
+    next[i] = value
+    setQty(next)
+  }
   const belowMoq = changed.some((i) => WHOLE.test(qty[i].trim()) && Number(qty[i]) > 0 && Number(qty[i]) < moq)
 
   async function save() {
@@ -54,10 +61,21 @@ export default function OrderEditor({ orders, moq, onSave }: Props) {
         </thead>
         <tbody>
           {orders.map((o, i) => (
-            <tr key={o.date} className={o.original_qty != null ? 'oe-edited' : undefined}>
+            <tr key={o.date} className={o.original_qty != null && !o.recalculated ? 'oe-edited' : undefined}>
               <td>
                 {fmtDate(o.date)}
-                {o.original_qty != null && <span className="oe-was">Submitted: {fmtQty(o.original_qty)}</span>}
+                {o.recalculated ? (
+                  <span className="oe-was">
+                    From actual sales: now {fmtQty(o.qty)}{' '}
+                    {qty[i].trim() !== String(o.qty) && (
+                      <button type="button" className="link-button" onClick={() => setAt(i, String(o.qty))}>
+                        Use new quantity
+                      </button>
+                    )}
+                  </span>
+                ) : (
+                  o.original_qty != null && <span className="oe-was">Submitted: {fmtQty(o.original_qty)}</span>
+                )}
               </td>
               <td className="num">
                 <input
@@ -68,11 +86,7 @@ export default function OrderEditor({ orders, moq, onSave }: Props) {
                   className="oe-input"
                   aria-label={`Cartons ordered on ${fmtDate(o.date)}`}
                   value={qty[i]}
-                  onChange={(e) => {
-                    const next = [...qty]
-                    next[i] = e.target.value
-                    setQty(next)
-                  }}
+                  onChange={(e) => setAt(i, e.target.value)}
                 />
               </td>
             </tr>

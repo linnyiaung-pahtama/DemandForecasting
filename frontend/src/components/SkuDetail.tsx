@@ -29,8 +29,11 @@ import {
   type ArrivalKind,
   type StockProjection,
 } from '../lib/stockByWeek'
-import type { ParseWarning, SkuResult } from '../types'
+import type { City, ParseWarning, SkuResult } from '../types'
 import { qtyFor, type Qty, type QtyUnit } from '../lib/units'
+import { weekLabel, type ActualRegion } from '../lib/actuals'
+import { weekEnd } from '../lib/mode'
+import ActualCell from './ActualCell'
 import Icon from './Icon'
 import QtyText from './QtyText'
 import OrderEditor from './OrderEditor'
@@ -46,6 +49,15 @@ interface Props {
   onClose: () => void
   // Given for a submitted plan's updated order plan: the 12 months tab lets the planner change its orders.
   onSaveOrders?: (changes: { date: string; qty: number }[]) => Promise<void>
+  // Given for a saved plan's row that takes actual sales: the weeks that can take one (first days), each week's
+  // regions, and the save.
+  actualSales?: ActualSalesProps
+}
+
+export interface ActualSalesProps {
+  weeks: string[]
+  regions: (week: string) => ActualRegion[]
+  onSave: (week: string, changes: { city: City; cartons: number | null }[]) => Promise<void>
 }
 
 const TABS = [
@@ -60,7 +72,7 @@ type TabId = (typeof TABS)[number]['id']
 const FIRST_ORDERS = 3 // orders listed under "Coming in and going out" before "Show all"
 
 /** The SKU detail drawer: slides over the plan table from the right; Esc or the close button closes it. */
-export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose, onSaveOrders }: Props) {
+export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose, onSaveOrders, actualSales }: Props) {
   const id = useId()
   const headingId = `${id}-title`
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -145,6 +157,7 @@ export default function SkuDetail({ sku, planDate, mode, unit, warnings, onClose
         )}
 
         <KeyFigures sku={sku} planDate={planDate} mode={mode} q={q} />
+        {actualSales && actualSales.weeks.length > 0 && <ActualSales key={key} {...actualSales} />}
 
         <Tabs id={id} tab={tab} onChange={setTab} warningCount={warnings.length}>
           {(t) =>
@@ -290,6 +303,54 @@ function KeyFigures({ sku, planDate, mode, q }: { sku: SkuResult; planDate: stri
         note={levelNote}
       />
     </dl>
+  )
+}
+
+/* ---- Actual sales -------------------------------------------------------------------------- */
+
+function ActualSales({ weeks, regions, onSave }: ActualSalesProps) {
+  const headingId = `${useId()}-actuals`
+  return (
+    <section className="dr-section" aria-labelledby={headingId}>
+      <div className="dr-section-head">
+        <h3 id={headingId}>Actual sales</h3>
+        <span>cartons sold in each week that has started</span>
+      </div>
+      <table className="dr-table">
+        <thead>
+          <tr>
+            <th scope="col">Week</th>
+            <th scope="col" className="num">
+              Forecast (ctn)
+            </th>
+            <th scope="col" className="num">
+              Actual (ctn)
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week) => {
+            const label = weekLabel(week)
+            const rs = regions(week)
+            return (
+              <tr key={week}>
+                <td>
+                  {label} <span className="dr-note">{fmtDayMonth(week)}–{fmtDayMonth(weekEnd(week))}</span>
+                </td>
+                <td className="num">{fmtQty(rs.reduce((s, r) => s + r.forecast, 0))}</td>
+                <td className="num">
+                  <ActualCell label={label} regions={rs} onSave={(changes) => onSave(week, changes)} />
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <p className="dr-note">
+        A week with actual sales sells that number instead of the forecast, and the orders after it are worked out
+        again. Empty a field to remove its actual.
+      </p>
+    </section>
   )
 }
 
@@ -821,7 +882,12 @@ function Months({
                   <tr key={o.date} className={o.qty === 0 ? 'muted' : undefined}>
                     <td>
                       {fmtDate(o.date)}
-                      {o.original_qty != null && <span className="oe-was">Submitted: {fmtQty(o.original_qty)}</span>}
+                      {o.original_qty != null && (
+                        <span className="oe-was">
+                          Submitted: {fmtQty(o.original_qty)}
+                          {o.recalculated && ' · now from actual sales'}
+                        </span>
+                      )}
                     </td>
                     {breakdown && (
                       <>

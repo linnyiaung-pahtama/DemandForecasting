@@ -9,7 +9,17 @@ import SkuDetail from '../components/SkuDetail'
 import StatusChip from '../components/StatusChip'
 import QtyText from '../components/QtyText'
 import UnitSwitch from '../components/UnitSwitch'
-import { saveEdits } from '../api'
+import ActualCell from '../components/ActualCell'
+import { saveActuals, saveEdits } from '../api'
+import {
+  actualKey,
+  actualRegions,
+  actualWeeks,
+  regionKey,
+  todayInMyanmar,
+  weekLabel,
+  type ActualRegion,
+} from '../lib/actuals'
 import { FILTER_PARAMS, readPlanFilters } from '../lib/commandCenter'
 import { combineRegions } from '../lib/combine'
 import { filterSkus } from '../lib/filters'
@@ -77,7 +87,7 @@ import { daysOfHolding, periodLedger, roundLedger } from '../lib/ledger'
 import { qtyFor, readUnit, UNIT_KEY, type Qty, type QtyUnit } from '../lib/units'
 import { usePlanMode } from '../lib/usePlanMode'
 import { usePopover } from '../lib/usePopover'
-import type { City, HoldingPlan, MonthPlan, RunRecord, SkuResult } from '../types'
+import type { City, HoldingPlan, MonthPlan, OrderLine, RunRecord, SkuResult } from '../types'
 import '../styles/plan.css'
 
 const REGIONS: { city: City | null; label: string }[] = [
@@ -313,6 +323,44 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
     setRun(await saveEdits(run.id, changes.map((c) => ({ sap_code: sku.sap_code, city: sku.city, ...c }))))
   }
 
+  // A saved plan takes actual sales in the weeks that have started (not while a submitted plan's original is shown).
+  const showingOriginal =
+    run.version === 'original' && ((run.edit_count ?? 0) > 0 || (run.actuals?.length ?? 0) > 0)
+  const takesActuals = run.saved_at != null && mode === 'plan' && !showingOriginal
+  const actualWeekList = useMemo(
+    () => (takesActuals ? actualWeeks(result.plan_date, result.plan_months, todayInMyanmar()) : []),
+    [takesActuals, result],
+  )
+  const runId = run.id
+  const saveActual = useCallback(
+    async (sku: SkuResult, week: string, changes: { city: City; cartons: number | null }[]) => {
+      setRun(await saveActuals(runId, changes.map((c) => ({ sap_code: sku.sap_code, city: c.city, week, cartons: c.cartons }))))
+    },
+    [runId, setRun],
+  )
+  const ledgerActuals = useMemo<LedgerActuals | null>(() => {
+    if (actualWeekList.length === 0) return null
+    const rowsByRegion = new Map(
+      result.skus.flatMap((s) => (s.city !== null ? [[regionKey(s.sap_code, s.city), s] as const] : [])),
+    )
+    const values = new Map(
+      (run.actuals ?? []).flatMap((a) => (a.city !== null ? [[actualKey(a.sap_code, a.city, a.week), a.cartons] as const] : [])),
+    )
+    return {
+      weeks: new Set(actualWeekList),
+      regions: (s, week) => actualRegions(s, week, rowsByRegion, values, result.plan_date),
+      save: saveActual,
+    }
+  }, [actualWeekList, result, run.actuals, saveActual])
+  const selectedActuals =
+    ledgerActuals && selectedSku && ledgerActuals.regions(selectedSku, actualWeekList[0]) !== null
+      ? {
+          weeks: actualWeekList,
+          regions: (week: string) => ledgerActuals.regions(selectedSku, week) ?? [],
+          onSave: (week: string, changes: { city: City; cartons: number | null }[]) => saveActual(selectedSku, week, changes),
+        }
+      : undefined
+
   const selectedWarnings = useMemo(() => {
     if (!selectedSku) return []
     return [
@@ -435,6 +483,7 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
               unit={unit}
               selected={selected && shownKey(selected)}
               onToggle={toggleRow}
+              actuals={mode === 'plan' && columns === 'weeks' && detail ? ledgerActuals : null}
               skuButtons={skuButtons.current}
               empty={
                 <>
@@ -482,6 +531,7 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
           warnings={selectedWarnings}
           onClose={closeDetail}
           onSaveOrders={editable && !selectedSku.regions ? (changes) => saveOrders(selectedSku, changes) : undefined}
+          actualSales={selectedActuals}
         />
       )}
     </>
@@ -723,7 +773,9 @@ function PlanTable({
   onToggle,
   skuButtons,
   empty,
+  actuals,
 }: {
+  actuals: LedgerActuals | null // the Sold cells that take actual sales (Weeks view with Detail on a saved plan)
   plan: HoldingPlan
   groups: PrincipalGroup[]
   mode: PlanMode
@@ -968,6 +1020,7 @@ function PlanTable({
                     selected={key === selected}
                     onToggle={onToggle}
                     skuButtons={skuButtons}
+                    actuals={actuals}
                   />
                 )
               })
@@ -1032,7 +1085,9 @@ const PlanRow = memo(function PlanRow({
   selected,
   onToggle,
   skuButtons,
+  actuals,
 }: {
+  actuals: LedgerActuals | null
   sku: SkuResult
   plan: HoldingPlan
   mode: PlanMode
@@ -1249,7 +1304,8 @@ const PlanRow = memo(function PlanRow({
       const lines = byWeek.get(key) ?? []
       if (lines.length === 0) return <Dot />
       return lines.map((o) => (
-        <div key={o.date} className="op-week-line" title={fmtDate(o.date)}>
+        <div key={o.date} className="op-week-line" title={recalcTitle(o) ?? fmtDate(o.date)}>
+          <RecalcFrom o={o} fmt={q.fmt} />
           {o.qty > 0 ? (
             <span className="order-pill">
               <LedgerQty q={q} unit={unit} cartons={o.qty} />
@@ -1297,6 +1353,15 @@ const PlanRow = memo(function PlanRow({
       return (
         <td key={c.key} className={`${cls} op-led-${f}`} title={title}>
           +<LedgerQty q={q} unit={unit} cartons={value} />
+        </td>
+      )
+    }
+    const regions = f === 'sold' && actuals?.weeks.has(c.key) ? actuals.regions(s, c.key) : null
+    if (regions) {
+      const label = weekLabel(c.key)
+      return (
+        <td key={c.key} className={`${cls} op-led-sold op-led-actual`}>
+          <ActualCell label={label} regions={regions} onSave={(changes) => actuals!.save(s, c.key, changes)} />
         </td>
       )
     }
@@ -1357,6 +1422,28 @@ const PlanRow = memo(function PlanRow({
  */
 function LedgerQty({ q, unit, cartons }: { q: Qty; unit: QtyUnit; cartons: number }) {
   return <>{q.unit === unit ? q.fmt(cartons) : `${q.fmt(cartons)} ${q.short}`}</>
+}
+
+/** The Sold cells of a saved plan that take actual sales: the weeks, each row's regions for a week, the save. */
+interface LedgerActuals {
+  weeks: Set<string>
+  regions: (sku: SkuResult, week: string) => ActualRegion[] | null // null: the row takes none (no region)
+  save: (sku: SkuResult, week: string, changes: { city: City; cartons: number | null }[]) => Promise<void>
+}
+
+/** A submitted order worked out again from actual sales: what POs use, said in the cell's hover text. */
+function recalcTitle(o: OrderLine): string | undefined {
+  if (!o.recalculated || o.original_qty == null) return undefined
+  return (
+    `Submitted ${fmtQty(o.original_qty)}; worked out again from actual sales: ${fmtQty(o.qty)}. ` +
+    `POs use ${fmtQty(o.original_qty)} until you take the new quantity.`
+  )
+}
+
+/** "110 →" before a recalculated order's new quantity. */
+function RecalcFrom({ o, fmt }: { o: OrderLine; fmt: (cartons: number) => string }) {
+  if (!o.recalculated || o.original_qty == null) return null
+  return <span className="op-led-recalc">{fmt(o.original_qty)} → </span>
 }
 
 /** A quiet dot for a period with nothing in it. */
@@ -1635,7 +1722,8 @@ function WeekCells({
             <td key={w} className={`num${gs}`} title={lines.length > 0 ? lines.map((o) => fmtDate(o.date)).join(', ') : undefined}>
               {weekStock?.start}
               {lines.map((o) => (
-                <div key={o.date} className="op-week-line">
+                <div key={o.date} className="op-week-line" title={recalcTitle(o)}>
+                  <RecalcFrom o={o} fmt={q.fmt} />
                   {o.qty > 0 ? (
                     <span className="order-pill">
                       <QtyText q={q} cartons={o.qty} /> order

@@ -1,7 +1,9 @@
 // Weekly actual sales typed into a saved plan (backend app/actuals.py): week names, which weeks can take one, reading
 // a typed number, and the quantity a PO uses for an order worked out again from actuals.
+import { cityLabel } from './format'
 import { weekEnd } from './mode'
-import type { OrderLine } from '../types'
+import { forecastInWeek } from './stockByWeek'
+import type { City, OrderLine, SkuResult } from '../types'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -38,6 +40,47 @@ export function parseActual(text: string): number | null | 'invalid' {
   if (t === '') return null
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return 'invalid'
   return Number(t)
+}
+
+/** Today's date in Myanmar (UTC+6:30), the day the server checks a week has started against. */
+export function todayInMyanmar(now: number = Date.now()): string {
+  return new Date(now + 6.5 * 3600 * 1000).toISOString().slice(0, 10)
+}
+
+/** A region's actual for a week, as ActualCell shows it. */
+export interface ActualRegion {
+  city: City
+  label: string // "Yangon" / "Mandalay"
+  value: number | null // the actual typed for the week; null without one
+  forecast: number // the week's forecast from the plan date: what the actual replaces
+}
+
+export const regionKey = (sapCode: string, city: City) => `${sapCode}|${city}`
+export const actualKey = (sapCode: string, city: City, week: string) => `${sapCode}|${city}|${week}`
+
+/**
+ * The regions a plan row's week takes actuals for: its own region, or both for a row adding them together (`rows`
+ * finds each region's row by regionKey, `values` the typed actuals by actualKey). Null for a row with no region.
+ */
+export function actualRegions(
+  sku: SkuResult,
+  week: string,
+  rows: Map<string, SkuResult>,
+  values: Map<string, number>,
+  planDate: string,
+): ActualRegion[] | null {
+  const cities = sku.regions ?? (sku.city !== null ? [sku.city] : null)
+  if (cities === null) return null
+  return cities.map((city) => {
+    const row = sku.city === city ? sku : (rows.get(regionKey(sku.sap_code, city)) ?? sku)
+    const kept = row.actual_weeks?.find((w) => w.start === week)
+    return {
+      city,
+      label: cityLabel(city),
+      value: values.get(actualKey(sku.sap_code, city, week)) ?? null,
+      forecast: kept ? kept.forecast : forecastInWeek(row, planDate, week),
+    }
+  })
 }
 
 /** The quantity a PO uses for an order: the submitted one when it was worked out again from actuals, else its own. */

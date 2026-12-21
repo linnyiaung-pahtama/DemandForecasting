@@ -109,6 +109,14 @@ function dailyDemand(sku: SkuResult): (day: string) => number {
   }
 }
 
+/** The forecast demand of the week of the month starting on `start`, from the plan date (backend actuals._forecast). */
+export function forecastInWeek(sku: SkuResult, planDate: string, start: string): number {
+  const daily = dailyDemand(sku)
+  let total = 0
+  for (let day = start > planDate ? start : planDate; day <= weekEnd(start); day = nextDay(day)) total += daily(day)
+  return Math.round(total * 100) / 100
+}
+
 /** Planned orders above 0 as landings: the order plan's (plan mode only), each on its order date + lead time. */
 function orderLandings(sku: SkuResult, mode: PlanMode): Landing[] {
   if (mode !== 'plan' || sku.order_plan === null) return []
