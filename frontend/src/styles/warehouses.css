@@ -27,10 +27,24 @@
   border-color: var(--action-line);
 }
 
+/* One-line rows: everything sits on the middle line (the settings table tops its cells for two-line names). */
+.wh-table td,
+.wh-table th {
+  vertical-align: middle;
+}
+
 .wh-table .wh-name {
   font-weight: 500;
   text-align: left;
+  text-transform: none; /* a row header, not a column header: shown as written */
+  letter-spacing: normal;
+  font-size: inherit;
+  color: var(--text);
   overflow-wrap: anywhere;
+}
+
+.wh-table .st-select {
+  min-width: 5.5em;
 }
 
 .wh-name-input {
