@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { actualKey, actualRegions, actualWeeks, parseActual, poQty, regionKey, weekLabel } from './actuals'
-import type { OrderLine, SkuResult } from '../types'
+import { actualKey, actualRegions, actualWeeks, olderFormula, parseActual, poQty, regionKey, weekLabel } from './actuals'
+import type { HoldingPlan, OrderLine, SkuResult } from '../types'
 
 const DEC_ON = ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06', '2027-07', '2027-08',
   '2027-09', '2027-10', '2027-11']
@@ -61,6 +61,16 @@ describe('actualRegions', () => {
     const both = { ...ygn, city: null, regions: ['YGN', 'MDY'] } as SkuResult
     expect(actualRegions(both, '2026-12-01', rows, values, '2026-12-03')!.map((r) => r.city)).toEqual(['YGN', 'MDY'])
     expect(actualRegions({ ...ygn, city: null } as SkuResult, '2026-12-01', rows, values, '2026-12-03')).toBeNull()
+  })
+})
+
+describe('olderFormula', () => {
+  const plan = (cover: number | null | undefined) =>
+    ({ skus: [{ order_plan: [{ orders: [{ date: '2026-12-01', qty: 5, moq_applied: false, cover }] }] }] }) as unknown as HoldingPlan
+  it('is true when an order has no breakdown, as before orders kept the whole buffer', () => {
+    expect(olderFormula(plan(12))).toBe(false)
+    expect(olderFormula(plan(null))).toBe(true)
+    expect(olderFormula(plan(undefined))).toBe(true)
   })
 })
 

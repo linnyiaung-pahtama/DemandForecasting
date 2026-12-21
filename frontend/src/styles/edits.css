@@ -101,7 +101,6 @@
 
 /* Actual sales by week, typed in the ledger's Sold row and the drawer (ActualCell) */
 .ac {
-  position: relative;
   display: inline-flex;
   flex-direction: column;
   align-items: flex-end;
@@ -167,22 +166,19 @@
   white-space: normal;
 }
 
+/* Inside the cell, not popped out of it: the plan table's scroll area would clip it. The row grows while it's open. */
 .ac-form {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 210px;
+  gap: 6px;
+  width: 170px;
   margin-top: 4px;
-  padding: 10px;
+  padding: 8px;
   border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: var(--surface, #fff);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+  background: var(--surface);
   text-align: left;
+  white-space: normal;
 }
 
 .ac-field {

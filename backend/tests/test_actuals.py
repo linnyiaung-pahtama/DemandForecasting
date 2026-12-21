@@ -151,6 +151,18 @@ def test_unknown_rows_and_rows_without_a_region_are_refused():
         check_actuals(_plan(_row(city=None)), [], [], [C(date(2026, 12, 1), 1, city=None)], TODAY, False)
 
 
+@pytest.mark.parametrize("submitted, fix", [(False, "Recalculate it"), (True, "Make a new plan")])
+def test_a_plan_from_the_older_order_formula_is_refused(submitted, fix):
+    """Its orders have no breakdown (cover): worked out again today, they would change for that reason alone."""
+    plan = _plan()
+    old = plan.model_copy(deep=True)
+    for m in old.skus[0].order_plan:
+        for o in m.orders:
+            o.cover = None
+    with pytest.raises(ValueError, match=rf"^This plan was worked out with an older order formula, .*{fix}"):
+        check_actuals(old, [], [], [C(date(2026, 12, 1), 1)], TODAY, submitted)
+
+
 def test_a_plan_date_mid_week_counts_only_the_days_from_it():
     plan = _plan(_row(sellable=3, plan_date=date(2026, 12, 3)), plan_date=date(2026, 12, 3))
     current, log = check_actuals(plan, [], [], [C(date(2026, 12, 5), 1)], TODAY, False)

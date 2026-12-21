@@ -3,7 +3,7 @@
 import { cityLabel } from './format'
 import { weekEnd } from './mode'
 import { forecastInWeek } from './stockByWeek'
-import type { City, OrderLine, SkuResult } from '../types'
+import type { City, HoldingPlan, OrderLine, SkuResult } from '../types'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -40,6 +40,14 @@ export function parseActual(text: string): number | null | 'invalid' {
   if (t === '') return null
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return 'invalid'
   return Number(t)
+}
+
+/**
+ * The plan predates the order plan, or its orders were worked out before they kept the whole buffer (no `cover`):
+ * the server won't lay actuals on it, as today's formula would change its orders anyway (backend older_formula).
+ */
+export function olderFormula(plan: HoldingPlan): boolean {
+  return plan.skus.some((s) => s.order_plan === null || s.order_plan.some((m) => m.orders.some((o) => o.cover == null)))
 }
 
 /** Today's date in Myanmar (UTC+6:30), the day the server checks a week has started against. */

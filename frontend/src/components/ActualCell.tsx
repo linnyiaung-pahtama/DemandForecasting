@@ -37,6 +37,7 @@ function OneRegion({ label, region, onSave }: { label: string; region: ActualReg
   useEffect(() => setTyped(text(region.value)), [region.value])
 
   async function commit() {
+    if (busy) return
     const parsed = parseActual(typed)
     if (parsed === 'invalid') {
       setError(BAD)
@@ -80,7 +81,8 @@ function OneRegion({ label, region, onSave }: { label: string; region: ActualReg
         placeholder={fmtQty(region.forecast)}
         title={`Forecast ${fmtQty(region.forecast)} ctn. Type what was really sold (cartons); empty removes it.`}
         value={typed}
-        disabled={busy}
+        readOnly={busy} // not disabled: that drops focus, so Escape would miss it and the blur would save again
+        aria-busy={busy || undefined}
         onChange={(e) => setTyped(e.target.value)}
         onKeyDown={onKeyDown}
         onBlur={() => void commit()}

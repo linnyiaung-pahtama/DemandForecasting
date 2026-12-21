@@ -15,6 +15,7 @@ import {
   actualKey,
   actualRegions,
   actualWeeks,
+  olderFormula,
   regionKey,
   todayInMyanmar,
   weekLabel,
@@ -325,9 +326,11 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
   }
 
   // A saved plan takes actual sales in the weeks that have started (not while a submitted plan's original is shown).
+  // Nor a plan from the older order formula: the server refuses those (recalculate, or make a new plan).
   const takesActuals = run.saved_at != null && mode === 'plan' && !showingOriginal
   const actualWeekList = useMemo(
-    () => (takesActuals ? actualWeeks(result.plan_date, result.plan_months, todayInMyanmar()) : []),
+    () =>
+      takesActuals && !olderFormula(result) ? actualWeeks(result.plan_date, result.plan_months, todayInMyanmar()) : [],
     [takesActuals, result],
   )
   const runId = run.id
@@ -1359,7 +1362,8 @@ const PlanRow = memo(function PlanRow({
     if (regions) {
       const label = weekLabel(c.key)
       return (
-        <td key={c.key} className={`${cls} op-led-sold op-led-actual`}>
+        // A click in the cell is for typing, not for opening the row's detail.
+        <td key={c.key} className={`${cls} op-led-sold op-led-actual`} onClick={(e) => e.stopPropagation()}>
           <ActualCell label={label} regions={regions} onSave={(changes) => actuals!.save(s, c.key, changes)} />
         </td>
       )

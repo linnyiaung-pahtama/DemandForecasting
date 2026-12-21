@@ -44,6 +44,7 @@ describe('ActualCell, one region', () => {
       throw new Error('3102111001 Yangon: only 20 ctn were in stock in Dec W1.')
     })
     render(<ActualCell label="Dec W1" regions={ygn(null)} onSave={onSave} />)
+    box().focus()
     fireEvent.change(box(), { target: { value: '-3' } })
     fireEvent.keyDown(box(), { key: 'Enter' })
     expect(screen.getByRole('alert').textContent).toMatch(/0 or more/)
@@ -52,6 +53,22 @@ describe('ActualCell, one region', () => {
     fireEvent.keyDown(box(), { key: 'Enter' })
     expect((await screen.findByRole('alert')).textContent).toMatch(/only 20 ctn/)
     expect(box().value).toBe('30')
+    expect(document.activeElement).toBe(box()) // still focused, so Escape reaches it
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    expect(box().value).toBe('')
+  })
+
+  it('saves once when Enter is followed by leaving the cell while saving', async () => {
+    let finish = () => {}
+    const onSave = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
+    render(<ActualCell label="Dec W1" regions={ygn(null)} onSave={onSave} />)
+    box().focus()
+    fireEvent.change(box(), { target: { value: '12' } })
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    fireEvent.blur(box())
+    finish()
+    await waitFor(() => expect(box().readOnly).toBe(false))
+    expect(onSave).toHaveBeenCalledTimes(1)
   })
 })
 

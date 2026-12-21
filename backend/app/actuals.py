@@ -180,10 +180,21 @@ def _over_stock(sku: SkuResult, plan: HoldingPlan, actuals: list[WeekActual], ed
     return None
 
 
+def older_formula(plan: HoldingPlan) -> bool:
+    """The plan predates the order plan, or its orders were worked out before they kept the whole buffer (no `cover`
+    breakdown): today's code would order differently even without actuals."""
+    return any(s.order_plan is None or any(o.cover is None for m in s.order_plan for o in m.orders) for s in plan.skus)
+
+
 def check_actuals(plan: HoldingPlan, edits: list[OrderEdit], current: list[WeekActual], changes: list[ActualChange],
                   today: date, submitted: bool) -> tuple[list[WeekActual], list[str]]:
     """The plan's actuals after the changes, and one audit text per real change. Raises ValueError naming the first
     change that can't be made. `plan` is the plan as stored (as submitted, for a submitted plan)."""
+    if older_formula(plan) and any(ch.cartons is not None for ch in changes):   # clearing one is still allowed
+        raise ValueError(
+            "This plan was worked out with an older order formula, so laying actual sales on it would change its "
+            "later orders for that reason too. "
+            + ("Make a new plan to enter actual sales." if submitted else "Recalculate it first, then enter actual sales."))
     rows = {row_key(s.sap_code, s.city): s for s in plan.skus}
     merged: dict[tuple[RowKey, date], WeekActual] = {(row_key(a.sap_code, a.city), a.week): a for a in current}
     log: list[str] = []
