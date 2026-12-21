@@ -15,6 +15,7 @@ from app.cities import CITY_NAME, label_city
 from app.models import Commit, InputFileError
 from app.parsing import HEADER_SEARCH_ROWS, _collapse, _norm, _to_number
 from app.stock import _code
+from app.weeks import week_start
 
 SHEET = "Commits"
 COLUMNS = {"sap code": "code", "cartons": "cartons", "arrival date": "arrival", "arrival week": "arrival",
@@ -90,7 +91,7 @@ def parse_commit_file(data: bytes) -> list[Commit]:
         elif region is None:
             errors.append(f"{where}Region must be {' or '.join(CITY_NAME.values())}.")
         else:
-            commits.append(Commit(sap_code=code, cartons=cartons, arrival_week=arrival, region=region))
+            commits.append(Commit(sap_code=code, cartons=cartons, arrival_week=week_start(arrival), region=region))
 
     if errors:
         more = len(errors) - MAX_ERRORS

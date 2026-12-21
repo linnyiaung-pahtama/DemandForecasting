@@ -238,6 +238,11 @@ describe('weeks of the month', () => {
     ])
   })
 
+  it('starts at the week holding the plan date: earlier weeks have no figures', () => {
+    expect(planWeeks(['2026-12', '2027-01'], '2026-12-12')[0].weeks).toEqual(['2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29'])
+    expect(planWeeks(['2026-12', '2027-01'], '2026-12-12')[1].weeks[0]).toBe('2027-01-01')
+  })
+
   it('groups the orders of every month by the week of the month they are placed in', () => {
     const months = [
       month('2026-11', 2213, true, false, [{ date: '2026-11-09', qty: 2213, moq_applied: false }]),

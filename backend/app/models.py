@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from datetime import date as _date
 from enum import Enum
 from typing import Any, Literal
@@ -31,8 +31,10 @@ class Commit(BaseModel):
     @field_validator("arrival_week")
     @classmethod
     def _week_of_the_month(cls, day: _date) -> _date:
-        """Any day, an old saved Monday included, counts from the first day of the week of the month holding it."""
-        return week_start(day)
+        """The first day of a week of the month, as the commit editor and the commits file give it. Any other day is
+        an old saved Monday (weeks used to run Monday to Sunday): that week counts in the week of the month holding
+        its Thursday, where most of its days are."""
+        return day if week_start(day) == day else week_start(day + timedelta(days=3))
 
 
 class CityInput(BaseModel):

@@ -37,12 +37,15 @@ export function commitProblem(
   return null
 }
 
-/** Saved commits as editor lines, to change them on a calculated plan. */
-export function fromCommits(commits: Commit[]): CommitLine[] {
+/**
+ * Saved commits as editor lines, to change them on a calculated plan. A commit dated before `firstWeek` (the plan
+ * date's week; an old Monday week can be read as the week of the month before it) opens in that week, as it counts.
+ */
+export function fromCommits(commits: Commit[], firstWeek?: string): CommitLine[] {
   return commits.map((c) => ({
     sap_code: c.sap_code,
     cartons: String(c.cartons),
-    arrival_week: c.arrival_week,
+    arrival_week: firstWeek && c.arrival_week < firstWeek ? firstWeek : c.arrival_week,
     region: c.region,
   }))
 }

@@ -404,12 +404,14 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             elif kind == "sit":
                 commits = parsed.commits
                 parsed, summary, warnings = apply_sit(remove_commits(parsed), parse_sit(data))
-                parsed = apply_commits(parsed, commits, run.result.plan_date)
+                parsed = apply_commits(parsed, commits, run.result.plan_date, saved=True)
                 stock = stock.model_copy(update={"sit": summary, "sit_warnings": warnings})
             else:
                 parsed, stock = replace_stock_report(parsed, stock, (parse_pg if kind == "pg" else parse_pdg)(data))
         except InputFileError as exc:
             raise HTTPException(status_code=400, detail=f"{name}: {exc}") from exc
+        except ValueError as exc:   # the plan's commits no longer fit it (e.g. a SKU gone from the plan)
+            raise HTTPException(status_code=422, detail=f"{name}: {exc}") from exc
         result = plan_all(parsed, actual, repo.get_sku_settings(), run.result.plan_date)
         repo.replace_run_file(run_id, column, file.filename or "", parsed, actual, stock, result)
         if kind == "sales":

@@ -165,11 +165,15 @@ export function weekRangeLabel(start: string): string {
   return start === end ? fmtDayMonth(start) : `${Number(start.slice(8, 10))}–${fmtDayMonth(end)}`
 }
 
-/** The week columns of the plan: each plan month's own weeks, under it. */
-export function planWeeks(months: string[]): { month: string; weeks: string[] }[] {
+/** The week columns of the plan: each plan month's own weeks, under it, from the week holding the plan date (an
+ * earlier week has no figures). */
+export function planWeeks(months: string[], planDate = ''): { month: string; weeks: string[] }[] {
+  const first = planDate ? weekStart(planDate) : ''
   return months.map((month) => {
     const weeks: string[] = []
-    for (let start = `${month}-01`; start.slice(0, 7) === month; start = nextWeek(start)) weeks.push(start)
+    for (let start = `${month}-01`; start.slice(0, 7) === month; start = nextWeek(start)) {
+      if (start >= first) weeks.push(start)
+    }
     return { month, weeks }
   })
 }

@@ -740,7 +740,7 @@ function PlanTable({
 }) {
   const actualMonths = plan.actual_months
   const forecastMonths = plan.forecast_months
-  const weekGroups = useMemo(() => planWeeks(plan.plan_months), [plan.plan_months])
+  const weekGroups = useMemo(() => planWeeks(plan.plan_months, plan.plan_date), [plan.plan_months, plan.plan_date])
   // Drawing all ~300 SKUs at once (over 100,000 elements in Weeks with Detail) takes seconds, so the table draws a
   // chunk and adds the next when the list is scrolled near its end; Show all draws the rest. A new view or filter
   // starts again from the first chunk.

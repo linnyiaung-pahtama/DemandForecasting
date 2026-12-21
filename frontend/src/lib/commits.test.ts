@@ -54,6 +54,12 @@ describe('fromCommits', () => {
     expect(fromCommits(saved)).toEqual([{ sap_code: 'A1', cartons: '1250.5', arrival_week: '2026-10-19', region: 'MDY' }])
     expect(toCommits(fromCommits(saved))).toEqual(saved)
   })
+
+  it('opens a saved commit dated before the first week offered in that week, so the plan can be saved', () => {
+    const saved = [{ sap_code: 'A1', cartons: 5, arrival_week: '2027-01-01', region: 'YGN' as const }]
+    expect(fromCommits(saved, '2027-01-08')[0].arrival_week).toBe('2027-01-08')
+    expect(fromCommits(saved, '2027-01-01')[0].arrival_week).toBe('2027-01-01')
+  })
 })
 describe('addFromFile', () => {
   const read = [{ sap_code: '1002', cartons: 20, arrival_week: '2026-12-14', region: 'MDY' as const }]

@@ -60,7 +60,7 @@ def test_no_commits_changes_nothing():
      "Commit 1: cartons must be a number above 0."),
     (Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 15), region="NPT"),
      "Commit 1: region must be Yangon or Mandalay."),
-    (Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 5), region="YGN"),
+    (Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 1), region="YGN"),
      "Commit 1: the arrival week is before the plan week (8 Oct 2026)."),
 ])
 def test_invalid_commits_are_rejected(commit, message):
@@ -75,11 +75,29 @@ def test_plan_week_itself_is_allowed_when_the_plan_date_is_mid_week():
     assert out.skus[0].cities["YGN"].sit == 10
 
 
-def test_an_arrival_date_counts_from_the_first_day_of_its_week():
-    # any day, an old Monday included, is read as the week of the month holding it
-    assert Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 19), region="YGN").arrival_week == date(2026, 10, 15)
-    assert Commit(sap_code="A", cartons=5, arrival_week="2026-11-30", region="YGN").arrival_week == date(2026, 11, 29)
-    assert Commit(sap_code="A", cartons=5, arrival_week=date(2026, 12, 8), region="YGN").arrival_week == date(2026, 12, 8)
+def test_a_week_of_the_month_is_kept_as_it_is():
+    for start in (date(2026, 12, 1), date(2026, 12, 8), date(2026, 12, 29)):
+        assert Commit(sap_code="A", cartons=5, arrival_week=start, region="YGN").arrival_week == start
+
+
+def test_an_old_saved_monday_week_is_read_as_the_week_of_the_month_holding_most_of_it():
+    # the old Monday-to-Sunday week counts in the week of the month holding its Thursday
+    def week(monday):
+        return Commit(sap_code="A", cartons=5, arrival_week=monday, region="YGN").arrival_week
+    assert week(date(2026, 12, 14)) == date(2026, 12, 15)   # 14-20 Dec: mostly 15-21 Dec
+    assert week(date(2026, 12, 7)) == date(2026, 12, 8)
+    assert week("2026-11-30") == date(2026, 12, 1)          # 30 Nov - 6 Dec: mostly December
+
+
+def test_a_saved_commit_before_the_plan_week_counts_in_the_plan_week_when_reapplied():
+    # an old plan dated Sun 10 Jan 2027 with a commit for its old week (Mon 4 Jan, read as 1-7 Jan)
+    old = Commit(sap_code="A", cartons=5, arrival_week=date(2027, 1, 4), region="YGN")
+    plan = date(2027, 1, 10)
+    with pytest.raises(ValueError):
+        apply_commits(_parsed("A"), [old], plan)
+    out = apply_commits(_parsed("A"), [old], plan, saved=True)
+    assert [c.arrival_week for c in out.commits] == [date(2027, 1, 8)]
+    assert [a.date for a in out.skus[0].sit_arrivals if a.source == "commit"] == [date(2027, 1, 8)]
 
 
 # ---- through the API -----------------------------------------------------------------------------
@@ -200,7 +218,7 @@ def test_put_commits_replaces_them_in_place_and_recalculates(client):
 
 def test_put_commits_checks_them(client):
     run = client.post("/api/runs", files=files()).json()
-    bad = [{"sap_code": CODE, "cartons": 5, "arrival_week": "2026-10-05", "region": "YGN"}]
+    bad = [{"sap_code": CODE, "cartons": 5, "arrival_week": "2026-10-01", "region": "YGN"}]
     r = client.put(f"/api/runs/{run['id']}/commits", json=bad)
     assert r.status_code == 422 and r.json()["detail"] == "Commit 1: the arrival week is before the plan week (8 Oct 2026)."
     assert client.put("/api/runs/9999/commits", json=[]).status_code == 404
