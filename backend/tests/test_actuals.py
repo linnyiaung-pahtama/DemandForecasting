@@ -128,6 +128,10 @@ def test_raising_an_earlier_week_so_a_later_one_no_longer_fits_names_the_later_w
 def test_weeks_that_have_not_started_or_are_outside_the_plan_are_refused():
     with pytest.raises(ValueError, match=r"^1 Yangon: Dec W2 hasn't started yet\.$"):
         check_actuals(_plan(), [], [], [C(date(2026, 12, 8), 1)], date(2026, 12, 7), False)
+    # a plan dated 3 Dec: its days of Dec W1 haven't started on 2 Dec
+    mid = _plan(_row(plan_date=date(2026, 12, 3)), plan_date=date(2026, 12, 3))
+    with pytest.raises(ValueError, match=r"^1 Yangon: Dec W1 hasn't started yet\.$"):
+        check_actuals(mid, [], [], [C(date(2026, 12, 1), 1)], date(2026, 12, 2), False)
     with pytest.raises(ValueError, match=r"^1 Yangon: Nov W4 is not in this plan\.$"):
         check_actuals(_plan(), [], [], [C(date(2026, 11, 24), 1)], TODAY, False)
 

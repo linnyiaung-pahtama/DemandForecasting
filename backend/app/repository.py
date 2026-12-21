@@ -13,6 +13,7 @@ from app.models import (
     EditLogEntry,
     HoldingPlan,
     OrderEdit,
+    WeekActual,
     ParsedInput,
     POLine,
     POStatusChange,
@@ -328,6 +329,7 @@ class Repository:
                 return False
             conn.execute("DELETE FROM plan_edits WHERE run_id = %s", (run_id,))
             conn.execute("DELETE FROM plan_edit_log WHERE run_id = %s", (run_id,))
+            conn.execute("DELETE FROM week_actuals WHERE run_id = %s", (run_id,))
             return True
 
     def latest_run_id(self) -> int | None:
@@ -416,6 +418,25 @@ class Repository:
             for entry in log:
                 conn.execute("INSERT INTO plan_edit_log (run_id, entry_json) VALUES (%s, %s)",
                              (run_id, entry.model_dump_json()))
+
+    # ---- actual sales by week on a saved plan ----
+
+    def get_actuals(self, run_id: int) -> list[WeekActual]:
+        with self._conn() as conn:
+            rows = conn.execute("SELECT * FROM week_actuals WHERE run_id = %s ORDER BY sap_code, city, week",
+                                (run_id,)).fetchall()
+        return [WeekActual(sap_code=r["sap_code"], city=r["city"] or None, week=r["week"], cartons=r["cartons"])
+                for r in rows]
+
+    def save_actuals(self, run_id: int, actuals: list[WeekActual]) -> None:
+        """Replace the plan's actual sales."""
+        now = _now()
+        with self._conn() as conn:
+            conn.execute("DELETE FROM week_actuals WHERE run_id = %s", (run_id,))
+            for a in actuals:
+                conn.execute("INSERT INTO week_actuals (run_id, sap_code, city, week, cartons, updated_at)"
+                             " VALUES (%s, %s, %s, %s, %s, %s)",
+                             (run_id, a.sap_code, a.city or "", a.week.isoformat(), a.cartons, now))
 
     # ---- purchase orders ----
 

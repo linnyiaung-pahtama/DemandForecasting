@@ -522,6 +522,7 @@ class RunRecord(RunListItem):
     # and which version `result` shows ("updated": with the edits; "original": as submitted).
     edit_count: int = 0
     edit_log: list[EditLogEntry] = []
+    actuals: list[WeekActual] = []  # the plan's actual sales by week, laid on `result` unless version is "original"
     version: Literal["original", "updated"] = "original"
     # Principals whose settings changed since this plan was calculated (empty once submitted): recalculate to use them.
     settings_changed: list[str] = []

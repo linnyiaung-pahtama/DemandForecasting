@@ -12,11 +12,12 @@ from pydantic import ValidationError
 
 from app.commit_file import parse_commit_file
 from app.commits import apply_commits, remove_commits
-from app.edits import apply_edits, check_edits, merge_edits
+from app.actuals import ctn, check_actuals, stale_actuals, updated_plan, week_label
+from app.edits import CITY_NAME, apply_edits, check_edits, merge_edits
 from app.selection import exclude_skus
 from app.holding import drop_monthly_order_plan, forecast_window, plan_all, plan_date_bounds, validate_plan_date
 from app.export import XLSX_MEDIA_TYPE, build_export, build_po_export
-from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, AuditEntry, Commit, InputFileError,
+from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualChange, ActualSales, AuditEntry, Commit, InputFileError,
                         HistoryImportResult, HistorySummary, HoldingPlan, InspectResponse, ParsedInput,
                         OrderEdit, POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
                         RunRecord, SettingsLogEntry, SkuOption, SkuSettings, SkuSettingView, StockResult,
@@ -187,13 +188,15 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         run = repo.get_run(run_id)
         if run is None:
             raise HTTPException(status_code=404, detail=f"Run {run_id} not found.")
-        edits = repo.get_edits(run_id) if run.submitted_at is not None else []
-        log = repo.get_edit_log(run_id) if run.submitted_at is not None else []
-        updated = bool(edits) and version != "original"
-        result = apply_edits(run.result, edits) if updated else run.result
+        submitted = run.submitted_at is not None
+        edits = repo.get_edits(run_id) if submitted else []
+        log = repo.get_edit_log(run_id) if submitted else []
+        actuals = repo.get_actuals(run_id)
+        updated = bool(edits or actuals) and version != "original"
+        result = updated_plan(run.result, edits, actuals, submitted) if updated else run.result
         return run.model_copy(update={"parsed": drop_unused_warnings(run.parsed),
                                       "result": drop_monthly_order_plan(result),
-                                      "edit_count": len(edits), "edit_log": log,
+                                      "edit_count": len(edits), "edit_log": log, "actuals": actuals,
                                       "version": "updated" if updated else "original",
                                       "settings_changed": [] if run.submitted_at else settings_changed(run.result),
                                       "date_submitted_by": None if run.submitted_at
@@ -301,6 +304,48 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             repo.add_audit("Submitted plan edited", f"Plan {run_id} · {_count(len(log), 'order')} changed", run_id)
         return get_run_or_404(run_id)
 
+    @app.put("/api/runs/{run_id}/actuals", response_model=RunRecord)
+    def enter_actuals(run_id: int, items: list[Any]) -> RunRecord:
+        """Enter, change or clear (cartons null) actual sales by week on a saved or submitted plan. The row's stock
+        follows them and its later orders are worked out again; a submitted plan's orders stay as submitted beside
+        them. All or nothing."""
+        run = get_run_or_404(run_id, "original")
+        if run.saved_at is None:
+            raise HTTPException(status_code=409, detail=f"Save plan {run_id} first, then enter actual sales in it.")
+        try:
+            changes = [ActualChange.model_validate(item) for item in items]
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=(
+                "Actual sales could not be read: each needs a SAP code, a region, a week (YYYY-MM-DD) and cartons "
+                "(or null to clear).")) from exc
+        submitted = run.submitted_at is not None
+        try:
+            actuals, log = check_actuals(run.result, repo.get_edits(run_id) if submitted else [],
+                                         repo.get_actuals(run_id), changes, now_myanmar().date(), submitted)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if log:
+            repo.save_actuals(run_id, actuals)
+            for line in log:
+                repo.add_audit("Actual sales entered", f"Plan {run_id} · {line}", run_id)
+        return get_run_or_404(run_id)
+
+    def drop_stale_actuals(run_id: int) -> None:
+        """After a saved plan is recalculated: delete the actuals that no longer fit it, each with an audit line."""
+        actuals = repo.get_actuals(run_id)
+        if not actuals:
+            return
+        stored = repo.get_run(run_id)
+        stale = stale_actuals(stored.result, actuals)
+        if not stale:
+            return
+        gone = {id(a) for a, _ in stale}
+        repo.save_actuals(run_id, [a for a in actuals if id(a) not in gone])
+        for a, reason in stale:
+            where = f"{a.sap_code} {CITY_NAME.get(a.city or '', '')}".strip()
+            repo.add_audit("Actual sales removed",
+                           f"Plan {run_id} · {where} · {week_label(a.week)} ({ctn(a.cartons)} ctn): {reason}", run_id)
+
     def ensure_not_submitted(run: RunRecord, action: str) -> None:
         """A submitted plan is frozen: its numbers stay as submitted, and changes go in a new plan."""
         if run.submitted_at is not None:
@@ -325,7 +370,13 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     def submit(run_id: int) -> RunRecord:
         run = get_run_or_404(run_id)
         ensure_saved(run, "submit")
+        actuals = repo.get_actuals(run_id)
+        stored = repo.get_run(run_id).result if actuals and run.submitted_at is None else None
+        if stored is not None:   # submitted as shown: the orders with the actuals laid on become the record
+            repo.update_run_result(run_id, updated_plan(stored, [], actuals, False))
         if not repo.submit_run(run_id):   # the plan exists: it, or another plan for its date, is submitted already
+            if stored is not None:
+                repo.update_run_result(run_id, stored)
             run = get_run_or_404(run_id)
             if run.date_submitted_by is not None:
                 raise HTTPException(status_code=409, detail=(
@@ -361,6 +412,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         result = plan_all(run.parsed, run.actual, repo.get_sku_settings(), run.result.plan_date)
         repo.update_run_result(run_id, result)
         repo.add_audit("Plan recalculated", f"Plan {run_id}", run_id)
+        drop_stale_actuals(run_id)
         return get_run_or_404(run_id)
 
     @app.put("/api/runs/{run_id}/commits", response_model=RunRecord)
@@ -383,6 +435,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         result = plan_all(parsed, stored.actual, repo.get_sku_settings(), plan_date)
         repo.update_run_inputs(run_id, parsed, result)
         repo.add_audit("Commits saved", f"Plan {run_id} · {_count(len(commits), 'commit')}", run_id)
+        drop_stale_actuals(run_id)
         return get_run_or_404(run_id)
 
     @app.post("/api/runs/{run_id}/files/{kind}", response_model=RunRecord)
@@ -423,6 +476,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         if kind == "sales":
             repo.save_history(history_from_actual(actual))
         repo.add_audit("Input file replaced", f"Plan {run_id} · {name}: {file.filename or ''}", run_id)
+        drop_stale_actuals(run_id)
         return get_run_or_404(run_id)
 
     @app.get("/api/runs/{run_id}/suppliers", response_model=list[SupplierSummary])
@@ -500,7 +554,9 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
         if run.submitted_at is None:
             raise HTTPException(status_code=409,
                                 detail=f"Submit plan {run_id} first, then create purchase orders from it.")
-        groups = lines_by_supplier(run.result)
+        # As submitted with the planner's order edits: never a quantity worked out again from actual sales.
+        groups = lines_by_supplier(drop_monthly_order_plan(apply_edits(repo.get_run(run_id).result,
+                                                                       repo.get_edits(run_id))))
         chosen = {s: groups[s] for s in groups if s in set(body.suppliers)}
         if not chosen:
             raise HTTPException(status_code=422, detail=(

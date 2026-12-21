@@ -36,7 +36,7 @@ def _where(sap_code: str, city: str | None) -> str:
     return f"{sap_code} {CITY_NAME.get(city or '', '')}".strip()
 
 
-def _ctn(value: float) -> str:
+def ctn(value: float) -> str:
     """Cartons with up to 2 decimals, trailing zeros dropped."""
     text = f"{value:,.2f}".rstrip("0").rstrip(".")
     return "0" if text in ("-0", "") else text
@@ -203,7 +203,7 @@ def check_actuals(plan: HoldingPlan, edits: list[OrderEdit], current: list[WeekA
         label = week_label(start)
         if not _in_plan(plan, start, end):
             raise ValueError(f"{where}: {label} is not in this plan.")
-        if start > today:
+        if max(start, plan.plan_date) > today:   # the plan's days of the week haven't started
             raise ValueError(f"{where}: {label} hasn't started yet.")
         c = ch.cartons
         if c is not None and (c != c or c < 0 or c == float("inf") or abs(c * 100 - round(c * 100)) > EPS):
@@ -215,14 +215,14 @@ def check_actuals(plan: HoldingPlan, edits: list[OrderEdit], current: list[WeekA
             if before is None:
                 continue
             del merged[(key, start)]
-            log.append(f"{where} · {label}: cleared (forecast {_ctn(forecast)})")
+            log.append(f"{where} · {label}: cleared (forecast {ctn(forecast)})")
         else:
             c = round(c, 2)
             if before is not None and abs(before.cartons - c) < EPS:
                 continue
             merged[(key, start)] = WeekActual(sap_code=sku.sap_code, city=sku.city, week=start, cartons=c)
-            log.append(f"{where} · {label}: {_ctn(before.cartons)} → {_ctn(c)} ctn" if before is not None
-                       else f"{where} · {label}: {_ctn(c)} ctn (forecast {_ctn(forecast)})")
+            log.append(f"{where} · {label}: {ctn(before.cartons)} → {ctn(c)} ctn" if before is not None
+                       else f"{where} · {label}: {ctn(c)} ctn (forecast {ctn(forecast)})")
         changed.setdefault(key, set()).add(start)
     row_edits = _edits_by_row(edits if submitted else [])
     for key, weeks in changed.items():
@@ -235,11 +235,11 @@ def check_actuals(plan: HoldingPlan, edits: list[OrderEdit], current: list[WeekA
         a, stock = over
         where, label = _where(a.sap_code, a.city), week_label(a.week)
         if a.week in weeks:
-            raise ValueError(f"{where}: only {_ctn(stock)} ctn were in stock in {label}.")
+            raise ValueError(f"{where}: only {ctn(stock)} ctn were in stock in {label}.")
         cause = max(w for w in weeks if w < a.week)
         now = merged.get((key, cause))
-        raise ValueError(f"{where}: with {week_label(cause)} at {_ctn(now.cartons if now else 0)} ctn, only "
-                         f"{_ctn(stock)} ctn were in stock in {label} (actual {_ctn(a.cartons)} ctn). "
+        raise ValueError(f"{where}: with {week_label(cause)} at {ctn(now.cartons if now else 0)} ctn, only "
+                         f"{ctn(stock)} ctn were in stock in {label} (actual {ctn(a.cartons)} ctn). "
                          f"Lower {label} first.")
     return sorted(merged.values(), key=lambda a: (a.sap_code, a.city or "", a.week)), log
 
