@@ -1,7 +1,7 @@
 import json
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
-from typing import Iterator
+from typing import Callable, Iterator
 
 import psycopg
 
@@ -433,13 +433,29 @@ class Repository:
 
     def save_actuals(self, run_id: int, actuals: list[WeekActual]) -> None:
         """Replace the plan's actual sales."""
-        now = _now()
+        self.change_actuals(run_id, lambda _current: (actuals, ["replaced"]))
+
+    def change_actuals(self, run_id: int,
+                       change: Callable[[list[WeekActual]], tuple[list[WeekActual], list[str]]]) -> list[str]:
+        """Read the plan's actual sales, let `change` work out the new set (it may raise to refuse), and write it, all
+        in one transaction under a lock per plan, so two saves at once can't lose one. Returns change's log; nothing is
+        written when it is empty."""
         with self._conn() as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('week_actuals:' || %s::text, 0))", (run_id,))
+            rows = conn.execute("SELECT * FROM week_actuals WHERE run_id = %s ORDER BY sap_code, city, week",
+                                (run_id,)).fetchall()
+            current = [WeekActual(sap_code=r["sap_code"], city=r["city"] or None, week=r["week"], cartons=r["cartons"])
+                       for r in rows]
+            actuals, log = change(current)
+            if not log:
+                return log
+            now = _now()
             conn.execute("DELETE FROM week_actuals WHERE run_id = %s", (run_id,))
             for a in actuals:
                 conn.execute("INSERT INTO week_actuals (run_id, sap_code, city, week, cartons, updated_at)"
                              " VALUES (%s, %s, %s, %s, %s, %s)",
                              (run_id, a.sap_code, a.city or "", a.week.isoformat(), a.cartons, now))
+            return log
 
     # ---- purchase orders ----
 

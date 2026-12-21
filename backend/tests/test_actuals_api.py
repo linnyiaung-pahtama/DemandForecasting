@@ -128,6 +128,36 @@ def test_a_refused_submit_never_writes_a_result(client, db):
     assert repo.get_run(run["id"]).result.blocked_skus == ["SHOWN"]
 
 
+def test_changing_actuals_reads_and_writes_under_one_lock(client, db):
+    """Two saves at once must not lose one: the read-merge-write runs in one locked transaction (finding 3)."""
+    import threading
+
+    from app.models import WeekActual
+    from app.repository import Repository
+    run = _saved_plan(client)
+    repo = Repository(**db)
+    inside = threading.Event()
+    release = threading.Event()
+
+    def slow(current):
+        inside.set()
+        release.wait(5)
+        return current + [WeekActual(sap_code=CODE, city=CITY, week="2026-10-15", cartons=1)], ["a"]
+
+    def fast(current):
+        return current + [WeekActual(sap_code=CODE, city=CITY, week="2026-10-22", cartons=2)], ["b"]
+
+    t = threading.Thread(target=lambda: repo.change_actuals(run["id"], slow))
+    t.start()
+    assert inside.wait(5)
+    u = threading.Thread(target=lambda: repo.change_actuals(run["id"], fast))
+    u.start()
+    release.set()
+    t.join(10)
+    u.join(10)
+    assert sorted(str(a.week) for a in repo.get_actuals(run["id"])) == ["2026-10-15", "2026-10-22"]
+
+
 def test_recalculating_removes_actuals_that_no_longer_fit(client):
     run = _saved_plan(client)
     stock = _row(run)["sellable"]

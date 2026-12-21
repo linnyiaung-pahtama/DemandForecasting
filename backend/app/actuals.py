@@ -84,16 +84,23 @@ def _rebuild(sku: SkuResult, plan: HoldingPlan, actuals: list[WeekActual], edits
                         for a in sorted(actuals, key=lambda a: a.week)]
     if sku.order_plan is None or not sku.order_cycle_weeks or not plan.plan_months:
         return out
-    cut = max(week_end(w) for w in weeks)
     stored: dict[date, OrderLine] = {o.date: o for m in sku.order_plan for o in m.orders}
-    fixed: dict[date, OrderLine] = {}
-    for day, line in stored.items():
-        edited = submitted and day in edits and edits[day] != line.qty
-        if day <= cut or edited:
-            fixed[day] = (line.model_copy(update={"qty": edits[day], "original_qty": line.qty, "moq_applied": False})
-                          if edited else line.model_copy())
-    out.order_plan = weekly_order_plan(sku, plan.plan_months, plan.plan_date, sku.order_cycle_weeks,
-                                       daily=_actual_daily(sku, plan.plan_months, weeks), fixed=fixed)
+    # Week by week, in date order: the orders up to each actual week's end are the ones the actuals before it gave
+    # (the plan as stored before the first), so a later week never puts back an order an earlier actual changed.
+    shown = stored
+    order: list[date] = sorted(weeks)
+    for i, start in enumerate(order):
+        cut = week_end(start)
+        fixed: dict[date, OrderLine] = {}
+        for day, line in stored.items():
+            if submitted and day in edits and edits[day] != line.qty:
+                fixed[day] = line.model_copy(update={"qty": edits[day], "original_qty": line.qty, "moq_applied": False})
+            elif day <= cut:
+                fixed[day] = shown.get(day, line).model_copy(update={"original_qty": None, "recalculated": False})
+        out.order_plan = weekly_order_plan(sku, plan.plan_months, plan.plan_date, sku.order_cycle_weeks,
+                                           daily=_actual_daily(sku, plan.plan_months, {w: weeks[w] for w in order[:i + 1]}),
+                                           fixed=fixed)
+        shown = {o.date: o for m in out.order_plan for o in m.orders}
     for month in out.order_plan:
         for line in month.orders:
             before = stored.get(line.date)
@@ -125,6 +132,10 @@ def updated_plan(plan: HoldingPlan, edits: list[OrderEdit], actuals: list[WeekAc
     """A copy of the plan with its edits (submitted plans only) and actuals laid on; the plan given is left as it was.
     Rows without actuals get the edits as edits.apply_edits lays them; rows with actuals are rebuilt."""
     edits = edits if submitted else []
+    # A record submitted with actuals carries their actual_weeks: rows without actuals now show none.
+    if any(s.actual_weeks for s in plan.skus):
+        plan = plan.model_copy(update={"skus": [s.model_copy(update={"actual_weeks": None}) if s.actual_weeks else s
+                                                for s in plan.skus]})
     if not actuals:
         return apply_edits(plan, edits) if edits else plan
     by_row = _actuals_by_row(actuals)

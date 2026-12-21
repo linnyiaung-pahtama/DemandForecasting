@@ -319,13 +319,14 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                 "Actual sales could not be read: each needs a SAP code, a region, a week (YYYY-MM-DD) and cartons "
                 "(or null to clear).")) from exc
         submitted = run.submitted_at is not None
-        try:
-            actuals, log = check_actuals(run.result, repo.get_edits(run_id) if submitted else [],
-                                         repo.get_actuals(run_id), changes, now_myanmar().date(), submitted)
+        edits = repo.get_edits(run_id) if submitted else []
+        today = now_myanmar().date()
+        try:   # read, check and write under one lock: two saves at once can't lose one
+            log = repo.change_actuals(
+                run_id, lambda current: check_actuals(run.result, edits, current, changes, today, submitted))
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         if log:
-            repo.save_actuals(run_id, actuals)
             for line in log:
                 repo.add_audit("Actual sales entered", f"Plan {run_id} · {line}", run_id)
         return get_run_or_404(run_id)

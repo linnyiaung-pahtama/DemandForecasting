@@ -13,6 +13,36 @@ PD = date(2026, 12, 1)
 TODAY = date(2026, 12, 21)
 
 
+def _weekly_row() -> SkuResult:
+    """As _row, but ordering every week: orders on 1, 8, 15 Dec."""
+    r = _row()
+    r.order_cycle_weeks = 1
+    _attach_order_plan(r, MONTHS, PD, 1)
+    return r
+
+
+@pytest.mark.parametrize("submitted", [False, True])
+def test_a_later_week_keeps_the_orders_earlier_actuals_gave(submitted):
+    """Adding W2 at its forecast must not put back the 8 Dec order W1's actual of 0 took away (finding 1)."""
+    plan = _plan(_weekly_row())
+    stored = _orders(plan)
+    w1 = _orders(updated_plan(plan, [], [A(date(2026, 12, 1), 0)], submitted))
+    assert w1[date(2026, 12, 8)] < stored[date(2026, 12, 8)]
+    both = _orders(updated_plan(plan, [], [A(date(2026, 12, 1), 0), A(date(2026, 12, 8), 7)], submitted))
+    assert both[date(2026, 12, 8)] == w1[date(2026, 12, 8)]
+    assert both[date(2026, 12, 15)] == w1[date(2026, 12, 15)]
+
+
+def test_a_cleared_actual_does_not_stay_in_a_record_submitted_with_it():
+    """A plan submitted with W1 stores its actual_weeks; once W1 is cleared the row must show none (finding 2)."""
+    record = updated_plan(_plan(), [], [A(date(2026, 12, 1), 0)], False)
+    assert record.skus[0].actual_weeks
+    assert updated_plan(record, [], [], True).skus[0].actual_weeks is None
+    other = A(date(2026, 12, 1), 1, code="2")
+    two = updated_plan(_plan(_row(), _row(code="2")), [], [A(date(2026, 12, 1), 0)], False)
+    assert updated_plan(two, [], [other], True).skus[0].actual_weeks is None
+
+
 def _row(sellable=0.0, lead=0, plan_date=PD, city="YGN", code="1", holding=30.0) -> SkuResult:
     """Flat demand of 31 ctn a month (1 a day in Dec), buffer 31, MOQ 0, ordering every 2 weeks."""
     r = SkuResult(sap_code=code, supplier="A", description="x", packing_size=None, lead_time_days=lead, moq=0,
