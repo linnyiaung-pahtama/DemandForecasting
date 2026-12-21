@@ -13,7 +13,7 @@ from app.models import ParseWarning, RunRecord, StockFileSummary, StockResult
 from app.parsing import parse_input
 from app.sales import actual_cartons, parse_sales
 from app.stock import apply_stock, parse_pdg, parse_pg
-from tests.helpers import spread
+from tests.helpers import spread, starting_warehouses
 from tests.helpers import (holding_settings, make_pdg_workbook, make_pg_workbook, make_sales_workbook,
                            make_workbook, sit_from_data, with_city_forecast)
 
@@ -24,7 +24,7 @@ DATA, SALES = (FIX / "sample_input.xlsx").read_bytes(), (FIX / "sales_export.xls
 def make_run(data: bytes, sales: bytes, holdings: dict[str, float], warnings=None,
              pg: bytes | None = None, pdg: bytes | None = None, lead: int | None = None, cycle: int = 4) -> RunRecord:
     """pg/pdg are the stock report workbooks; they default to the Data workbook itself (the fixture holds all three)."""
-    parsed, _ = apply_stock(parse_input(data), parse_pg(pg or data), parse_pdg(pdg or data))
+    parsed, _ = apply_stock(parse_input(data), parse_pg(pg or data, starting_warehouses()), parse_pdg(pdg or data, starting_warehouses()))
     actual = actual_cartons(parse_sales(sales), parsed)
     if warnings is not None:
         parsed.warnings = warnings[0]
@@ -65,7 +65,7 @@ def test_export_v2_sheets_and_values(db):
     assert ws["A1"].font.bold and ws.freeze_panes == "A2"
     row = next(r for r in ws.iter_rows(min_row=2, values_only=True) if r[1] == "3102111001" and r[2] == "Yangon")
     got = dict(zip(header, row))
-    assert got["Order Qty"] == 110 and got["Status"] == "TO_ORDER" and got["Principal"] == "CFC"
+    assert got["Order Qty"] == 111 and got["Status"] == "TO_ORDER" and got["Principal"] == "CFC"
     assert got["BU"] == "PG"   # CFC's stock is in the PG Expiry Check
     assert got["Holding (days)"] == 90 and got["Zero Forecast"] == "No" and got["MOQ Applied"] in ("Yes", "No")
     assert got["Jul 2026 Actual"] == pytest.approx(52.9) and got["Valid Values"] == 6   # Yangon branches only

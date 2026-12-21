@@ -14,7 +14,7 @@ from app.sit import parse_sit
 from app.stock import parse_pdg, parse_pg
 from app.templates import build_sample, build_template
 from app.weekly import forecast_weeks
-from tests.helpers import make_sales_workbook
+from tests.helpers import make_sales_workbook, starting_warehouses
 
 TODAY = date(2026, 12, 8)
 
@@ -69,8 +69,8 @@ def test_sales_forecast_template_on_the_first_of_a_month():
 def test_pg_template_reads_as_pg_stock():
     name, content = build_template("pg", TODAY)
     assert name == "PG Expiry Check template.xlsx"
-    filled = _fill(content, {"Item Code": "1001", "BranchName": "Mandalay", "Location": "Sellable", "Ctn": 5}.get)
-    report = parse_pg(filled)
+    filled = _fill(content, {"Item Code": "1001", "BranchName": "Mandalay", "Whs Code": "WH-MDY01", "Ctn": 5}.get)
+    report = parse_pg(filled, starting_warehouses())
     assert [(l.code, l.city, l.sellable, l.cartons) for l in report.lines] == [("1001", "MDY", True, 5)]
     assert report.warnings == []
 
@@ -78,8 +78,9 @@ def test_pg_template_reads_as_pg_stock():
 def test_pdg_template_reads_as_pdg_stock():
     name, content = build_template("pdg", TODAY)
     assert name == "PDG Stock List template.xlsx"
-    filled = _fill(content, {"StockCode": "1001", "WH B": "Yangon", "Bin_Qty": 48, "U_Ratio": 24}.get)
-    report = parse_pdg(filled)   # Sell or Non left blank: sellable
+    filled = _fill(content, {"StockCode": "1001", "WH B": "Yangon", "Location": "DC-YGN01", "Bin_Qty": 48,
+                                "U_Ratio": 24}.get)
+    report = parse_pdg(filled, starting_warehouses())
     assert [(l.code, l.city, l.sellable, l.cartons) for l in report.lines] == [("1001", "YGN", True, 2)]
     assert report.warnings == []
 
@@ -115,7 +116,7 @@ def test_template_download(client):
     assert res.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.spreadsheetml")
     assert res.headers["content-disposition"] == 'attachment; filename="PDG Stock List template.xlsx"'
     ws = load_workbook(BytesIO(res.content)).worksheets[0]
-    assert [c.value for c in ws[1]] == ["StockCode", "WH B", "Bin_Qty", "U_Ratio", "Sell or Non"]
+    assert [c.value for c in ws[1]] == ["StockCode", "WH B", "Location", "Bin_Qty", "U_Ratio"]
     assert client.get("/api/templates/sales").status_code == 404
 
 
@@ -124,8 +125,9 @@ def test_filled_templates_pass_the_new_plan_check(client):
     today = TODAY
     files = {
         "data_file": _fill(build_template("forecast", today)[1], _forecast_row),
-        "pg_file": _fill(build_template("pg", today)[1], {"Item Code": "1001", "Location": "Sellable", "Ctn": 5}.get),
-        "pdg_file": _fill(build_template("pdg", today)[1], {"StockCode": "1001", "Bin_Qty": 48, "U_Ratio": 24}.get),
+        "pg_file": _fill(build_template("pg", today)[1], {"Item Code": "1001", "Whs Code": "DC-YGN01", "Ctn": 5}.get),
+        "pdg_file": _fill(build_template("pdg", today)[1], {"StockCode": "1001", "Location": "DC-YGN01", "Bin_Qty": 48,
+                                                                  "U_Ratio": 24}.get),
         "sit_file": _fill(build_template("sit", today)[1],
                           lambda h: "1001" if h == "SAP Code" else (1 if h == "Dec W3 Arrival" else None)),
         "sales_file": make_sales_workbook([["PG", "Yangon", "P", "B", "1001", "x", 2026, m, 240, 0]
@@ -157,7 +159,7 @@ def test_sales_forecast_sample_reads_cleanly_with_made_up_skus():
 def test_pg_sample_has_principal_a_stock_in_both_regions():
     name, content = build_sample("pg", TODAY)
     assert name == "PG Expiry Check sample.xlsx"
-    report = parse_pg(content)
+    report = parse_pg(content, starting_warehouses())   # its warehouses are on the starting list
     assert report.warnings == []
     assert {l.code for l in report.lines} == {"9999900001", "9999900002"}
     assert {l.city for l in report.lines} == {"YGN", "MDY"} and {l.sellable for l in report.lines} == {True, False}
@@ -166,7 +168,7 @@ def test_pg_sample_has_principal_a_stock_in_both_regions():
 def test_pdg_sample_has_principal_b_stock_in_pieces():
     name, content = build_sample("pdg", TODAY)
     assert name == "PDG Stock List sample.xlsx"
-    report = parse_pdg(content)
+    report = parse_pdg(content, starting_warehouses())   # its warehouses are on the starting list
     assert report.warnings == []
     assert {l.code for l in report.lines} == {"9999900003", "9999900004"}
     assert {l.city for l in report.lines} == {"YGN", "MDY"} and {l.sellable for l in report.lines} == {True, False}
@@ -191,7 +193,7 @@ def test_sample_download(client):
     res = client.get("/api/templates/pg/sample")
     assert res.status_code == 200
     assert res.headers["content-disposition"] == 'attachment; filename="PG Expiry Check sample.xlsx"'
-    assert parse_pg(res.content).lines
+    assert parse_pg(res.content, starting_warehouses()).lines
     assert client.get("/api/templates/sales/sample").status_code == 404
 
 

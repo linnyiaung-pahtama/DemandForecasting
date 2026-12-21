@@ -22,7 +22,12 @@ from app.settings_file import (MAX_HOLDING, MAX_LEAD_TIME_DAYS, MAX_ORDER_CYCLE,
 from app.settings_file import SHEET as SETTINGS_SHEET
 from app.sit import SIT_NAME
 from app.stock import PDG_NAME, PG_NAME
+from app.warehouses import SHEET as WAREHOUSES_SHEET
+from app.warehouses import warehouse_workbook
 from app.weekly import forecast_weeks
+
+WAREHOUSE_NOTE = ("Sellable or not comes from the warehouse list on the Warehouses page, not from this file. A "
+                  "warehouse not on the list counts as non-sellable, and the plan names it so you can add it.")
 
 _BOLD = Font(bold=True)
 _LABEL_FILL = PatternFill("solid", fgColor="DDEBF7")
@@ -100,12 +105,12 @@ def _sales_forecast(wb: Workbook, today: date) -> None:
 def _pg(wb: Workbook, today: date) -> None:
     ws = wb.active
     ws.title = PG_NAME
-    _header(ws, 1, ["Item Code", "BranchName", "Location", "Ctn"])
-    _pick_list(ws, 3, 2, ["Sellable", "Non-Sellable"])
+    _header(ws, 1, ["Item Code", "BranchName", "Whs Code", "Ctn"])
     ws.freeze_panes = "A2"
     _notes(wb, [
         f"{PG_NAME}: one row per item, batch, warehouse and bin; rows for the same item add up.",
-        "Item Code: the SAP Code. Ctn: cartons. Location: Sellable or Non-Sellable.",
+        "Item Code: the SAP Code. Ctn: cartons. Whs Code: the warehouse code, e.g. DC-YGN01.",
+        WAREHOUSE_NOTE,
         "BranchName: Mandalay, Taunggyi, Naypyitaw and SubDistributor-Upper count as Mandalay; any other branch "
         "as Yangon. Blank means Yangon.",
     ])
@@ -114,14 +119,14 @@ def _pg(wb: Workbook, today: date) -> None:
 def _pdg(wb: Workbook, today: date) -> None:
     ws = wb.active
     ws.title = PDG_NAME
-    _header(ws, 1, ["StockCode", "WH B", "Bin_Qty", "U_Ratio", "Sell or Non"])
+    _header(ws, 1, ["StockCode", "WH B", "Location", "Bin_Qty", "U_Ratio"], {"Location": 44})
     _pick_list(ws, 2, 2, ["Yangon", "Mandalay"])
-    _pick_list(ws, 5, 2, ["Non"])
     ws.freeze_panes = "A2"
     _notes(wb, [
         f"{PDG_NAME}: one row per stock code, location, bin and batch; rows for the same code add up.",
         "StockCode: the SAP Code. Bin_Qty: pieces. U_Ratio: pieces per carton (cartons = Bin_Qty / U_Ratio).",
-        "WH B: Mandalay or Yangon (blank means Yangon). Sell or Non: blank is sellable, Non is non-sellable.",
+        "WH B: Mandalay or Yangon (blank means Yangon). Location: the warehouse, e.g. Event Warehouse - Yangon.",
+        WAREHOUSE_NOTE,
     ])
 
 
@@ -189,6 +194,20 @@ def _settings(wb: Workbook, today: date) -> None:
     ])
 
 
+def _warehouses(wb: Workbook, today: date) -> None:
+    """One warehouse per row, as parse_warehouse_file reads it (and the warehouse export writes it)."""
+    warehouse_workbook(wb, [])
+    _notes(wb, [
+        "Warehouse list: one warehouse per row. Import it on Warehouses: its rows show there as changes to check, "
+        "and nothing is saved until you press Save.",
+        f"File: PG for a {PG_NAME} warehouse (its Whs Code, e.g. DC-YGN01), PDG for a {PDG_NAME} warehouse (its "
+        "Location, e.g. Event Warehouse - Yangon).",
+        "Warehouse: as in the stock file. Upper or lower case and extra spaces don't matter.",
+        "Sellable: Yes if the warehouse's stock can be sold, No if not (damaged, expired, in transit…).",
+        "Warehouses not in the file are left as they are: the import changes and adds, it never deletes.",
+    ])
+
+
 # ---- Samples ---------------------------------------------------------------------------------------------------------
 
 # (SAP code, principal, description, UOM, weekly cartons in Yangon, in Mandalay). Principal A is PG, B is PDG.
@@ -232,22 +251,22 @@ def _sample_forecast(wb: Workbook, today: date) -> None:
 
 def _sample_pg(wb: Workbook, today: date) -> None:
     """Principal A's stock: Yangon and Mandalay branches (Taunggyi counts as Mandalay) and a non-sellable line."""
-    _rows(wb[PG_NAME], 2, [
-        ["9999900001", "Yangon", "Sellable", 40],
-        ["9999900001", "Mandalay", "Sellable", 15],
-        ["9999900001", "Yangon", "Non-Sellable", 2],
-        ["9999900002", "Yangon", "Sellable", 25],
-        ["9999900002", "Taunggyi", "Sellable", 6],
+    _rows(wb[PG_NAME], 2, [   # DC-YGN01 and WH-MDY01 are sellable on the starting warehouse list, WD-YGN01 is not
+        ["9999900001", "Yangon", "DC-YGN01", 40],
+        ["9999900001", "Mandalay", "WH-MDY01", 15],
+        ["9999900001", "Yangon", "WD-YGN01", 2],
+        ["9999900002", "Yangon", "DC-YGN01", 25],
+        ["9999900002", "Taunggyi", "WH-TGI02", 6],
     ])
 
 
 def _sample_pdg(wb: Workbook, today: date) -> None:
     """Principal B's stock in pieces (Bin_Qty) with pieces per carton (U_Ratio), and a non-sellable line."""
-    _rows(wb[PDG_NAME], 2, [
-        ["9999900003", "Yangon", 120, 6, None],
-        ["9999900003", "Mandalay", 36, 6, None],
-        ["9999900004", "Yangon", 480, 24, None],
-        ["9999900004", "Yangon", 48, 24, "Non"],
+    _rows(wb[PDG_NAME], 2, [   # warehouses on the starting list; the damage warehouse is non-sellable
+        ["9999900003", "Yangon", "DC-YGN01", 120, 6],
+        ["9999900003", "Mandalay", "PDG-MDY - PDG Warehouse-Mandalay", 36, 6],
+        ["9999900004", "Yangon", "DC-YGN01", 480, 24],
+        ["9999900004", "Yangon", "Damage Warehouse Pinlon - Yangon", 48, 24],
     ])
 
 
@@ -292,6 +311,16 @@ def _sample_settings(wb: Workbook, today: date) -> None:
     ])
 
 
+def _sample_warehouses(wb: Workbook, today: date) -> None:
+    """Made-up warehouses of both files, sellable and not."""
+    _rows(wb[WAREHOUSES_SHEET], 2, [
+        ["PG", "WS-YGN01", "Yes"],
+        ["PG", "WS-YGN09", "No"],
+        ["PDG", "Sample Warehouse - Yangon", "Yes"],
+        ["PDG", "Sample Damage Warehouse - Yangon", "No"],
+    ])
+
+
 def _sample_note(wb: Workbook, name: str) -> None:
     """The sample's How to fill sheet starts by saying the data is made up."""
     ws = wb["How to fill"]
@@ -308,6 +337,7 @@ _SAMPLES: dict[str, Callable[[Workbook, date], None]] = {
     "sit": _sample_sit,
     "commits": _sample_commits,
     "settings": _sample_settings,
+    "warehouses": _sample_warehouses,
 }
 
 _BUILDERS: dict[str, tuple[str, Callable[[Workbook, date], None]]] = {
@@ -317,6 +347,7 @@ _BUILDERS: dict[str, tuple[str, Callable[[Workbook, date], None]]] = {
     "sit": (SIT_NAME.removesuffix(" file"), _sit),
     "commits": ("Commits", _commits),
     "settings": ("SKU settings", _settings),
+    "warehouses": ("Warehouse list", _warehouses),
 }
 
 

@@ -129,11 +129,19 @@ class ActualSales(BaseModel):
 StockSource = Literal["PG", "PDG"]
 
 
+class Warehouse(BaseModel):
+    """A warehouse on the warehouse list: a PG Whs Code or a PDG Location name, and whether its stock is sellable."""
+    source: StockSource
+    name: str
+    sellable: bool
+
+
 class StockLine(BaseModel):
     code: str  # normalised like Data SAP codes
-    sellable: bool
+    sellable: bool  # from the warehouse list (a warehouse not on it: False)
     cartons: float
     city: str = "YGN"  # from PG BranchName / PDG WH B
+    warehouse: str = ""  # PG Whs Code / PDG Location as in the file ("" in reports read before the warehouse list)
 
 
 class StockReport(BaseModel):

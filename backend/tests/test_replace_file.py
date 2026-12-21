@@ -49,7 +49,7 @@ def _sku(run: dict, code: str) -> dict:
 
 def test_new_pg_report_replaces_only_the_pg_stock(client):
     run = _plan(client, "pg", "pdg")
-    new_pg = make_pg_workbook([["9999900001", "W1", "Sellable", 0, "CTN", 100, None, None]])
+    new_pg = make_pg_workbook([["9999900001", "DC-YGN01", "", 0, "CTN", 100, None, None]])
     res = _replace(client, run["id"], "pg", "pg new.xlsx", new_pg)
     assert res.status_code == 200, res.text
     after = res.json()
@@ -68,16 +68,27 @@ def test_new_pg_report_replaces_only_the_pg_stock(client):
     assert after["result"]["plan_date"] == run["result"]["plan_date"]
 
 
+def test_a_replaced_stock_report_uses_the_warehouse_list_as_it_is_now(client):
+    run = _plan(client, "pg", "pdg")
+    new_pg = make_pg_workbook([["9999900001", "WX-NEW", "", 0, "CTN", 30, None, None]])
+    before = _replace(client, run["id"], "pg", "pg1.xlsx", new_pg).json()
+    assert _sku(before, "9999900001")["pg_non_sellable"] == 30
+    client.put("/api/warehouses", json=[{"source": "PG", "name": "wx-new", "sellable": True}])
+    after = _replace(client, run["id"], "pg", "pg2.xlsx", new_pg).json()
+    assert _sku(after, "9999900001")["pg_sellable"] == 30
+    assert not any("WX-NEW" in w["message"] for w in after["stock"]["warnings"])
+
+
 def test_new_pdg_report_keeps_the_pg_warnings_and_drops_the_old_pdg_ones(client):
     run = _plan(client, "pg", "pdg")
     first = _replace(client, run["id"], "pdg", "pdg1.xlsx",
-                     make_pdg_workbook([["9999900003", "d", "L", "Odd", 1, 5, None]]))
+                     make_pdg_workbook([["9999900003", "d", "Odd Warehouse", None, 1, 5, None]]))
     assert first.status_code == 200, first.text
-    assert any("Sell or Non 'Odd'" in w["message"] for w in first.json()["stock"]["warnings"])
+    assert any("Odd Warehouse (5 ctns)" in w["message"] for w in first.json()["stock"]["warnings"])
     second = _replace(client, run["id"], "pdg", "pdg2.xlsx",
-                      make_pdg_workbook([["9999900003", "d", "L", None, 1, 7, None]])).json()
+                      make_pdg_workbook([["9999900003", "d", "DC-YGN01", None, 1, 7, None]])).json()
     messages = [w["message"] for w in second["stock"]["warnings"]]
-    assert not any("Sell or Non 'Odd'" in m for m in messages)
+    assert not any("Odd Warehouse" in m for m in messages)
     assert _sku(second, "9999900003")["pdg_sellable"] == 7
     assert _sku(second, "9999900001")["pg_sellable"] == _sku(run, "9999900001")["pg_sellable"]
 

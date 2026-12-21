@@ -54,6 +54,24 @@ PG_HEADERS = ["Item Code", "Whs Code", "Location", "SOH", "UOM", "Ctn", "expired
 PDG_HEADERS = ["StockCode", "Description", "Location", "Sell or Non", "U_Ratio", "Bin_Qty", "cs"]
 
 
+def _lookup(items: list[tuple[str, str, bool]]) -> dict[tuple[str, str], bool]:
+    from app.models import Warehouse
+    from app.warehouses import warehouse_lookup
+    return warehouse_lookup([Warehouse(source=s, name=n, sellable=v) for s, n, v in items])
+
+
+# The warehouse list for the made-up stock files above: PG Whs Codes W and W1 hold sellable stock and W2 does not; PDG
+# Locations L and DC-YGN01 are sellable and D is not. (PG Location and PDG Sell or Non are not read.)
+TEST_WAREHOUSES = _lookup([("PG", "W", True), ("PG", "W1", True), ("PG", "W2", False),
+                           ("PDG", "L", True), ("PDG", "DC-YGN01", True), ("PDG", "D", False)])
+
+
+def starting_warehouses() -> dict[tuple[str, str], bool]:
+    """The tool's starting warehouse list (it covers the real-data fixture, sample_input.xlsx), with TEST_WAREHOUSES."""
+    from app.warehouse_seed import STARTING_WAREHOUSES
+    return {**_lookup(STARTING_WAREHOUSES), **TEST_WAREHOUSES}
+
+
 def make_pg_workbook(rows: list[list], headers: list[str] = PG_HEADERS, hidden_rows: tuple[int, ...] = ()) -> bytes:
     """Build a PG Expiry Check xlsx: row 1 totals, row 2 headers, data from row 3; hidden_rows are sheet row numbers."""
     wb = Workbook()

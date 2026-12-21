@@ -30,6 +30,9 @@ sku_settings holds each SKU's holding, MOQ, lead time and order cycle (one row p
 supplier_settings (one row per principal), which is kept unread; on the first startup with sku_settings each principal's
 row was copied onto its SKUs (see _copy_principal_settings; app_flags records that it ran). settings_log.sap_code is
 NULL on lines written while settings were per principal.
+
+warehouses is the warehouse list: per stock file (source PG / PDG) and warehouse (key = the name matched without case
+or extra spaces), whether its stock is sellable. Filled once with app.warehouse_seed (app_flags 'warehouses_filled').
 """
 from datetime import datetime, timedelta
 
@@ -130,6 +133,14 @@ CREATE TABLE IF NOT EXISTS app_flags (
     name text PRIMARY KEY,
     at text NOT NULL
 );
+CREATE TABLE IF NOT EXISTS warehouses (
+    source text NOT NULL,
+    key text NOT NULL,
+    name text NOT NULL,
+    sellable boolean NOT NULL,
+    updated_at text NOT NULL,
+    PRIMARY KEY (source, key)
+);
 """
 
 # Each SAP code in the saved plans with its principal and name in the latest plan it is in (a SKU has a row per region).
@@ -173,6 +184,27 @@ def init_schema(conn: psycopg.Connection) -> None:
     _renumber_runs(conn)
     _add_saved_at(conn)
     _copy_principal_settings(conn)
+    _fill_warehouses(conn)
+
+
+def _fill_warehouses(conn: psycopg.Connection) -> None:
+    """Once, give the warehouse list its starting rows (app.warehouse_seed). Marked done in app_flags, so deleting
+    warehouses later brings nothing back."""
+    from app.repository import now_myanmar
+    from app.warehouse_seed import STARTING_WAREHOUSES
+    from app.warehouses import warehouse_key
+
+    if conn.execute("SELECT 1 FROM app_flags WHERE name = 'warehouses_filled'").fetchone():
+        return
+    now = now_myanmar().replace(tzinfo=None, microsecond=0).isoformat(timespec="seconds")
+    for source, name, sellable in STARTING_WAREHOUSES:
+        conn.execute("INSERT INTO warehouses (source, key, name, sellable, updated_at) VALUES (%s, %s, %s, %s, %s)"
+                     " ON CONFLICT (source, key) DO NOTHING", (source, warehouse_key(name), name, sellable, now))
+    counts = {s: sum(1 for w in STARTING_WAREHOUSES if w[0] == s) for s in ("PG", "PDG")}
+    conn.execute("INSERT INTO audit_log (at, action, detail, run_id) VALUES (%s, %s, %s, NULL)",
+                 (now, "Warehouse list filled", f"{counts['PG']} PG, {counts['PDG']} PDG"))
+    conn.execute("INSERT INTO app_flags (name, at) VALUES ('warehouses_filled', %s) ON CONFLICT (name) DO NOTHING",
+                 (now,))
 
 
 def _copy_principal_settings(conn: psycopg.Connection) -> None:

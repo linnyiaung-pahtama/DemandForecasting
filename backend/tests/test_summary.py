@@ -6,14 +6,14 @@ from app.parsing import parse_input
 from app.sales import actual_cartons, parse_sales
 from app.stock import apply_stock, parse_pdg, parse_pg
 from app.summary import summarize_suppliers
-from tests.helpers import spread, holding_settings
+from tests.helpers import spread, holding_settings, starting_warehouses
 
 FIX = Path(__file__).parent / "fixtures"
 
 
 def _parsed_with_stock():
     raw = (FIX / "sample_input.xlsx").read_bytes()   # the planner's workbook holds the Data and both stock sheets
-    return apply_stock(parse_input(raw), parse_pg(raw), parse_pdg(raw))[0]
+    return apply_stock(parse_input(raw), parse_pg(raw, starting_warehouses()), parse_pdg(raw, starting_warehouses()))[0]
 
 
 def test_summary_rolls_up_real_fixtures():

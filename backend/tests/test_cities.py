@@ -9,7 +9,7 @@ from app.sales import actual_cartons, parse_sales
 from app.sit import apply_sit, parse_sit
 from app.stock import apply_stock, parse_pdg, parse_pg
 from tests.helpers import spread
-from tests.helpers import (DEFAULT_HEADERS, PDG_HEADERS, PG_HEADERS, city_headers, make_pdg_workbook,
+from tests.helpers import (DEFAULT_HEADERS, PDG_HEADERS, PG_HEADERS, TEST_WAREHOUSES, city_headers, make_pdg_workbook,
                            make_pg_workbook, make_sales_workbook, make_sit_workbook, make_workbook)
 
 ROW = ["1001", "Honesty", "X", 12, 0, 6, 14, 0, 0, 0, 5] + [10] * 12   # DEFAULT_HEADERS row, combined forecast 10
@@ -125,6 +125,7 @@ def test_sales_without_cities_in_parsed_have_no_city_cartons():
 
 # ---- stock by branch ------------------------------------------------------------------------------
 
+WH = TEST_WAREHOUSES
 PG_CITY = PG_HEADERS + ["BranchName"]
 PDG_CITY = PDG_HEADERS + ["WH B"]
 
@@ -132,9 +133,9 @@ PDG_CITY = PDG_HEADERS + ["WH B"]
 def test_stock_split_by_branch():
     pg = parse_pg(make_pg_workbook([["1001", "W", "Sellable", 0, 1, 5, None, None, "Yangon"],
                                     ["1001", "W", "Sellable", 0, 1, 2, None, None, "Naypyitaw"],
-                                    ["1001", "W", "Non-Sellable", 0, 1, 1, None, None, "Mandalay"]], headers=PG_CITY))
+                                    ["1001", "W2", "Non-Sellable", 0, 1, 1, None, None, "Mandalay"]], headers=PG_CITY), WH)
     pdg = parse_pdg(make_pdg_workbook([["1001", "x", "L", None, 1, 3, None, "Mandalay"],
-                                       ["1001", "x", "L", None, 1, 4, None, "Yangon"]], headers=PDG_CITY))
+                                       ["1001", "x", "L", None, 1, 4, None, "Yangon"]], headers=PDG_CITY), WH)
     parsed, stock = apply_stock(_city_parsed(), pg, pdg)
     c = parsed.skus[0].cities
     assert (c["YGN"].sellable, c["YGN"].pg_sellable, c["YGN"].pdg_sellable) == (9, 5, 4)
@@ -143,8 +144,8 @@ def test_stock_split_by_branch():
 
 
 def test_stock_without_city_columns_counts_as_yangon_with_warning():
-    pg = parse_pg(make_pg_workbook([["1001", "W", "Sellable", 0, 1, 5, None, None]]))
-    pdg = parse_pdg(make_pdg_workbook([["1001", "x", "L", None, 1, 3, None]]))
+    pg = parse_pg(make_pg_workbook([["1001", "W", "Sellable", 0, 1, 5, None, None]]), WH)
+    pdg = parse_pdg(make_pdg_workbook([["1001", "x", "L", None, 1, 3, None]]), WH)
     parsed, stock = apply_stock(_city_parsed(), pg, pdg)
     assert parsed.skus[0].cities["YGN"].sellable == 8 and parsed.skus[0].cities["MDY"].sellable == 0
     msgs = [w.message for w in stock.warnings]

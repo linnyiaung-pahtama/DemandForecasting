@@ -1,5 +1,6 @@
 """Parsers for the two stock reports: PG Expiry Check and PDG Stock List, turned into plain stock lines."""
 import zipfile
+from collections.abc import Mapping
 from io import BytesIO
 from xml.etree import ElementTree
 
@@ -9,6 +10,7 @@ from app.cities import CITIES, branch_city
 from app.models import (CityInput, InputFileError, ParsedInput, ParseWarning, StockFileSummary, StockLine,
                         StockReport, StockResult, StockSource)
 from app.parsing import _is_number, _norm, _to_number, find_header_row
+from app.warehouses import warehouse_key, warehouse_name
 
 PG_NAME = "PG Expiry Check"
 PDG_NAME = "PDG Stock List"
@@ -17,8 +19,14 @@ PDG_NAME = "PDG Stock List"
 # (Yangon / Mandalay). Optional; without it every row counts as Yangon.
 CITY_COLUMN = {"PG": "BranchName", "PDG": "WH B"}
 
-_PG_REQUIRED = ["Item Code", "Location", "Ctn"]  # PG's Location says Sellable / Non-Sellable
-_PDG_REQUIRED = ["StockCode", "Bin_Qty", "U_Ratio", "Sell or Non"]  # PDG's Sell or Non decides; Location is not read
+# Each row's warehouse (PG Whs Code, PDG Location) is looked up on the warehouse list (app.warehouses) to decide
+# whether its stock is sellable. PG's own Location (Sellable / Non-Sellable) and PDG's Sell or Non are not read.
+_PG_REQUIRED = ["Item Code", "Whs Code", "Ctn"]
+_PDG_REQUIRED = ["StockCode", "Bin_Qty", "U_Ratio", "Location"]
+WAREHOUSE_COLUMN = {"PG": "Whs Code", "PDG": "Location"}
+UNLISTED_NAMED = 8  # unlisted warehouses a warning names before "and N more"
+
+Warehouses = Mapping[tuple[str, str], bool]   # (File, warehouse_key) -> sellable, see warehouse_lookup
 # The reports' own dates (PG expired Date - Day Left, PDG Printed_Date) are not read: report.as_of is always None.
 
 _MAIN_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -73,15 +81,21 @@ def _code(v) -> str:
     return str(int(v)) if _is_number(v) else str(v).strip()
 
 
-def _parse(data: bytes, source: StockSource, name: str, required: list[str], missing_message: str) -> StockReport:
+def _cartons(n: float) -> str:
+    return f"{n:,.2f}".rstrip("0").rstrip(".")
+
+
+def _parse(data: bytes, source: StockSource, name: str, required: list[str], missing_message: str,
+           warehouses: Warehouses) -> StockReport:
     rows, header_idx, columns, title = _load(data, required, missing_message)
     col = {n: columns[_norm(n)] for n in required}
     c_code = col[required[0]]
     c_city = columns.get(_norm(CITY_COLUMN[source]))
+    c_warehouse = col[WAREHOUSE_COLUMN[source]]
 
     lines: list[StockLine] = []
     skipped_codes: list[str] = []
-    unknown_flags: dict[str, list] = {}  # normalized value -> [text of first occurrence, row count]
+    unlisted: dict[str, list] = {}  # warehouse key -> [name as first written, cartons]
     unreadable = 0
     seen_data = False
 
@@ -97,27 +111,22 @@ def _parse(data: bytes, source: StockSource, name: str, required: list[str], mis
 
         if source == "PG":
             cartons = _to_number(cell(col["Ctn"]))
-            flag_cell = cell(col["Location"])
-            flag = _norm(flag_cell)
-            known = flag in ("sellable", "non-sellable")
-            sellable = flag == "sellable"
         else:
             bin_qty, ratio = _to_number(cell(col["Bin_Qty"])), _to_number(cell(col["U_Ratio"]))
             cartons = bin_qty / ratio if bin_qty is not None and ratio is not None and ratio > 0 else None
-            flag_cell = cell(col["Sell or Non"])
-            flag = _norm(flag_cell)
-            known = flag in ("", "non")
-            sellable = flag == ""
 
         if cartons is None:
             unreadable += 1
             if code not in skipped_codes:
                 skipped_codes.append(code)
             continue
-        if not known:
-            entry = unknown_flags.setdefault(flag, [str(flag_cell).strip() if flag_cell is not None else "", 0])
-            entry[1] += 1
-        lines.append(StockLine(code=code, sellable=sellable, cartons=cartons,
+        warehouse = warehouse_name(cell(c_warehouse))
+        key = warehouse_key(warehouse)
+        sellable = warehouses.get((source, key))
+        if sellable is None:
+            entry = unlisted.setdefault(key, [warehouse or "(blank)", 0.0])
+            entry[1] += cartons
+        lines.append(StockLine(code=code, sellable=bool(sellable), cartons=cartons, warehouse=warehouse,
                                city=branch_city(cell(c_city) if c_city is not None else None)))
 
     if not seen_data:
@@ -128,11 +137,13 @@ def _parse(data: bytes, source: StockSource, name: str, required: list[str], mis
     def warn(message: str) -> None:
         warnings.append(ParseWarning(sap_code=None, column=None, message=message))
 
-    for value, n in unknown_flags.values():
-        if source == "PG":
-            warn(f"{name}: {n} rows have Location '{value}' (not Sellable or Non-Sellable); counted as non-sellable")
-        else:
-            warn(f"{name}: {n} rows have Sell or Non '{value}' (not blank or Non); counted as non-sellable")
+    if unlisted:
+        named = sorted(unlisted.values(), key=lambda e: (-e[1], e[0].casefold()))
+        listed = ", ".join(f"{w} ({_cartons(n)} ctns)" for w, n in named[:UNLISTED_NAMED])
+        more = len(named) - UNLISTED_NAMED
+        warn(f"{name}: {len(named)} warehouse{'s are' if len(named) != 1 else ' is'} not on the warehouse list: "
+             f"{listed}{f' and {more} more' if more > 0 else ''}; counted as non-sellable. "
+             "Add them on the Warehouses page.")
     if unreadable:
         what = "Ctn" if source == "PG" else "Bin_Qty or U_Ratio"
         warn(f"{name}: {unreadable} rows have no readable {what}; skipped")
@@ -144,15 +155,16 @@ def _parse(data: bytes, source: StockSource, name: str, required: list[str], mis
                        has_city=c_city is not None)
 
 
-def parse_pg(data: bytes) -> StockReport:
+def parse_pg(data: bytes, warehouses: Warehouses) -> StockReport:
     return _parse(data, "PG", PG_NAME, _PG_REQUIRED,
-                  "No sheet has Item Code, Location and Ctn columns (looked in the first 10 rows of each sheet).")
+                  "No sheet has Item Code, Whs Code and Ctn columns (looked in the first 10 rows of each sheet).",
+                  warehouses)
 
 
-def parse_pdg(data: bytes) -> StockReport:
+def parse_pdg(data: bytes, warehouses: Warehouses) -> StockReport:
     return _parse(data, "PDG", PDG_NAME, _PDG_REQUIRED,
-                  "No sheet has StockCode, Bin_Qty, U_Ratio and Sell or Non columns "
-                  "(looked in the first 10 rows of each sheet).")
+                  "No sheet has StockCode, Bin_Qty, U_Ratio and Location columns "
+                  "(looked in the first 10 rows of each sheet).", warehouses)
 
 
 # ---- stock totals per Data SKU ------------------------------------------------------------------

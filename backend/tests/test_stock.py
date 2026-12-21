@@ -9,80 +9,105 @@ from openpyxl import load_workbook
 from app.models import InputFileError, ParseWarning, StockLine, StockReport
 from app.parsing import parse_input
 from app.stock import apply_stock, parse_pdg, parse_pg, uncovered_skus
-from tests.helpers import DEFAULT_HEADERS, make_pdg_workbook, make_pg_workbook, make_workbook
+from tests.helpers import (DEFAULT_HEADERS, TEST_WAREHOUSES, make_pdg_workbook, make_pg_workbook, make_workbook,
+                           starting_warehouses)
 
 SAMPLE = Path(__file__).parent / "fixtures" / "sample_input.xlsx"
+FIXTURE_WH = starting_warehouses()
 
 
-def test_pg_lines_and_split():
-    r = parse_pg(make_pg_workbook([["A1", "W1", "Sellable", 24, 12, 2, None, None],
-                                   ["A1", "W2", "Non-Sellable", 6, 12, 0.5, None, None]]))
-    assert r.source == "PG" and [(l.code, l.sellable, l.cartons) for l in r.lines] == [("A1", True, 2), ("A1", False, 0.5)]
+WH = TEST_WAREHOUSES
+
+
+def test_pg_lines_and_split_come_from_the_warehouse_list():
+    # PG's own Location column is not read: W1 is sellable and W2 is not, whatever Location says
+    r = parse_pg(make_pg_workbook([["A1", "W1", "Non-Sellable", 24, 12, 2, None, None],
+                                   ["A1", "W2", "Sellable", 6, 12, 0.5, None, None]]), WH)
+    assert r.source == "PG" and [(l.code, l.sellable, l.cartons, l.warehouse) for l in r.lines] == [
+        ("A1", True, 2, "W1"), ("A1", False, 0.5, "W2")]
+    assert r.warnings == []
 
 
 def test_pdg_cartons_are_bin_qty_over_ratio_and_cs_is_ignored():
-    r = parse_pdg(make_pdg_workbook([[120701330181, "Wine", "DC-YGN01", None, 12, 159, 999]]))
+    r = parse_pdg(make_pdg_workbook([[120701330181, "Wine", "DC-YGN01", None, 12, 159, 999]]), WH)
     assert r.lines[0].cartons == pytest.approx(13.25) and r.lines[0].sellable
 
 
-def test_pdg_without_location_column_parses():
-    headers = ["StockCode", "Description", "Sell or Non", "U_Ratio", "Bin_Qty"]
-    r = parse_pdg(make_pdg_workbook([["1001", "x", None, 12, 24], ["1001", "x", "Non", 12, 6]], headers=headers))
+def test_pdg_sell_or_non_is_not_read_and_not_needed():
+    headers = ["StockCode", "Description", "Location", "U_Ratio", "Bin_Qty"]
+    r = parse_pdg(make_pdg_workbook([["1001", "x", "L", 12, 24], ["1001", "x", "D", 12, 6]], headers=headers), WH)
     assert [(l.code, l.sellable, l.cartons) for l in r.lines] == [("1001", True, 2), ("1001", False, 0.5)]
+    r = parse_pdg(make_pdg_workbook([["1", "x", "L", "Non", 1, 1, None]]), WH)
+    assert r.lines[0].sellable is True
 
 
 def test_report_dates_are_not_read():
     # PG's expired Date / Day Left and PDG's Printed_Date are no longer used, so no report has a date
-    pg = parse_pg(make_pg_workbook([["A", "W", "Sellable", 1, 1, 1, datetime(2027, 1, 1), 81]]))
-    pdg = parse_pdg(make_pdg_workbook([["1", "x", "L", None, 1, 1, None]]))
+    pg = parse_pg(make_pg_workbook([["A", "W", "Sellable", 1, 1, 1, datetime(2027, 1, 1), 81]]), WH)
+    pdg = parse_pdg(make_pdg_workbook([["1", "x", "L", None, 1, 1, None]]), WH)
     assert pg.as_of is None and pdg.as_of is None
 
 
 def test_pdg_numeric_codes_and_trimmed_pg_codes():
-    assert parse_pdg(make_pdg_workbook([[120701330181.0, "x", "L", None, 1, 1, None]])).lines[0].code == "120701330181"
-    assert parse_pg(make_pg_workbook([["  3102111001 ", "W", "Sellable", 1, 1, 1, None, None]])).lines[0].code == "3102111001"
+    assert parse_pdg(make_pdg_workbook([[120701330181.0, "x", "L", None, 1, 1, None]]), WH).lines[0].code == "120701330181"
+    assert parse_pg(make_pg_workbook([["  3102111001 ", "W", "", 1, 1, 1, None, None]]), WH).lines[0].code == "3102111001"
 
 
-def test_flag_values_ignore_case_and_spaces():
-    pg = parse_pg(make_pg_workbook([["A", "W", " sellable ", 1, 1, 1, None, None], ["A", "W", "NON-SELLABLE", 1, 1, 1, None, None]]))
-    pdg = parse_pdg(make_pdg_workbook([["1", "x", "L", " NON ", 1, 1, None]]))
+def test_warehouses_match_without_case_or_extra_spaces():
+    look = {**WH, **starting_warehouses()}
+    pg = parse_pg(make_pg_workbook([["A", " w1 ", None, 1, 1, 1, None, None], ["A", "w2", None, 1, 1, 1, None, None]]), WH)
+    pdg = parse_pdg(make_pdg_workbook([["1", "x", "Damage\xa0Warehouse  Pinlon -\xa0Yangon", None, 1, 1, None]]), look)
     assert [l.sellable for l in pg.lines] == [True, False] and pg.warnings == []
     assert pdg.lines[0].sellable is False and pdg.warnings == []
+    assert pg.lines[0].warehouse == "w1" and pdg.lines[0].warehouse == "Damage Warehouse Pinlon - Yangon"
 
 
-def test_unknown_flag_values_count_as_non_sellable_with_one_warning_per_value():
-    r = parse_pg(make_pg_workbook([["A", "W", "Transit", 1, 1, 1, None, None]] * 3))
-    assert [l.sellable for l in r.lines] == [False] * 3
+def test_warehouses_not_on_the_list_count_as_non_sellable_with_one_warning_naming_them():
+    r = parse_pg(make_pg_workbook([["A", "WX-9", None, 1, 1, 2, None, None], ["B", "wx-9", None, 1, 1, 0.5, None, None],
+                                   ["C", "WY-1", None, 1, 1, 12.5, None, None], ["D", None, None, 1, 1, 1, None, None],
+                                   ["E", "W", None, 1, 1, 4, None, None]]), WH)
+    assert [l.sellable for l in r.lines] == [False, False, False, False, True]
     assert [w.message for w in r.warnings] == [
-        "PG Expiry Check: 3 rows have Location 'Transit' (not Sellable or Non-Sellable); counted as non-sellable"]
-    p = parse_pdg(make_pdg_workbook([["1", "x", "L", "Hold", 1, 1, None]]))
-    assert p.warnings[0].message == "PDG Stock List: 1 rows have Sell or Non 'Hold' (not blank or Non); counted as non-sellable"
+        "PG Expiry Check: 3 warehouses are not on the warehouse list: WY-1 (12.5 ctns), WX-9 (2.5 ctns), "
+        "(blank) (1 ctns); counted as non-sellable. Add them on the Warehouses page."]
+    p = parse_pdg(make_pdg_workbook([["1", "x", "Hold Warehouse", None, 4, 6, None]]), WH)
+    assert p.warnings[0].message == ("PDG Stock List: 1 warehouse is not on the warehouse list: Hold Warehouse "
+                                     "(1.5 ctns); counted as non-sellable. Add them on the Warehouses page.")
+
+
+def test_a_long_list_of_unlisted_warehouses_is_cut_short():
+    r = parse_pg(make_pg_workbook([["A", f"WZ-{i:02d}", None, 1, 1, 20 - i, None, None] for i in range(10)]), WH)
+    message = r.warnings[0].message
+    assert message.startswith("PG Expiry Check: 10 warehouses are not on the warehouse list: WZ-00 (20 ctns), ")
+    assert "WZ-07 (13 ctns) and 2 more; counted as non-sellable." in message and "WZ-08" not in message
 
 
 def test_unreadable_quantities_are_skipped_with_codes_recorded():
     r = parse_pdg(make_pdg_workbook([["1", "x", "L", None, 0, 5, None], ["2", "x", "L", None, 12, "n/a", None],
-                                     ["3", "x", "L", None, 12, 24, None], ["4", "x", "L", None, -12, 12, None]]))
+                                     ["3", "x", "L", None, 12, 24, None], ["4", "x", "L", None, -12, 12, None]]), WH)
     assert [l.code for l in r.lines] == ["3"] and r.skipped_codes == ["1", "2", "4"]
     assert r.warnings[0].message == "PDG Stock List: 3 rows have no readable Bin_Qty or U_Ratio; skipped"
 
 
 def test_hidden_rows_still_count_with_warning():
-    r = parse_pg(make_pg_workbook([["A", "W", "Sellable", 1, 1, 1, None, None]] * 2, hidden_rows=(4,)))
+    r = parse_pg(make_pg_workbook([["A", "W", "Sellable", 1, 1, 1, None, None]] * 2, hidden_rows=(4,)), WH)
     assert len(r.lines) == 2
     assert r.warnings[-1].message == "PG Expiry Check: 1 rows are hidden by a filter; they are still counted"
 
 
 def test_rejections():
     with pytest.raises(InputFileError, match="Could not read"):
-        parse_pg(b"not a workbook")
-    with pytest.raises(InputFileError, match="No sheet has StockCode"):
-        parse_pdg(make_pg_workbook([["A", "W", "Sellable", 1, 1, 1, None, None]]))
+        parse_pg(b"not a workbook", WH)
+    with pytest.raises(InputFileError, match="No sheet has StockCode, Bin_Qty, U_Ratio and Location"):
+        parse_pdg(make_pg_workbook([["A", "W", "Sellable", 1, 1, 1, None, None]]), WH)
+    with pytest.raises(InputFileError, match="No sheet has Item Code, Whs Code and Ctn"):
+        parse_pg(make_pg_workbook([["A", "Sellable", 1]], headers=["Item Code", "Location", "Ctn"]), WH)
     with pytest.raises(InputFileError, match="No data rows"):
-        parse_pg(make_pg_workbook([]))
+        parse_pg(make_pg_workbook([]), WH)
 
 
 def test_fixture_reports():
-    pg, pdg = parse_pg(SAMPLE.read_bytes()), parse_pdg(SAMPLE.read_bytes())
+    pg, pdg = parse_pg(SAMPLE.read_bytes(), FIXTURE_WH), parse_pdg(SAMPLE.read_bytes(), FIXTURE_WH)
     assert len(pg.lines) == 6224 and len(pdg.lines) == 236 and pg.warnings == [] and pdg.warnings == []
 
 
@@ -115,24 +140,31 @@ def _pdg(*lines: tuple[str, bool, float], as_of=None) -> StockReport:
                        as_of=as_of, skipped_codes=[], warnings=[])
 
 
-def test_fixture_reproduces_data_sheet_stock_for_all_212_skus():
-    # the Data sheet's own stock columns are the expected values (spec 3.4)
+def test_fixture_stock_follows_the_warehouse_list_close_to_the_data_sheet():
+    # The Data sheet's own stock columns followed each row's Location. The starting warehouse list gives each warehouse
+    # the answer most of its cartons had, so stock only moves between sellable and non-sellable, and only a little:
+    # where a warehouse's rows were marked both ways (19 cartons over 39 SKUs).
     raw = SAMPLE.read_bytes()
-    parsed, stock = apply_stock(parse_input(raw), parse_pg(raw), parse_pdg(raw))
+    parsed, stock = apply_stock(parse_input(raw), parse_pg(raw, FIXTURE_WH), parse_pdg(raw, FIXTURE_WH))
     expected = _data_sheet_stock(raw)
     assert len(parsed.skus) == 212
+    moved, differ = 0.0, 0
     for s in parsed.skus:
-        assert (s.pg_sellable, s.pdg_sellable, s.pg_non_sellable, s.pdg_non_sellable) == pytest.approx(
-            expected[s.sap_code], abs=1e-6)
+        pg_s, pdg_s, pg_n, pdg_n = expected[s.sap_code]
+        assert s.pg_sellable + s.pg_non_sellable == pytest.approx(pg_s + pg_n, abs=1e-6)
+        assert s.pdg_sellable + s.pdg_non_sellable == pytest.approx(pdg_s + pdg_n, abs=1e-6)
+        moved += abs(s.pg_sellable - pg_s) + abs(s.pdg_sellable - pdg_s)
+        differ += abs(s.pg_sellable - pg_s) + abs(s.pdg_sellable - pdg_s) > 1e-6
         assert s.sellable == pytest.approx(s.pg_sellable + s.pdg_sellable)
         assert s.non_sellable == pytest.approx(s.pg_non_sellable + s.pdg_non_sellable)
+    assert differ == 39 and moved == pytest.approx(19.3382, abs=1e-3)
     assert stock.skus_with_stock == 136
-    assert stock.pg.sellable_cartons == pytest.approx(11859.0418, abs=1e-3)
-    assert stock.pdg.sellable_cartons == pytest.approx(1638.7426, abs=1e-3)
+    assert stock.pg.sellable_cartons == pytest.approx(11852.6753, abs=1e-3)
+    assert stock.pdg.sellable_cartons == pytest.approx(1638.7426, abs=1e-3)   # PDG's locations were never mixed
     by_code = {s.sap_code: s for s in parsed.skus}
     assert by_code["127902330249"].pdg_sellable == pytest.approx(230.3333, abs=1e-3)
     assert by_code["127902330249"].pdg_non_sellable == pytest.approx(0.75)
-    assert by_code["3401111006"].pg_sellable == pytest.approx(44.1) and by_code["3401111006"].pg_non_sellable == pytest.approx(1)
+    assert by_code["3401111006"].pg_sellable == pytest.approx(44.0667, abs=1e-3)
     msgs = [w.message for w in stock.warnings]
     assert "PG Expiry Check: 32 stock codes are not in the Data sheet; ignored" in msgs
     assert "PDG Stock List: 8 stock codes are not in the Data sheet; ignored" in msgs

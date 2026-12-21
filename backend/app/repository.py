@@ -23,8 +23,10 @@ from app.models import (
     SkuSettings,
     StockResult,
     SupplierSettings,
+    Warehouse,
 )
 from app.purchase_orders import po_order_date
+from app.warehouses import warehouse_key
 
 
 MYANMAR = timezone(timedelta(hours=6, minutes=30), "MMT")   # Myanmar has no daylight saving
@@ -122,6 +124,43 @@ class Repository:
                 "INSERT INTO settings_log (supplier, sap_code, field, old_value, new_value, changed_at)"
                 " VALUES (%s, %s, 'deleted', %s, NULL, %s)", (supplier, sap_code, row["holding_days"], _now()))
         return True
+
+    def get_warehouses(self) -> list[Warehouse]:
+        """The warehouse list: PG then PDG, each by name."""
+        with self._conn() as conn:
+            rows = conn.execute("SELECT source, name, sellable FROM warehouses"
+                                " ORDER BY source = 'PDG', key").fetchall()
+        return [Warehouse(source=r["source"], name=r["name"], sellable=r["sellable"]) for r in rows]
+
+    def save_warehouses(self, items: list[Warehouse]) -> list[str]:
+        """Add or change warehouses (matched by File and warehouse_key, so a name already listed keeps the way it was
+        first written) and return each real change in words, e.g. "PG WX-1 added: sellable"."""
+        def word(sellable: bool) -> str:
+            return "sellable" if sellable else "non-sellable"
+
+        now = _now()
+        changes: list[str] = []
+        with self._conn() as conn:
+            for w in items:
+                key = warehouse_key(w.name)
+                old = conn.execute("SELECT name, sellable FROM warehouses WHERE source = %s AND key = %s",
+                                   (w.source, key)).fetchone()
+                if old is None:
+                    conn.execute("INSERT INTO warehouses (source, key, name, sellable, updated_at)"
+                                 " VALUES (%s, %s, %s, %s, %s)", (w.source, key, w.name, w.sellable, now))
+                    changes.append(f"{w.source} {w.name} added: {word(w.sellable)}")
+                elif old["sellable"] != w.sellable:
+                    conn.execute("UPDATE warehouses SET sellable = %s, updated_at = %s WHERE source = %s AND key = %s",
+                                 (w.sellable, now, w.source, key))
+                    changes.append(f"{w.source} {old['name']}: {word(old['sellable'])} → {word(w.sellable)}")
+        return changes
+
+    def delete_warehouse(self, source: str, name: str) -> bool:
+        """Remove a warehouse from the list; False when it isn't on it."""
+        with self._conn() as conn:
+            row = conn.execute("DELETE FROM warehouses WHERE source = %s AND key = %s RETURNING name",
+                               (source, warehouse_key(name))).fetchone()
+        return row is not None
 
     def sku_directory(self) -> dict[str, tuple[str, str]]:
         """SAP code -> (name, principal) as in the latest saved plan that has the SKU."""

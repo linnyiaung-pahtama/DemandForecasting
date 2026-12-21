@@ -20,7 +20,7 @@ from app.models import (DEFAULT_ORDER_CYCLE_WEEKS, ActualSales, AuditEntry, Comm
                         HistoryImportResult, HistorySummary, HoldingPlan, InspectResponse, ParsedInput,
                         OrderEdit, POCreate, POStatusChange, POUpdate, PurchaseOrder, RunListItem,
                         RunRecord, SettingsLogEntry, SkuOption, SkuSettings, SkuSettingView, StockResult,
-                        SupplierSummary)
+                        SupplierSummary, Warehouse)
 from app.parsing import drop_unused_warnings, parse_input
 from app.history_import import import_history
 from app.intelligence import (Accuracy, Baseline, PlanSnapshot, baseline, forecast_accuracy, history_from_actual,
@@ -35,6 +35,8 @@ from app.stock import (PDG_NAME, PG_NAME, apply_stock, parse_pdg, parse_pg, repl
 from app.summary import summarize_suppliers
 from app.settings_file import build_settings_export, parse_settings_file, setting_problem
 from app.templates import build_sample, build_template
+from app.warehouses import MAX_NAME as WAREHOUSE_MAX_NAME
+from app.warehouses import build_warehouse_export, parse_warehouse_file, warehouse_lookup, warehouse_name
 
 Version = Literal["original", "updated"]   # a submitted plan as submitted, or with its edits
 
@@ -48,7 +50,8 @@ NEW_FORECAST = "A new Sales Forecast needs a new plan: make one on New plan."
 
 
 def _parse_uploads(data_file: UploadFile, sales_file: UploadFile, pg_file: UploadFile | None,
-                   pdg_file: UploadFile | None, sit_file: UploadFile) -> tuple[ParsedInput, ActualSales, StockResult, list[str]]:
+                   pdg_file: UploadFile | None, sit_file: UploadFile, warehouses: dict[tuple[str, str], bool],
+                   ) -> tuple[ParsedInput, ActualSales, StockResult, list[str]]:
     """Parse the uploads in order; the first unusable file is reported under its own name. One of the two stock
     reports may be left out (a plan for the other BU only): the last item is then the SKUs it doesn't cover."""
     if pg_file is None and pdg_file is None:
@@ -66,11 +69,11 @@ def _parse_uploads(data_file: UploadFile, sales_file: UploadFile, pg_file: Uploa
     except InputFileError as exc:
         raise HTTPException(status_code=400, detail=f"Actual Sales file: {exc}") from exc
     try:
-        pg = parse_pg(pg_file.file.read()) if pg_file is not None else None
+        pg = parse_pg(pg_file.file.read(), warehouses) if pg_file is not None else None
     except InputFileError as exc:
         raise HTTPException(status_code=400, detail=f"{PG_NAME}: {exc}") from exc
     try:
-        pdg = parse_pdg(pdg_file.file.read()) if pdg_file is not None else None
+        pdg = parse_pdg(pdg_file.file.read(), warehouses) if pdg_file is not None else None
     except InputFileError as exc:
         raise HTTPException(status_code=400, detail=f"{PDG_NAME}: {exc}") from exc
     try:
@@ -219,7 +222,8 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     def inspect(data_file: UploadFile = File(...), sales_file: UploadFile = File(...),
                 pg_file: UploadFile | None = File(None), pdg_file: UploadFile | None = File(None),
                 sit_file: UploadFile = File(...)) -> InspectResponse:
-        parsed, actual, stock, left_out = _parse_uploads(data_file, sales_file, pg_file, pdg_file, sit_file)
+        parsed, actual, stock, left_out = _parse_uploads(data_file, sales_file, pg_file, pdg_file, sit_file,
+                                                         warehouse_lookup(repo.get_warehouses()))
         min_date, max_date = plan_date_bounds(parsed)
         return InspectResponse(
             file_name=data_file.filename or "", sales_file_name=sales_file.filename or "",
@@ -243,7 +247,8 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                    commits: str | None = Form(None), excluded_skus: str | None = Form(None)) -> RunRecord:
         # With one stock report, New plan sends the SKUs it doesn't cover among excluded_skus (the planner may tick
         # some back in: they are then planned with that report's stock only).
-        parsed, actual, stock, _ = _parse_uploads(data_file, sales_file, pg_file, pdg_file, sit_file)
+        parsed, actual, stock, _ = _parse_uploads(data_file, sales_file, pg_file, pdg_file, sit_file,
+                                                         warehouse_lookup(repo.get_warehouses()))
         chosen = _parse_plan_date(plan_date) or parsed.default_plan_date
         try:
             validate_plan_date(parsed, chosen)
@@ -407,7 +412,8 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
                 parsed = apply_commits(parsed, commits, run.result.plan_date, saved=True)
                 stock = stock.model_copy(update={"sit": summary, "sit_warnings": warnings})
             else:
-                parsed, stock = replace_stock_report(parsed, stock, (parse_pg if kind == "pg" else parse_pdg)(data))
+                report = (parse_pg if kind == "pg" else parse_pdg)(data, warehouse_lookup(repo.get_warehouses()))
+                parsed, stock = replace_stock_report(parsed, stock, report)
         except InputFileError as exc:
             raise HTTPException(status_code=400, detail=f"{name}: {exc}") from exc
         except ValueError as exc:   # the plan's commits no longer fit it (e.g. a SKU gone from the plan)
@@ -617,6 +623,51 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             raise HTTPException(status_code=404, detail=f"{sap_code} has no saved settings.")
         repo.add_audit("SKU settings deleted", sap_code)
         return settings_views()
+
+    # ---- warehouse list ----
+
+    @app.get("/api/warehouses", response_model=list[Warehouse])
+    def get_warehouses() -> list[Warehouse]:
+        return repo.get_warehouses()
+
+    @app.put("/api/warehouses", response_model=list[Warehouse])
+    def put_warehouses(items: list[Warehouse]) -> list[Warehouse]:
+        """Add or change warehouses. Plans already made keep their numbers; new plans and stock files replaced later
+        use the list."""
+        clean = []
+        for w in items:
+            name = warehouse_name(w.name)
+            if not name or len(name) > WAREHOUSE_MAX_NAME:
+                raise HTTPException(status_code=422, detail=(
+                    f"Each warehouse needs a name of 1 to {WAREHOUSE_MAX_NAME} characters."))
+            clean.append(w.model_copy(update={"name": name}))
+        changes = repo.save_warehouses(clean)
+        if changes:
+            more = len(changes) - 5
+            repo.add_audit("Warehouse list saved",
+                           "; ".join(changes[:5]) + (f"; and {more} more" if more > 0 else ""))
+        return repo.get_warehouses()
+
+    @app.delete("/api/warehouses/{source}/{name:path}", response_model=list[Warehouse])
+    def delete_warehouse(source: str, name: str) -> list[Warehouse]:
+        if source not in ("PG", "PDG") or not repo.delete_warehouse(source, name):
+            raise HTTPException(status_code=404, detail=f"{source} {name} is not on the warehouse list.")
+        repo.add_audit("Warehouse deleted", f"{source} {warehouse_name(name)}")
+        return repo.get_warehouses()
+
+    @app.post("/api/warehouses/read", response_model=list[Warehouse])
+    def read_warehouse_file(file: UploadFile = File(...)) -> list[Warehouse]:
+        """The warehouse list Excel file's rows, for Warehouses to show as changes to review. Nothing is saved."""
+        try:
+            return parse_warehouse_file(file.file.read())
+        except InputFileError as exc:
+            raise HTTPException(status_code=422, detail=f"Warehouse file: {exc}") from exc
+
+    @app.get("/api/warehouses/export")
+    def export_warehouses():
+        filename = f"Warehouses {now_myanmar():%Y-%m-%d}.xlsx"
+        return Response(content=build_warehouse_export(repo.get_warehouses()), media_type=XLSX_MEDIA_TYPE,
+                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
     @app.get("/api/history", response_model=HistorySummary)
     def history_summary() -> HistorySummary:

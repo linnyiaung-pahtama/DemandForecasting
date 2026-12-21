@@ -6,7 +6,7 @@ import pytest
 from app.holding import (drop_monthly_order_plan, order_dates, plan_date_bounds, plan_sku,
                          roll_forward, validate_plan_date, weekly_order_plan)
 from app.months import next_months
-from tests.helpers import spread
+from tests.helpers import spread, starting_warehouses
 from app.models import ActualSales, HoldingPlan, SkuInput, SkuSettings, SkuStatus, SupplierSettings
 
 ACT = ["2026-07", "2026-08", "2026-09"]; FC = ["2026-10", "2026-11", "2026-12"]
@@ -172,7 +172,7 @@ def test_plan_all_counts_and_zero_forecast():
     fix = Path(__file__).parent / "fixtures"
     from app.stock import apply_stock, parse_pdg, parse_pg
     raw = (fix / "sample_input.xlsx").read_bytes()
-    parsed = apply_stock(parse_input(raw), parse_pg(raw), parse_pdg(raw))[0]
+    parsed = apply_stock(parse_input(raw), parse_pg(raw, starting_warehouses()), parse_pdg(raw, starting_warehouses()))[0]
     actual = actual_cartons(parse_sales((fix / "sales_export.xlsx").read_bytes()), parsed)
     result = plan_all(parsed, actual, {}, parsed.default_plan_date)
     assert result.counts["HOLDING_NOT_SET"] == 212
@@ -188,7 +188,7 @@ def test_plan_all_counts_have_exactly_the_five_keys():
     from pathlib import Path
     from app.stock import apply_stock, parse_pdg, parse_pg
     raw = (Path(__file__).parent / "fixtures" / "sample_input.xlsx").read_bytes()
-    parsed = apply_stock(parse_input(raw), parse_pg(raw), parse_pdg(raw))[0]
+    parsed = apply_stock(parse_input(raw), parse_pg(raw, starting_warehouses()), parse_pdg(raw, starting_warehouses()))[0]
     actual = ActualSales(months=ACT, cartons={}, skus_with_sales=0, warnings=[])
     result = plan_all(parsed, actual, spread(parsed, {"Alpha Foods": SupplierSettings(supplier="Alpha Foods", holding_days=60, moq=0)}),
                       parsed.default_plan_date)
@@ -327,7 +327,7 @@ def test_plan_all_attaches_twelve_months_matching_todays_order():
     from app.stock import apply_stock, parse_pdg, parse_pg
     fix = Path(__file__).parent / "fixtures"
     raw = (fix / "sample_input.xlsx").read_bytes()
-    parsed = apply_stock(parse_input(raw), parse_pg(raw), parse_pdg(raw))[0]
+    parsed = apply_stock(parse_input(raw), parse_pg(raw, starting_warehouses()), parse_pdg(raw, starting_warehouses()))[0]
     actual = actual_cartons(parse_sales((fix / "sales_export.xlsx").read_bytes()), parsed)
     settings = {s.supplier: SupplierSettings(supplier=s.supplier, holding_days=60, moq=0, lead_time_days=7)
                 for s in parsed.skus}
@@ -483,7 +483,7 @@ def test_fixture_plan_order_is_the_plan_date_order():
     from app.stock import apply_stock, parse_pdg, parse_pg
     fix = Path(__file__).parent / "fixtures"
     raw = (fix / "sample_input.xlsx").read_bytes()
-    parsed = apply_stock(parse_input(raw), parse_pg(raw), parse_pdg(raw))[0]
+    parsed = apply_stock(parse_input(raw), parse_pg(raw, starting_warehouses()), parse_pdg(raw, starting_warehouses()))[0]
     actual = actual_cartons(parse_sales((fix / "sales_export.xlsx").read_bytes()), parsed)
     settings = {s.supplier: SupplierSettings(supplier=s.supplier, holding_days=60, moq=8000, lead_time_days=7,
                                              order_cycle_weeks=4) for s in parsed.skus}
