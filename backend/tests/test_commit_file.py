@@ -32,12 +32,12 @@ def _lines(data: bytes) -> list[tuple]:
     return [(c.sap_code, c.cartons, c.arrival_week, c.region) for c in parse_commit_file(data)]
 
 
-def test_reads_each_row_as_a_commit_arriving_on_the_monday_of_its_week():
+def test_reads_each_row_as_a_commit_arriving_on_the_first_day_of_its_week():
     data = _book([
-        [1001, "Tea", 20, datetime(2026, 12, 17), "Yangon"],     # a Thursday: its week's Monday is 14 Dec
+        [1001, "Tea", 20, datetime(2026, 12, 17), "Yangon"],     # its week of the month starts on 15 Dec
         ["1002", None, "1,250.5", date(2026, 12, 21), "Mandalay"],
     ])
-    assert _lines(data) == [("1001", 20, date(2026, 12, 14), "YGN"), ("1002", 1250.5, date(2026, 12, 21), "MDY")]
+    assert _lines(data) == [("1001", 20, date(2026, 12, 15), "YGN"), ("1002", 1250.5, date(2026, 12, 15), "MDY")]
 
 
 def test_region_may_be_a_code_and_blank_means_yangon():
@@ -47,7 +47,7 @@ def test_region_may_be_a_code_and_blank_means_yangon():
 
 def test_arrival_date_may_be_typed_as_text():
     data = _book([["1001", None, 5, "2026-12-16", "Yangon"], ["1002", None, 5, "16 Dec 2026", "Yangon"]])
-    assert [line[2] for line in _lines(data)] == [date(2026, 12, 14), date(2026, 12, 14)]
+    assert [line[2] for line in _lines(data)] == [date(2026, 12, 15), date(2026, 12, 15)]
 
 
 def test_blank_rows_are_skipped_and_the_header_can_sit_lower():
@@ -106,7 +106,7 @@ def test_template_reads_back_with_a_row_filled_in():
     ws.append(["1001", "Tea", 12, date(2026, 12, 30), "Mandalay"])
     out = BytesIO()
     wb.save(out)
-    assert _lines(out.getvalue()) == [("1001", 12, date(2026, 12, 28), "MDY")]
+    assert _lines(out.getvalue()) == [("1001", 12, date(2026, 12, 29), "MDY")]
 
 
 def test_sample_has_commits_for_the_made_up_skus_from_the_plan_week_on():
@@ -115,7 +115,7 @@ def test_sample_has_commits_for_the_made_up_skus_from_the_plan_week_on():
     lines = _lines(content)
     assert lines and {line[0] for line in lines} <= {"9999900001", "9999900002", "9999900003", "9999900004"}
     assert {line[3] for line in lines} == {"YGN", "MDY"}
-    assert all(line[2] >= date(2026, 12, 7) for line in lines)   # never before the plan week
+    assert all(line[2] >= date(2026, 12, 8) for line in lines)   # never before the plan week
     notes = load_workbook(BytesIO(content))["How to fill"]
     assert "made-up" in notes["A1"].value
 
@@ -129,7 +129,7 @@ def test_read_endpoint_returns_the_commit_lines(client):
     data = _book([["1001", None, 20, date(2026, 12, 17), "Yangon"]])
     res = client.post("/api/commits/read", files={"file": ("commits.xlsx", data)})
     assert res.status_code == 200, res.text
-    assert res.json() == [{"sap_code": "1001", "cartons": 20.0, "arrival_week": "2026-12-14", "region": "YGN"}]
+    assert res.json() == [{"sap_code": "1001", "cartons": 20.0, "arrival_week": "2026-12-15", "region": "YGN"}]
 
 
 def test_read_endpoint_reports_a_bad_file(client):

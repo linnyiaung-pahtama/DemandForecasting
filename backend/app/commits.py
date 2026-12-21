@@ -1,9 +1,10 @@
 """Commits: stock already agreed with a principal but not yet in the Stock in Transit file, entered by hand on the New
 plan page. Each one is added to its SKU's stock in transit, in its region and week, exactly like a file delivery."""
-from datetime import date, timedelta
+from datetime import date
 
 from app.cities import CITIES
 from app.models import CityInput, Commit, ParsedInput, SitArrival
+from app.weeks import week_start
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -22,18 +23,17 @@ def _check(i: int, commit: Commit, codes: set[str], left_out: set[str], plan_wee
         raise ValueError(f"{where}cartons must be a number above 0.")
     if commit.region not in CITIES:
         raise ValueError(f"{where}region must be Yangon or Mandalay.")
-    if commit.arrival_week.weekday() != 0:
-        raise ValueError(f"{where}the arrival week must be given by its Monday.")
+
     if commit.arrival_week < plan_week:
         raise ValueError(f"{where}the arrival week is before the plan week ({_day_text(plan_week)}).")
 
 
 def apply_commits(parsed: ParsedInput, commits: list[Commit], plan_date: date) -> ParsedInput:
     """A copy of parsed with each commit added to its SKU's stock in transit (the SKU total and its region), arriving
-    on the Monday of its week, and the commits recorded. Raises ValueError naming the first bad commit (1-based)."""
+    on the first day of its week of the month, and the commits recorded. Raises ValueError naming the first bad commit (1-based)."""
     if not commits:
         return parsed
-    plan_week = plan_date - timedelta(days=plan_date.weekday())
+    plan_week = week_start(plan_date)
     codes = {s.sap_code for s in parsed.skus}
     left_out = {s.sap_code for s in parsed.excluded_skus}
     for i, commit in enumerate(commits, start=1):

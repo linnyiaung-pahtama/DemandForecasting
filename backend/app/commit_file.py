@@ -3,9 +3,10 @@ plan's Commits page. The editor then checks them against the plan (its SKUs and 
 only checks that each row is a complete commit.
 
 Columns, found by their headers in the first rows: SAP Code, Cartons, Arrival date and Region (Description and any
-other column are not read). The arrival date can be any day: the commit arrives on the Monday of its week. Region is
+other column are not read). The arrival date can be any day: the commit arrives on the first day of its week of the month (1st, 8th, 15th,
+22nd or 29th). Region is
 Yangon or Mandalay (or YGN / MDY); blank means Yangon, as in the stock reports."""
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from io import BytesIO
 
 from openpyxl import load_workbook
@@ -21,10 +22,6 @@ COLUMNS = {"sap code": "code", "cartons": "cartons", "arrival date": "arrival", 
 MISSING_HEADERS = ("No header row with SAP Code, Cartons, Arrival date and Region was found. Start from the "
                    "Commits template.")
 MAX_ERRORS = 5   # rows named in one message; the rest are counted
-
-
-def _monday(d: date) -> date:
-    return d - timedelta(days=d.weekday())
 
 
 def _arrival(v) -> date | None:
@@ -93,7 +90,7 @@ def parse_commit_file(data: bytes) -> list[Commit]:
         elif region is None:
             errors.append(f"{where}Region must be {' or '.join(CITY_NAME.values())}.")
         else:
-            commits.append(Commit(sap_code=code, cartons=cartons, arrival_week=_monday(arrival), region=region))
+            commits.append(Commit(sap_code=code, cartons=cartons, arrival_week=arrival, region=region))
 
     if errors:
         more = len(errors) - MAX_ERRORS

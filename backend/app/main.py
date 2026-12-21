@@ -107,7 +107,7 @@ def _parse_commits(text: str | None) -> list[Commit]:
             raise ValueError
         return [Commit.model_validate(item) for item in items]
     except (ValueError, ValidationError):
-        raise ValueError("Commits could not be read: each needs a SAP code, cartons, an arrival week (its Monday, "
+        raise ValueError("Commits could not be read: each needs a SAP code, cartons, an arrival date ("
                          "YYYY-MM-DD) and a region (YGN or MDY).") from None
 
 
@@ -249,7 +249,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             validate_plan_date(parsed, chosen)
             # excluded_skus: a JSON list of the SAP codes unticked on New plan
             parsed = exclude_skus(parsed, _parse_excluded(excluded_skus))
-            # commits: a JSON list of {sap_code, cartons, arrival_week (its Monday), region}, entered on New plan
+            # commits: a JSON list of {sap_code, cartons, arrival_week (any day of its week of the month), region}, entered on New plan
             parsed = apply_commits(parsed, _parse_commits(commits), chosen)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -367,7 +367,7 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
             commits = [Commit.model_validate(item) for item in items]
         except ValidationError as exc:
             raise HTTPException(status_code=422, detail=(
-                "Commits could not be read: each needs a SAP code, cartons, an arrival week (its Monday, "
+                "Commits could not be read: each needs a SAP code, cartons, an arrival date ("
                 "YYYY-MM-DD) and a region (YGN or MDY).")) from exc
         stored = repo.get_run(run_id)   # as saved (get_run_or_404 drops unused warnings for display)
         plan_date = run.result.plan_date

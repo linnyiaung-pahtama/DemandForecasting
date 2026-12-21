@@ -24,8 +24,8 @@ PD = date(2026, 10, 12)
 def _sku(code: str) -> SkuInput:
     return SkuInput(sap_code=code, supplier="P", description=f"item {code}", packing_size=1, moq=0,
                     shelf_life_months=None, lead_time_days=None, sellable=0, non_sellable=0, sit=5, mtd_sales=0,
-                    forecast={}, sit_arrivals=[SitArrival(date=date(2026, 10, 19), cartons=5)],
-                    cities={"YGN": CityInput(sit=5, sit_arrivals=[SitArrival(date=date(2026, 10, 19), cartons=5)]),
+                    forecast={}, sit_arrivals=[SitArrival(date=date(2026, 10, 15), cartons=5)],
+                    cities={"YGN": CityInput(sit=5, sit_arrivals=[SitArrival(date=date(2026, 10, 15), cartons=5)]),
                             "MDY": CityInput()})
 
 
@@ -35,16 +35,16 @@ def _parsed(*codes: str) -> ParsedInput:
 
 
 def test_commit_lands_in_its_region_like_sit():
-    commits = [Commit(sap_code="A", cartons=40, arrival_week=date(2026, 11, 2), region="MDY"),
-               Commit(sap_code="A", cartons=10, arrival_week=date(2026, 10, 19), region="YGN")]
+    commits = [Commit(sap_code="A", cartons=40, arrival_week=date(2026, 11, 1), region="MDY"),
+               Commit(sap_code="A", cartons=10, arrival_week=date(2026, 10, 15), region="YGN")]
     out = apply_commits(_parsed("A", "B"), commits, PD)
     a, b = out.skus
     assert a.sit == 55 and a.cities["MDY"].sit == 40 and a.cities["YGN"].sit == 15
-    assert [(x.date, x.cartons, x.source) for x in a.cities["MDY"].sit_arrivals] == [(date(2026, 11, 2), 40, "commit")]
+    assert [(x.date, x.cartons, x.source) for x in a.cities["MDY"].sit_arrivals] == [(date(2026, 11, 1), 40, "commit")]
     assert [(x.date, x.cartons, x.source) for x in a.cities["YGN"].sit_arrivals] == [
-        (date(2026, 10, 19), 5, "sit"), (date(2026, 10, 19), 10, "commit")]
+        (date(2026, 10, 15), 5, "sit"), (date(2026, 10, 15), 10, "commit")]
     assert [(x.date, x.source) for x in a.sit_arrivals] == [
-        (date(2026, 10, 19), "sit"), (date(2026, 10, 19), "commit"), (date(2026, 11, 2), "commit")]
+        (date(2026, 10, 15), "sit"), (date(2026, 10, 15), "commit"), (date(2026, 11, 1), "commit")]
     assert b == _sku("B") and out.commits == commits
 
 
@@ -54,16 +54,14 @@ def test_no_commits_changes_nothing():
 
 
 @pytest.mark.parametrize("commit, message", [
-    (Commit(sap_code="ZZ", cartons=5, arrival_week=date(2026, 10, 19), region="YGN"),
+    (Commit(sap_code="ZZ", cartons=5, arrival_week=date(2026, 10, 15), region="YGN"),
      "Commit 1: SAP code 'ZZ' is not in the Sales Forecast file."),
-    (Commit(sap_code="A", cartons=0, arrival_week=date(2026, 10, 19), region="YGN"),
+    (Commit(sap_code="A", cartons=0, arrival_week=date(2026, 10, 15), region="YGN"),
      "Commit 1: cartons must be a number above 0."),
-    (Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 19), region="NPT"),
+    (Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 15), region="NPT"),
      "Commit 1: region must be Yangon or Mandalay."),
-    (Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 20), region="YGN"),
-     "Commit 1: the arrival week must be given by its Monday."),
     (Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 5), region="YGN"),
-     "Commit 1: the arrival week is before the plan week (12 Oct 2026)."),
+     "Commit 1: the arrival week is before the plan week (8 Oct 2026)."),
 ])
 def test_invalid_commits_are_rejected(commit, message):
     with pytest.raises(ValueError) as e:
@@ -72,9 +70,16 @@ def test_invalid_commits_are_rejected(commit, message):
 
 
 def test_plan_week_itself_is_allowed_when_the_plan_date_is_mid_week():
-    out = apply_commits(_parsed("A"), [Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 12), region="YGN")],
+    out = apply_commits(_parsed("A"), [Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 8), region="YGN")],
                         date(2026, 10, 14))
     assert out.skus[0].cities["YGN"].sit == 10
+
+
+def test_an_arrival_date_counts_from_the_first_day_of_its_week():
+    # any day, an old Monday included, is read as the week of the month holding it
+    assert Commit(sap_code="A", cartons=5, arrival_week=date(2026, 10, 19), region="YGN").arrival_week == date(2026, 10, 15)
+    assert Commit(sap_code="A", cartons=5, arrival_week="2026-11-30", region="YGN").arrival_week == date(2026, 11, 29)
+    assert Commit(sap_code="A", cartons=5, arrival_week=date(2026, 12, 8), region="YGN").arrival_week == date(2026, 12, 8)
 
 
 # ---- through the API -----------------------------------------------------------------------------
@@ -106,20 +111,20 @@ def test_inspect_lists_the_skus_for_the_commit_picker(client):
 def test_run_with_commits_counts_them_and_keeps_them_on_recalculate(client):
     client.put("/api/settings", json=principal_rows("CFC", 90, lead=7))
     plain = client.post("/api/runs", files=files(), data={"plan_date": "2026-10-12"}).json()
-    commits = [{"sap_code": CODE, "cartons": 50, "arrival_week": "2026-10-26", "region": "YGN"}]
+    commits = [{"sap_code": CODE, "cartons": 50, "arrival_week": "2026-10-22", "region": "YGN"}]
     run = client.post("/api/runs", files=files(), data={"plan_date": "2026-10-12",
                                                         "commits": json.dumps(commits)}).json()
     before, after = _row(plain, "YGN"), _row(run, "YGN")
     assert after["sit"] == before["sit"] + 50 and after["available"] == before["available"] + 50
     assert after["plan_order_qty"] == max(before["plan_order_qty"] - 50, 0)   # not ordered again
-    assert {"date": "2026-10-26", "cartons": 50, "source": "commit"} in after["sit_arrivals"]
+    assert {"date": "2026-10-22", "cartons": 50, "source": "commit"} in after["sit_arrivals"]
     assert run["parsed"]["commits"] == commits
     rec = client.post(f"/api/runs/{run['id']}/recalculate").json()
     assert _row(rec, "YGN")["sit"] == after["sit"] and rec["parsed"]["commits"] == commits
 
 
 def test_invalid_commits_give_422(client):
-    bad = [{"sap_code": "NOPE", "cartons": 5, "arrival_week": "2026-10-19", "region": "YGN"}]
+    bad = [{"sap_code": "NOPE", "cartons": 5, "arrival_week": "2026-10-15", "region": "YGN"}]
     r = client.post("/api/runs", files=files(), data={"commits": json.dumps(bad)})
     assert r.status_code == 422 and r.json()["detail"] == "Commit 1: SAP code 'NOPE' is not in the Sales Forecast file."
     r = client.post("/api/runs", files=files(), data={"commits": "not json"})
@@ -127,20 +132,20 @@ def test_invalid_commits_give_422(client):
 
 
 def test_export_has_a_commits_sheet(client):
-    commits = [{"sap_code": CODE, "cartons": 50, "arrival_week": "2026-10-26", "region": "MDY"}]
+    commits = [{"sap_code": CODE, "cartons": 50, "arrival_week": "2026-10-22", "region": "MDY"}]
     run = client.post("/api/runs", files=files(), data={"commits": json.dumps(commits)}).json()
     wb = openpyxl.load_workbook(BytesIO(client.get(f"/api/runs/{run['id']}/export").content))
     ws = wb["Commits"]
     assert [c.value for c in ws[1]] == ["Principal", "SAP Code", "Description", "Region", "Cartons", "Arrival Week"]
     row = [c.value for c in ws[2]]
-    assert row[:2] == ["CFC", CODE] and row[3:5] == ["Mandalay", 50] and row[5].date() == date(2026, 10, 26)
+    assert row[:2] == ["CFC", CODE] and row[3:5] == ["Mandalay", 50] and row[5].date() == date(2026, 10, 22)
     plain = client.post("/api/runs", files=files()).json()
     ws = openpyxl.load_workbook(BytesIO(client.get(f"/api/runs/{plain['id']}/export").content))["Commits"]
     assert ws.max_row == 1   # headers only
 
 
 def test_sku_plan_keeps_sit_and_commits_apart(client):
-    commits = [{"sap_code": CODE, "cartons": 50, "arrival_week": "2026-10-26", "region": "YGN"}]
+    commits = [{"sap_code": CODE, "cartons": 50, "arrival_week": "2026-10-22", "region": "YGN"}]
     run = client.post("/api/runs", files=files(), data={"commits": json.dumps(commits)}).json()
     ws = openpyxl.load_workbook(BytesIO(client.get(f"/api/runs/{run['id']}/export").content))["SKU Plan"]
     header = [c.value for c in ws[1]]
@@ -155,8 +160,8 @@ def test_sku_plan_keeps_sit_and_commits_apart(client):
 
 def test_remove_commits_gives_back_the_input_without_them():
     parsed = _parsed("A", "B")
-    commits = [Commit(sap_code="A", cartons=40, arrival_week=date(2026, 11, 2), region="MDY"),
-               Commit(sap_code="A", cartons=10, arrival_week=date(2026, 10, 19), region="YGN")]
+    commits = [Commit(sap_code="A", cartons=40, arrival_week=date(2026, 11, 1), region="MDY"),
+               Commit(sap_code="A", cartons=10, arrival_week=date(2026, 10, 15), region="YGN")]
     assert remove_commits(apply_commits(parsed, commits, PD)) == parsed
     assert remove_commits(parsed) == parsed
 
@@ -164,20 +169,20 @@ def test_remove_commits_gives_back_the_input_without_them():
 def test_commits_on_an_older_run_keep_its_sit_on_the_plan_date():
     old = _sku("A").model_copy(update={"sit_arrivals": None, "cities": None, "sit": 7})
     parsed = _parsed("A").model_copy(update={"skus": [old]})
-    out = apply_commits(parsed, [Commit(sap_code="A", cartons=3, arrival_week=date(2026, 10, 19), region="YGN")], PD)
+    out = apply_commits(parsed, [Commit(sap_code="A", cartons=3, arrival_week=date(2026, 10, 15), region="YGN")], PD)
     sku = out.skus[0]
     assert sku.sit == 10
-    assert [(a.date, a.cartons, a.source) for a in sku.sit_arrivals] == [(PD, 7, "sit"), (date(2026, 10, 19), 3, "commit")]
+    assert [(a.date, a.cartons, a.source) for a in sku.sit_arrivals] == [(PD, 7, "sit"), (date(2026, 10, 15), 3, "commit")]
 
 
 def test_put_commits_replaces_them_in_place_and_recalculates(client):
     client.put("/api/settings", json=principal_rows("CFC", 90, lead=7))
-    first = [{"sap_code": CODE, "cartons": 50, "arrival_week": "2026-10-26", "region": "YGN"}]
+    first = [{"sap_code": CODE, "cartons": 50, "arrival_week": "2026-10-22", "region": "YGN"}]
     run = client.post("/api/runs", files=files(), data={"commits": json.dumps(first)}).json()
     plain = client.post("/api/runs", files=files()).json()
     runs_before = len(client.get("/api/runs").json())
 
-    edited = [{"sap_code": CODE, "cartons": 80, "arrival_week": "2026-11-02", "region": "MDY"}]
+    edited = [{"sap_code": CODE, "cartons": 80, "arrival_week": "2026-11-01", "region": "MDY"}]
     r = client.put(f"/api/runs/{run['id']}/commits", json=edited)
     assert r.status_code == 200
     out = r.json()
@@ -186,7 +191,7 @@ def test_put_commits_replaces_them_in_place_and_recalculates(client):
     ygn, mdy = _row(out, "YGN"), _row(out, "MDY")
     assert ygn["sit"] == _row(plain, "YGN")["sit"]                # the old Yangon commit is gone
     assert mdy["sit"] == _row(plain, "MDY")["sit"] + 80
-    assert {"date": "2026-11-02", "cartons": 80, "source": "commit"} in mdy["sit_arrivals"]
+    assert {"date": "2026-11-01", "cartons": 80, "source": "commit"} in mdy["sit_arrivals"]
     assert client.get(f"/api/runs/{run['id']}").json()["parsed"]["commits"] == edited   # saved
 
     cleared = client.put(f"/api/runs/{run['id']}/commits", json=[]).json()
@@ -197,6 +202,6 @@ def test_put_commits_checks_them(client):
     run = client.post("/api/runs", files=files()).json()
     bad = [{"sap_code": CODE, "cartons": 5, "arrival_week": "2026-10-05", "region": "YGN"}]
     r = client.put(f"/api/runs/{run['id']}/commits", json=bad)
-    assert r.status_code == 422 and r.json()["detail"] == "Commit 1: the arrival week is before the plan week (12 Oct 2026)."
+    assert r.status_code == 422 and r.json()["detail"] == "Commit 1: the arrival week is before the plan week (8 Oct 2026)."
     assert client.put("/api/runs/9999/commits", json=[]).status_code == 404
     assert client.put(f"/api/runs/{run['id']}/commits", json=[{"sap_code": CODE}]).status_code == 422

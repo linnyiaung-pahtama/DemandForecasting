@@ -3,19 +3,18 @@ from datetime import date
 import pytest
 
 from app.models import InputFileError, ParsedInput, SitArrival, SitFileSummary, SkuInput
-from app.sit import apply_sit, parse_sit, week_monday
+from app.sit import apply_sit, parse_sit, week_start_day
 from tests.helpers import make_sit_workbook
 
 
-def test_week_monday_rule():
-    assert week_monday(10, 3, "2026-10") == date(2026, 10, 12)
-    assert week_monday(10, 5, "2026-10") == date(2026, 10, 26)
-    assert week_monday(11, 1, "2026-10") == date(2026, 10, 26)  # same week as Oct W5
-    assert week_monday(11, 2, "2026-10") == date(2026, 11, 2)
-    assert week_monday(2, 1, "2026-12") == date(2027, 2, 1)  # 1 Feb 2027 is a Monday
-    assert week_monday(1, 1, "2026-12") == date(2026, 12, 28)  # Jan W1 in a December plan = next January
-    assert week_monday(4, 1, "2026-10") == date(2027, 3, 29)  # 6-month tie -> later year
-
+def test_a_week_lands_on_its_first_day():
+    assert week_start_day(10, 3, "2026-10") == date(2026, 10, 15)
+    assert week_start_day(10, 5, "2026-10") == date(2026, 10, 29)
+    assert week_start_day(11, 1, "2026-10") == date(2026, 11, 1)   # not the same week as Oct W5
+    assert week_start_day(1, 1, "2026-12") == date(2027, 1, 1)     # Jan W1 in a December plan = next January
+    assert week_start_day(4, 1, "2026-10") == date(2027, 4, 1)     # 6-month tie -> later year
+    assert week_start_day(2, 5, "2027-10") == date(2028, 2, 29)    # a leap February has a W5
+    assert week_start_day(2, 5, "2026-12") is None                 # a 28-day February has no W5
 
 def test_parse_sit_headers():
     # "Sept", long name, extra spaces, case; non-arrival columns ignored
@@ -84,24 +83,33 @@ def test_apply_sit():
     parsed, summary, warnings = apply_sit(_parsed("A1", "A2", "A3"), report)
     a1, a2, a3 = parsed.skus
     assert a1.sit == 12.0
-    assert a1.sit_arrivals == [SitArrival(date=date(2026, 10, 12), cartons=5),
-                               SitArrival(date=date(2026, 10, 19), cartons=7)]
+    assert a1.sit_arrivals == [SitArrival(date=date(2026, 10, 15), cartons=5),
+                               SitArrival(date=date(2026, 10, 22), cartons=7)]
     assert (a2.sit, a2.sit_arrivals) == (0.0, [])
     assert (a3.sit, a3.sit_arrivals) == (0.0, [])
-    assert summary == SitFileSummary(skus_with_sit=1, cartons=12.0, first_arrival=date(2026, 10, 12),
-                                     last_arrival=date(2026, 10, 19))
+    assert summary == SitFileSummary(skus_with_sit=1, cartons=12.0, first_arrival=date(2026, 10, 15),
+                                     last_arrival=date(2026, 10, 22))
     messages = [(w.sap_code, w.message) for w in warnings]
     assert (None, "1 stock codes in the Stock in Transit file are not in the Sales Forecast file; ignored") in messages
     assert (None, "1 SKUs in the Sales Forecast file are not in the Stock in Transit file; their SIT is 0") in messages
 
 
-def test_apply_sit_same_week_two_labels_added():
-    # Oct W5 and Nov W1 are the same week (26 Oct), so they land on one date
+def test_oct_w5_and_nov_w1_are_different_weeks():
     report = parse_sit(make_sit_workbook([["A1", "P", "d", None, None, 4, 6]]))
     parsed, _, warnings = apply_sit(_parsed("A1"), report)
-    assert parsed.skus[0].sit_arrivals == [SitArrival(date=date(2026, 10, 26), cartons=10)]
+    assert parsed.skus[0].sit_arrivals == [SitArrival(date=date(2026, 10, 29), cartons=4),
+                                           SitArrival(date=date(2026, 11, 1), cartons=6)]
     assert warnings == []
 
+
+def test_february_w5_of_a_28_day_february_lands_on_w4_with_a_warning():
+    report = parse_sit(make_sit_workbook([["A1", "P", "d", 3, 4]], headers=["SAP Code", "By Principal", "Description",
+                                                                          "Feb W4 Arrival", "Feb W5 Arrival"]))
+    parsed = _parsed("A1").model_copy(update={"mtd_month": "2027-01"})
+    out, _, warnings = apply_sit(parsed, report)
+    assert out.skus[0].sit_arrivals == [SitArrival(date=date(2027, 2, 22), cartons=7)]
+    assert [w.message for w in warnings] == [
+        "Feb W5 is not a week of Feb 2027 (it has 28 days): its 4 cartons are counted in Feb W4 (22 Feb)."]
 
 def test_apply_sit_drops_cell_warnings_for_unknown_codes():
     report = parse_sit(make_sit_workbook([["A1", "P", "d", 5], ["ZZ", "P", "d", -1]]))

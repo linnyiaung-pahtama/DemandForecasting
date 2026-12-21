@@ -58,6 +58,9 @@ def _pick_list(ws: Worksheet, column: int, first_row: int, choices: list[str]) -
     dv.add(f"{letter}{first_row}:{letter}5000")
     ws.add_data_validation(dv)
 
+WEEKS_NOTE = ("Weeks run inside each month, whatever the weekday: days 1-7, 8-14, 15-21, 22-28 and the 29th to "
+              "the month's end (a 28-day February has 4 weeks).")
+
 
 def _notes(wb: Workbook, lines: list[str]) -> None:
     ws = wb.create_sheet("How to fill")
@@ -88,8 +91,8 @@ def _sales_forecast(wb: Workbook, today: date) -> None:
         "Pcs is picked; a SKU with no UOM stays in cartons.",
         f"{mtd}: sets the plan month and the default plan date (the day after); its value is not used. "
         "Change the dates in the header if needed.",
-        "Weekly forecast in cartons, under YGN IMS (Yangon) and MDY IMS (Mandalay). Weeks run Sunday to Saturday "
-        "inside each month, week 1 holding the 1st.",
+        f"Weekly forecast in cartons, under YGN IMS (Yangon) and MDY IMS (Mandalay), week 1 to 5 of each month. "
+        f"{WEEKS_NOTE}",
         "Each month's forecast is the sum of its weeks. The plan month and the next 2 are needed for the order.",
     ])
 
@@ -122,29 +125,21 @@ def _pdg(wb: Workbook, today: date) -> None:
     ])
 
 
-def _sit_weeks(month: str) -> int:
-    """How many Monday-to-Sunday weeks touch the month, W1 holding the 1st (at most 5, as the file allows)."""
-    first = date(int(month[:4]), int(month[5:]), 1)
-    days = calendar.monthrange(first.year, first.month)[1]
-    return min(5, -(-(first.weekday() + days) // 7))
-
-
 def _sit(wb: Workbook, today: date) -> None:
     """Arrival columns for Yangon then Mandalay, row 1 the YGN / MDY labels, row 2 the headers."""
     ws = wb.active
     ws.title = SIT_NAME.removesuffix(" file")
     month = f"{today.year:04d}-{today.month:02d}"
-    arrivals = [f"{_mon(m)} W{n} Arrival" for m in next_months(month, SIT_MONTHS) for n in range(1, _sit_weeks(m) + 1)]
+    arrivals = [f"{_mon(m)} W{n} Arrival" for m in next_months(month, SIT_MONTHS) for n in range(1, len(forecast_weeks(m)) + 1)]
     fixed = ["SAP Code", "Description"]
     _header(ws, 2, fixed + arrivals + arrivals, {"Description": 40, **{a: 15 for a in arrivals}})
     _labels(ws, 1, {len(fixed) + 1: "YGN", len(fixed) + len(arrivals) + 1: "MDY"})
     ws.freeze_panes = ws.cell(row=3, column=len(fixed) + 1)
-    first_monday = date(today.year, today.month, 1) - timedelta(days=date(today.year, today.month, 1).weekday())
     _notes(wb, [
         f"{SIT_NAME}: cartons on their way, by the week they arrive, under YGN (Yangon) and MDY (Mandalay).",
-        "Weeks run Monday to Sunday and W1 is the week holding the 1st, so the last week of a month and W1 of the "
-        f"next are the same week unless the 1st is a Monday (here {_mon(month)} W1 starts {first_monday:%d %b %Y}).",
-        "A delivery counts from the Monday of its week. Leave a cell blank for no delivery. Description is not read.",
+        f"W1 to W5 are the weeks of the month. {WEEKS_NOTE}",
+        "A delivery counts from the first day of its week (the 1st, 8th, 15th, 22nd or 29th). Leave a cell blank for "
+        "no delivery. Description is not read.",
     ])
 
 
@@ -163,8 +158,8 @@ def _commits(wb: Workbook, today: date) -> None:
         "row.",
         "SAP Code: the SKU's code, as in the Sales Forecast file. Description is not read: it's there to help you.",
         "Cartons: a number above 0. Region: Yangon or Mandalay (blank means Yangon).",
-        "Arrival date: any day of the week it's expected; it counts as arriving on that week's Monday, like the Stock "
-        "in Transit file. It can't be before the plan week.",
+        "Arrival date: any day it's expected; it counts as arriving on the first day of its week of the month (the "
+        "1st, 8th, 15th, 22nd or 29th), like the Stock in Transit file. It can't be before the plan date's week.",
         "Upload the file under Commits on New plan, or on a plan's Commits page. Its lines are added under any "
         "commits already there, to check before they're used.",
     ])

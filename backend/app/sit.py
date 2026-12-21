@@ -1,7 +1,7 @@
 """The Stock in Transit file: SIT per SKU by arrival week ("<Month> W<n> Arrival" columns), as dated arrivals."""
 import re
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 from io import BytesIO
 
 from openpyxl import load_workbook
@@ -11,6 +11,9 @@ from app.models import (CityInput, InputFileError, ParsedInput, ParseWarning, Si
                         SitReport)
 from app.parsing import HEADER_SEARCH_ROWS, _collapse, _month_number, _norm, _to_number
 from app.stock import _code
+from app.weeks import month_weeks
+
+MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 SIT_NAME = "Stock in Transit file"
 
@@ -94,17 +97,19 @@ def _month_index(year: int, month: int) -> int:
     return year * 12 + month - 1
 
 
-def week_monday(month: int, week: int, mtd_month: str) -> date:
-    """The Monday a "<month> W<week>" delivery lands on. Weeks run Monday to Sunday and W1 is the week holding the
-    1st, so the last week of a month and W1 of the next are the same week unless the 1st is a Monday. The year is
-    the one putting the month nearest the MTD month (a tie, 6 months either way, goes to the later year)."""
+def _year(month: int, mtd_month: str) -> int:
+    """The year putting the month nearest the MTD month (a tie, 6 months either way, goes to the later year)."""
     mtd_year, mtd_mon = int(mtd_month[:4]), int(mtd_month[5:])
     target = _month_index(mtd_year, mtd_mon)
-    year = min((mtd_year + 1, mtd_year, mtd_year - 1),
+    return min((mtd_year + 1, mtd_year, mtd_year - 1),
                key=lambda y: abs(_month_index(y, month) - target))  # later years first, so a tie takes the later
-    first = date(year, month, 1)
-    return first - timedelta(days=first.weekday()) + timedelta(weeks=week - 1)
 
+
+def week_start_day(month: int, week: int, mtd_month: str) -> date | None:
+    """The day a "<month> W<week>" delivery lands on: the first day of that week of the month (1st, 8th, 15th, 22nd
+    or 29th; see app.weeks), or None when the month has no such week (W5 of a 28-day February)."""
+    weeks = month_weeks(_year(month, mtd_month), month)
+    return weeks[week - 1][0] if week <= len(weeks) else None
 
 def _day_month(d: date) -> str:
     return f"{d.day} {date(2000, d.month, 1).strftime('%b')}"  # e.g. "17 Oct"
@@ -122,8 +127,13 @@ def apply_sit(parsed: ParsedInput, report: SitReport) -> tuple[ParsedInput, SitF
     by_code: dict[str, dict[date, float]] = defaultdict(lambda: defaultdict(float))
     by_city: dict[str, dict[str, dict[date, float]]] = {c: defaultdict(lambda: defaultdict(float)) for c in CITIES}
     in_file = set(report.codes) | {line.code for line in report.lines}
+    moved: dict[tuple[int, int], float] = defaultdict(float)   # (month, week) of a week the month lacks -> cartons
     for line in report.lines:
-        day = week_monday(line.month, line.week, parsed.mtd_month)
+        day = week_start_day(line.month, line.week, parsed.mtd_month)
+        if day is None:   # counted in the month's last week, so no stock is lost
+            day = month_weeks(_year(line.month, parsed.mtd_month), line.month)[-1][0]
+            if line.code in data_codes:
+                moved[(line.month, line.week)] += line.cartons
         by_code[line.code][day] += line.cartons
         by_city[line.city if line.city in by_city else "YGN"][line.code][day] += line.cartons
 
@@ -144,6 +154,12 @@ def apply_sit(parsed: ParsedInput, report: SitReport) -> tuple[ParsedInput, SitF
         skus.append(sku.model_copy(update=update))
 
     warnings = [w for w in report.warnings if w.sap_code in data_codes]
+    for (month, week), cartons in sorted(moved.items()):
+        weeks = month_weeks(_year(month, parsed.mtd_month), month)
+        name, year, last = MONTH_ABBR[month - 1], weeks[0][0].year, weeks[-1][1].day
+        warnings.append(ParseWarning(sap_code=None, column=f"{name} W{week} Arrival", message=(
+            f"{name} W{week} is not a week of {name} {year} (it has {last} days): its {cartons:g} cartons are "
+            f"counted in {name} W{len(weeks)} ({_day_month(weeks[-1][0])}).")))
     not_in_data = in_file - data_codes
     if not_in_data:
         warnings.append(ParseWarning(sap_code=None, column=None, message=(

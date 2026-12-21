@@ -120,9 +120,9 @@ def make_sit_workbook(rows: list[list], headers: list[str] = SIT_HEADERS, sheet:
     return buf.getvalue()
 
 
-def sit_from_data(data: bytes, label: str = "Oct W3 Arrival") -> bytes:
+def sit_from_data(data: bytes, label: str = "Oct W2 Arrival") -> bytes:
     """A Stock in Transit workbook holding every SKU of a Data workbook with its old Data-sheet SIT value, all in one
-    arrival column (Oct W3 = 12 Oct 2026, the fixture's plan date, so plans match those made from the Data sheet)."""
+    arrival column (Oct W2 = 8 Oct 2026, before the fixture's plan date of 12 Oct, so it lands on the plan date and plans match those made from the Data sheet)."""
     from openpyxl import load_workbook
     ws = load_workbook(BytesIO(data), read_only=True, data_only=True)["Data"]
     rows = list(ws.iter_rows(values_only=True))

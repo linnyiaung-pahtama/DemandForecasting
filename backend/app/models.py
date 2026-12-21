@@ -3,7 +3,9 @@ from datetime import date as _date
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.weeks import week_start
 
 
 class InputFileError(Exception):
@@ -11,8 +13,8 @@ class InputFileError(Exception):
 
 
 class SitArrival(BaseModel):
-    """Stock in transit landing on a day: the Monday of its arrival week. Kept as in the file; only the calculation
-    moves an arrival dated before the plan date to the plan date."""
+    """Stock in transit landing on a day: the first day of its arrival week of the month. Kept as in the file; only
+    the calculation moves an arrival dated before the plan date to the plan date."""
     date: _date
     cartons: float
     source: Literal["sit", "commit"] = "sit"  # the Stock in Transit file, or a commit entered on New plan
@@ -23,8 +25,14 @@ class Commit(BaseModel):
     it is treated exactly like stock in transit arriving in that week and region."""
     sap_code: str
     cartons: float
-    arrival_week: _date  # the Monday of the estimated arrival week
+    arrival_week: _date  # the first day of the estimated arrival week of the month (1st, 8th, 15th, 22nd or 29th)
     region: str  # "YGN" / "MDY"
+
+    @field_validator("arrival_week")
+    @classmethod
+    def _week_of_the_month(cls, day: _date) -> _date:
+        """Any day, an old saved Monday included, counts from the first day of the week of the month holding it."""
+        return week_start(day)
 
 
 class CityInput(BaseModel):
@@ -247,7 +255,7 @@ class MonthPlan(BaseModel):
 
 class DemandWeek(BaseModel):
     """One forecast week's demand for a plan row: the weekly forecast as the file gives it. Used on the
-    week's Monday-to-Saturday days (all its days when it has none); see weekly.demand_days."""
+    week's days other than Sundays (all its days when it has none); see weekly.demand_days."""
     start: date  # first day of the week inside its month
     end: date  # last day of the week inside its month
     cartons: float

@@ -92,8 +92,11 @@ def test_sit_template_has_both_regions_for_this_month_and_the_next_two():
     assert report.warnings == []
     assert {l.city for l in report.lines} == {"YGN", "MDY"}
     assert {l.month for l in report.lines} == {12, 1, 2}
-    # Dec 2026 starts on a Tuesday: W1 (30 Nov) to W5 (28 Dec); every week of each month has its column
+    # the weeks of the month: W1 1-7 Dec ... W5 29-31 Dec; a 28-day February has no W5
     assert sorted(l.week for l in report.lines if l.city == "YGN" and l.month == 12) == [1, 2, 3, 4, 5]
+    assert sorted(l.week for l in report.lines if l.city == "YGN" and l.month == 2) == [1, 2, 3, 4]
+    notes = " ".join(str(c.value) for row in load_workbook(BytesIO(content))["How to fill"].iter_rows() for c in row if c.value)
+    assert "Monday" not in notes and "1-7, 8-14, 15-21, 22-28" in notes
 
 
 def test_unknown_template_is_refused():
