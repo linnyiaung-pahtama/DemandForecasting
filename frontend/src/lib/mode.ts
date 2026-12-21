@@ -132,40 +132,49 @@ function toIso(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10)
 }
 
-/** The Monday (ISO date) of the Monday-to-Sunday week a date falls in. */
-export function weekStart(date: string): string {
-  const ms = toUtc(date)
-  const sinceMonday = (new Date(ms).getUTCDay() + 6) % 7
-  return toIso(ms - sinceMonday * DAY_MS)
-}
-
-/** The Monday of the week `n` weeks after the one starting on `monday`. */
-export function addWeeks(monday: string, n: number): string {
-  return toIso(toUtc(monday) + n * 7 * DAY_MS)
-}
-
-/** A week column's name, Monday to Sunday: "12–18 Oct", or "26 Oct – 1 Nov" across a month end. */
-export function weekRangeLabel(monday: string): string {
-  const sunday = toIso(toUtc(monday) + 6 * DAY_MS)
-  if (monday.slice(0, 7) === sunday.slice(0, 7)) return `${Number(monday.slice(8, 10))}–${fmtDayMonth(sunday)}`
-  return `${fmtDayMonth(monday)} – ${fmtDayMonth(sunday)}`
-}
-
 /**
- * The week columns of the plan: each Monday-to-Sunday week sits under the month its Monday falls in. The first
- * plan month also starts with the week holding its 1st, so an order early in that month has a column.
+ * Weeks of the month, the app's one week rule: 7-day blocks from the 1st whatever the weekday (1–7, 8–14, 15–21,
+ * 22–28, and the 29th to the month's end; a 28-day February has 4). A week never crosses into the next month.
  */
+const WEEK_DAYS = 7
+
+function daysInMonth(date: string): number {
+  return new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)).getUTCDate()
+}
+
+/** The first day (ISO date) of the week of the month a date falls in: the 1st, 8th, 15th, 22nd or 29th. */
+export function weekStart(date: string): string {
+  const day = Number(date.slice(8, 10))
+  return `${date.slice(0, 8)}${String(day - ((day - 1) % WEEK_DAYS)).padStart(2, '0')}`
+}
+
+/** The last day of the week of the month starting on `start` (the month's last day for the 29th). */
+export function weekEnd(start: string): string {
+  const last = Math.min(Number(weekStart(start).slice(8, 10)) + WEEK_DAYS - 1, daysInMonth(start))
+  return `${start.slice(0, 8)}${String(last).padStart(2, '0')}`
+}
+
+/** The first day of the week after the one starting on `start` (the next month's 1st after its last week). */
+export function nextWeek(start: string): string {
+  return toIso(toUtc(weekEnd(start)) + DAY_MS)
+}
+
+/** A week column's name: "8–14 Dec", "29–31 Dec", or "29 Feb" for a one-day week. */
+export function weekRangeLabel(start: string): string {
+  const end = weekEnd(start)
+  return start === end ? fmtDayMonth(start) : `${Number(start.slice(8, 10))}–${fmtDayMonth(end)}`
+}
+
+/** The week columns of the plan: each plan month's own weeks, under it. */
 export function planWeeks(months: string[]): { month: string; weeks: string[] }[] {
-  return months.map((month, i) => {
-    let monday = weekStart(`${month}-01`)
-    if (i > 0 && monday < `${month}-01`) monday = addWeeks(monday, 1)
+  return months.map((month) => {
     const weeks: string[] = []
-    for (; monday.slice(0, 7) <= month; monday = addWeeks(monday, 1)) weeks.push(monday)
+    for (let start = `${month}-01`; start.slice(0, 7) === month; start = nextWeek(start)) weeks.push(start)
     return { month, weeks }
   })
 }
 
-/** Every order of the plan, 0-quantity ones included, keyed by the Monday of the week it is placed in. */
+/** Every order of the plan, 0-quantity ones included, keyed by the first day of the week it is placed in. */
 export function ordersByWeek(months: MonthPlan[]): Map<string, OrderLine[]> {
   const byWeek = new Map<string, OrderLine[]>()
   for (const o of months.flatMap((m) => m.orders)) {
@@ -198,23 +207,19 @@ export function skuArrivals(s: SkuResult, planDate: string): SitArrival[] {
 
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** "Oct W3" for a week's Monday: W1 is the Monday-to-Sunday week holding the 1st (as in the Stock in Transit file).
- * A sixth week (a month starting on a Sunday) holds the next month's 1st, so it reads as that month's W1. */
-function weekLabel(monday: string): string {
-  const month = Number(monday.slice(5, 7))
-  const firstWeek = weekStart(`${monday.slice(0, 7)}-01`)
-  const n = Math.round((toUtc(monday) - toUtc(firstWeek)) / (7 * DAY_MS)) + 1
-  return n === 6 ? `${MONTH_ABBR[month % 12]} W1` : `${MONTH_ABBR[month - 1]} W${n}`
+/** "Oct W3" for the first day of a week of the month (as in the Stock in Transit file). */
+function weekLabel(start: string): string {
+  return `${MONTH_ABBR[Number(start.slice(5, 7)) - 1]} W${(Number(start.slice(8, 10)) - 1) / WEEK_DAYS + 1}`
 }
 
 /** The weeks a commit can arrive in: from the plan date's week to the end of the last plan month, each with its
- * Monday and a label like "Oct W4 (19 Oct)". */
-export function commitWeeks(planDate: string, months: string[]): { monday: string; label: string }[] {
-  const out: { monday: string; label: string }[] = []
+ * first day and a label like "Oct W3 (15 Oct)". */
+export function commitWeeks(planDate: string, months: string[]): { start: string; label: string }[] {
+  const out: { start: string; label: string }[] = []
   const last = months[months.length - 1]
   if (!last) return out
-  for (let monday = weekStart(planDate); monday.slice(0, 7) <= last; monday = addWeeks(monday, 1)) {
-    out.push({ monday, label: `${weekLabel(monday)} (${orderDateLabel({ date: monday, qty: 0, moq_applied: false })})` })
+  for (let start = weekStart(planDate); start.slice(0, 7) <= last; start = nextWeek(start)) {
+    out.push({ start, label: `${weekLabel(start)} (${orderDateLabel({ date: start, qty: 0, moq_applied: false })})` })
   }
   return out
 }
@@ -230,7 +235,7 @@ export interface WeekArrivals {
   commit: number
 }
 
-/** Cartons arriving in each Monday-to-Sunday week, keyed by its Monday, with the file's SIT and commits apart. */
+/** Cartons arriving in each week of the month, keyed by its first day, with the file's SIT and commits apart. */
 export function arrivalsByWeek(arrivals: SitArrival[]): Map<string, WeekArrivals> {
   const byWeek = new Map<string, WeekArrivals>()
   for (const a of arrivals) {

@@ -36,7 +36,7 @@ export default function CommitsPanel({ run, selected, onSelect, onSaved }: Props
   const issue =
     lines === null
       ? null
-      : commitProblem(lines, new Set(skus.map((s) => s.sap_code)), new Set(weeks.map((w) => w.monday)))
+      : commitProblem(lines, new Set(skus.map((s) => s.sap_code)), new Set(weeks.map((w) => w.start)))
 
   async function onSave() {
     if (lines === null || issue) return
@@ -62,7 +62,7 @@ export default function CommitsPanel({ run, selected, onSelect, onSaved }: Props
       <div className="panel-body">
       <p className="muted">
         Stock agreed with a principal that isn&apos;t in the Stock in Transit file yet. Each counts as stock in
-        transit arriving on the Monday of its week, in its region, so it isn&apos;t ordered again. Click a commit to
+        transit arriving on the first day of its week, in its region, so it isn&apos;t ordered again. Click a commit to
         open its SKU in the order plan.
       </p>
 

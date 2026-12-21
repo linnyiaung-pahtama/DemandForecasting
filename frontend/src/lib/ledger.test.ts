@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { daysOfHolding, periodLedger, roundLedger } from './ledger'
 import type { MonthPlan, OrderLine, SkuResult } from '../types'
 
-// 12 Oct 2026 is a Monday. 310 cartons a month: 10 a day in October.
+// The plan date, 12 Oct 2026, is in Oct W2 (8-14 Oct). 310 cartons a month: 10 a day in October.
 const PLAN_DATE = '2026-10-12'
 
 function planMonth(month: string, orders: OrderLine[]): MonthPlan {
@@ -43,17 +43,17 @@ function sku(extra: Partial<SkuResult> = {}): SkuResult {
 }
 
 const WEEKS = [
-  { key: '2026-10-05', start: '2026-10-05', end: '2026-10-11' }, // before the plan date
-  { key: '2026-10-12', start: '2026-10-12', end: '2026-10-18' },
-  { key: '2026-10-19', start: '2026-10-19', end: '2026-10-25' },
+  { key: '2026-10-01', start: '2026-10-01', end: '2026-10-07' }, // before the plan date
+  { key: '2026-10-08', start: '2026-10-08', end: '2026-10-14' }, // holds the plan date: counted from it
+  { key: '2026-10-15', start: '2026-10-15', end: '2026-10-21' },
 ]
 
 describe('periodLedger', () => {
   it('gives each week its opening, arrivals, sales and closing, which add up', () => {
     const [before, first, second] = periodLedger(sku(), PLAN_DATE, 'plan', WEEKS, 'week')
     expect(before).toBeNull()
-    expect(first).toMatchObject({ opening: 700, sit: 20, commit: 0, lands: 0, sold: 70, closing: 650 })
-    expect(second).toMatchObject({ opening: 650, sit: 0, commit: 5, lands: 1000, sold: 70, closing: 1585 })
+    expect(first).toMatchObject({ opening: 700, sit: 20, commit: 0, lands: 0, sold: 30, closing: 690 })
+    expect(second).toMatchObject({ opening: 690, sit: 0, commit: 5, lands: 1000, sold: 70, closing: 1625 })
     expect(second!.landings).toEqual([{ ordered: '2026-10-12', lands: '2026-10-19', cartons: 1000 }])
     for (const p of [first!, second!]) expect(p.opening + p.sit + p.commit + p.lands - p.sold).toBeCloseTo(p.closing)
   })

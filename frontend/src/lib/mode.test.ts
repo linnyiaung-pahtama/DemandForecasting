@@ -15,6 +15,8 @@ import {
   skuArrivals,
   placedOrders,
   planWeeks,
+  nextWeek,
+  weekEnd,
   weekStart,
   weekRangeLabel,
   poLines,
@@ -211,48 +213,43 @@ describe('placedOrders', () => {
 
 })
 
-describe('Monday-to-Sunday weeks', () => {
-  it('finds the Monday a date belongs to', () => {
-    expect(weekStart('2026-10-12')).toBe('2026-10-12') // a Monday
-    expect(weekStart('2026-10-14')).toBe('2026-10-12') // Wednesday
-    expect(weekStart('2026-11-01')).toBe('2026-10-26') // Sunday belongs to the week before
-    expect(weekStart('2027-01-01')).toBe('2026-12-28') // across the year end
+describe('weeks of the month', () => {
+  it('finds the first day of the week of the month a date belongs to', () => {
+    expect(weekStart('2026-12-01')).toBe('2026-12-01')
+    expect(weekStart('2026-12-07')).toBe('2026-12-01')
+    expect(weekStart('2026-12-12')).toBe('2026-12-08')
+    expect(weekStart('2026-12-31')).toBe('2026-12-29')
+    expect(weekStart('2026-11-30')).toBe('2026-11-29')
   })
 
-  it('puts each week under the month its Monday falls in', () => {
-    const weeks = planWeeks(['2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03'])
-    expect(weeks.filter((w) => w.month !== '2026-10' && w.month !== '2027-01').map((w) => [w.month, w.weeks])).toEqual([
-      ['2026-11', ['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30']],
-      ['2026-12', ['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28']],
-      ['2027-02', ['2027-02-01', '2027-02-08', '2027-02-15', '2027-02-22']],
-      ['2027-03', ['2027-03-01', '2027-03-08', '2027-03-15', '2027-03-22', '2027-03-29']],
+  it('ends a week 6 days on, or at the month end', () => {
+    expect(weekEnd('2026-12-08')).toBe('2026-12-14')
+    expect(weekEnd('2026-12-29')).toBe('2026-12-31')
+    expect(weekEnd('2027-02-22')).toBe('2027-02-28')
+    expect(weekEnd('2028-02-29')).toBe('2028-02-29')
+    expect(nextWeek('2026-12-29')).toBe('2027-01-01')
+    expect(nextWeek('2026-12-15')).toBe('2026-12-22')
+  })
+
+  it('gives each plan month its own weeks: 5, or 4 in a 28-day February', () => {
+    expect(planWeeks(['2026-12', '2027-02'])).toEqual([
+      { month: '2026-12', weeks: ['2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29'] },
+      { month: '2027-02', weeks: ['2027-02-01', '2027-02-08', '2027-02-15', '2027-02-22'] },
     ])
   })
 
-  it('starts the first plan month with the week holding its 1st, so early-month orders have a column', () => {
-    // 1 Oct 2026 is a Thursday: its week starts on Monday 28 Sep
-    expect(planWeeks(['2026-10', '2026-11'])[0].weeks).toEqual([
-      '2026-09-28',
-      '2026-10-05',
-      '2026-10-12',
-      '2026-10-19',
-      '2026-10-26',
-    ])
-  })
-
-  it('groups the orders of every month by the week they are placed in, across month ends', () => {
+  it('groups the orders of every month by the week of the month they are placed in', () => {
     const months = [
       month('2026-11', 2213, true, false, [{ date: '2026-11-09', qty: 2213, moq_applied: false }]),
       month('2026-12', 2250, true, false, [
-        { date: '2026-12-02', qty: 0, moq_applied: false }, // Wednesday of the week starting 30 Nov
+        { date: '2026-12-02', qty: 0, moq_applied: false },
         { date: '2026-12-07', qty: 2250, moq_applied: false },
       ]),
     ]
     const byWeek = ordersByWeek(months)
-    expect(byWeek.get('2026-11-09')?.map((o) => o.qty)).toEqual([2213])
-    expect(byWeek.get('2026-11-30')?.map((o) => o.qty)).toEqual([0])
-    expect(byWeek.get('2026-12-07')?.map((o) => o.qty)).toEqual([2250])
-    expect(byWeek.has('2026-11-16')).toBe(false)
+    expect(byWeek.get('2026-11-08')?.map((o) => o.qty)).toEqual([2213])
+    expect(byWeek.get('2026-12-01')?.map((o) => o.qty)).toEqual([0, 2250])
+    expect(byWeek.has('2026-11-29')).toBe(false)
   })
 
   it('labels an order with its date', () => {
@@ -296,15 +293,15 @@ describe('skuArrivals', () => {
 })
 
 describe('arrivalsByWeek', () => {
-  it('adds up the arrivals of each Monday-to-Sunday week, keyed by its Monday', () => {
+  it('adds up the arrivals of each week of the month, keyed by its first day', () => {
     const byWeek = arrivalsByWeek([
       { date: '2026-10-12', cartons: 5 },
       { date: '2026-10-14', cartons: 2 },
       { date: '2026-10-26', cartons: 7 },
     ])
     expect([...byWeek]).toEqual([
-      ['2026-10-12', { sit: 7, commit: 0 }],
-      ['2026-10-26', { sit: 7, commit: 0 }],
+      ['2026-10-08', { sit: 7, commit: 0 }],
+      ['2026-10-22', { sit: 7, commit: 0 }],
     ])
   })
 })
@@ -355,23 +352,24 @@ describe('commits among the arrivals', () => {
       { date: '2026-10-19', cartons: 10, source: 'commit' },
     ])
     // the week keeps the file's stock in transit and the commits apart
-    expect([...arrivalsByWeek(list)]).toEqual([['2026-10-19', { sit: 5, commit: 10 }]])
+    expect([...arrivalsByWeek(list)]).toEqual([['2026-10-15', { sit: 5, commit: 10 }]])
   })
 })
 
 describe('commitWeeks', () => {
-  it('lists the Monday weeks from the plan week to the end of the last plan month, labelled like the SIT file', () => {
+  it('lists the weeks of the month from the plan date\'s week to the end of the last plan month', () => {
     const weeks = commitWeeks('2026-10-14', ['2026-10', '2026-11'])
-    expect(weeks[0]).toEqual({ monday: '2026-10-12', label: "Oct W3 (12 Oct)" })
+    expect(weeks[0]).toEqual({ start: '2026-10-08', label: 'Oct W2 (8 Oct)' })
     expect(weeks.map((w) => w.label)).toEqual([
-      'Oct W3 (12 Oct)',
-      'Oct W4 (19 Oct)',
-      'Oct W5 (26 Oct)',
-      'Nov W2 (2 Nov)',
-      'Nov W3 (9 Nov)',
-      'Nov W4 (16 Nov)',
-      'Nov W5 (23 Nov)',
-      'Dec W1 (30 Nov)', // the week holding 1 Dec; "Nov W6" would also be true but reads oddly
+      'Oct W2 (8 Oct)',
+      'Oct W3 (15 Oct)',
+      'Oct W4 (22 Oct)',
+      'Oct W5 (29 Oct)',
+      'Nov W1 (1 Nov)',
+      'Nov W2 (8 Nov)',
+      'Nov W3 (15 Nov)',
+      'Nov W4 (22 Nov)',
+      'Nov W5 (29 Nov)',
     ])
   })
 })
@@ -390,9 +388,9 @@ describe('commitCartons', () => {
   })
 })
 describe('weekRangeLabel', () => {
-  it('names a week by its Monday and Sunday', () => {
-    expect(weekRangeLabel('2026-10-12')).toBe('12–18 Oct')
-    expect(weekRangeLabel('2026-10-26')).toBe('26 Oct – 1 Nov')
-    expect(weekRangeLabel('2026-12-28')).toBe('28 Dec – 3 Jan')
+  it('names a week by its first and last day, always inside one month', () => {
+    expect(weekRangeLabel('2026-12-08')).toBe('8–14 Dec')
+    expect(weekRangeLabel('2026-12-29')).toBe('29–31 Dec')
+    expect(weekRangeLabel('2028-02-29')).toBe('29 Feb')
   })
 })

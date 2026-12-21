@@ -28,7 +28,7 @@ import {
   runOutMessage,
 } from '../lib/format'
 import {
-  addWeeks,
+  weekEnd,
   arrivalsByMonth,
   arrivalsByWeek,
   commitCartons,
@@ -67,7 +67,6 @@ import {
 import { ROW_PARAM, useRun } from '../lib/runContext'
 import { runWarnings } from '../lib/runInfo'
 import {
-  addDays,
   monthEnd,
   orderLandingsByMonth,
   orderLandingsByWeek,
@@ -630,13 +629,12 @@ function InfoButton({ mode }: { mode: PlanMode }) {
               Each principal is ordered from every order cycle (in weeks), starting on the plan date. The buffer always
               stays in stock: each order = buffer + the forecast sales until the next order − stock (sellable plus SIT
               still on its way), rounded up, then raised to the MOQ. Stock in transit joins the stock on hand on the
-              Monday of its arrival week.
+              first day of its arrival week.
             </p>
             <p>
               In Months view a cell shows the month&apos;s total with each order date below, and · marks months without
-              an order. Weeks view has one column per Monday-to-Sunday week, headed by its Monday and placed under the
-              month that Monday falls in, so orders a cycle apart are always the same number of columns apart; it also
-              shows the SIT arriving in each week.
+              an order. Weeks view has one column per week of each month: days 1–7, 8–14, 15–21, 22–28 and the 29th to
+              the month&apos;s end, whatever the weekday. It also shows the SIT arriving in each week.
             </p>
           </>
         ) : (
@@ -706,9 +704,9 @@ function shortMonth(key: string): string {
 }
 
 /** The days a week column covers, e.g. "30 Nov – 6 Dec 2026", for its header's hover text. */
-function weekRange(monday: string): string {
-  const sunday = new Date(Date.parse(`${addWeeks(monday, 1)}T00:00:00Z`) - 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  return `${fmtDayMonth(monday)} – ${fmtDate(sunday)}`
+function weekRange(start: string): string {
+  const end = weekEnd(start)
+  return start === end ? fmtDate(start) : `${fmtDayMonth(start)} – ${fmtDate(end)}`
 }
 
 function PlanTable({
@@ -786,7 +784,7 @@ function PlanTable({
     () =>
       stock
         ? weeks
-          ? weekGroups.flatMap((g) => g.weeks.map((w) => addDays(w, 6)))
+          ? weekGroups.flatMap((g) => g.weeks.map(weekEnd))
           : plan.plan_months.map(monthEnd)
         : null,
     [stock, weeks, weekGroups, plan.plan_months],
@@ -1066,7 +1064,7 @@ const PlanRow = memo(function PlanRow({
   const months = view.months ?? []
   const blocked = months.some((m) => m.order === null)
   const periodStarts = weekGroups ? weekGroups.flatMap((g) => g.weeks) : plan.plan_months.map((m) => `${m}-01`)
-  // The period columns: key (Monday or month), the month for its tint, and whether it starts a column group.
+  // The period columns: key (a week's first day or month), the month for its tint, and whether it starts a column group.
   const columns = weekGroups
     ? weekGroups.flatMap((g) => g.weeks.map((w, j) => ({ key: w, month: g.month, gs: j === 0 })))
     : plan.plan_months.map((m, i) => ({ key: m, month: m, gs: i === 0 }))
@@ -1592,7 +1590,7 @@ function ArrivalLines({ arriving, when, q }: { arriving: WeekArrivals; when: str
 }
 
 /**
- * The week columns of one SKU's order plan: the orders placed in each Monday-to-Sunday week ("—" in every week when
+ * The week columns of one SKU's order plan: the orders placed in each week of the month ("—" in every week when
  * no order is calculated, blank in a week without an order), then the SIT arriving that week ("+5,250 ctn in transit").
  * Each month's first week starts a column group.
  */

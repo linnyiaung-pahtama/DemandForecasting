@@ -16,7 +16,7 @@ interface Props {
   lines: CommitLine[]
   onChange: (lines: CommitLine[]) => void
   skus: SkuOption[] // the SKUs a commit can be for (the plan's Sales Forecast SKUs)
-  weeks: { monday: string; label: string }[] // the arrival weeks offered
+  weeks: { start: string; label: string }[] // the arrival weeks offered, by their first day
   disabled?: boolean
   issue: string | null // what stops the lines being used, shown under them
 }
@@ -115,7 +115,7 @@ export default function CommitEditor({ lines, onChange, skus, weeks, disabled = 
                 >
                   <option value="">Choose week</option>
                   {weeks.map((w) => (
-                    <option key={w.monday} value={w.monday}>
+                    <option key={w.start} value={w.start}>
                       {w.label}
                     </option>
                   ))}

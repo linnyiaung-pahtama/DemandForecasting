@@ -1,5 +1,5 @@
 import { fmtQty } from './format'
-import { skuArrivals, weekStart, type PlanMode } from './mode'
+import { skuArrivals, weekEnd, weekStart, type PlanMode } from './mode'
 import type { SkuResult } from '../types'
 
 /**
@@ -80,7 +80,7 @@ export type StockProjection =
     }
   | { kind: 'none'; reason: 'blocked' | 'no-demand' }
 
-/** The days a forecast week's demand is used on: its Monday-to-Saturday days, or all its days when it has none. */
+/** The days a forecast week's demand is used on: its days other than Sundays, or all its days when it has none. */
 function demandDays(start: string, end: string): string[] {
   const days: string[] = []
   for (let day = start; day <= end; day = nextDay(day)) days.push(day)
@@ -202,12 +202,12 @@ function walkDays(sku: SkuResult, planDate: string, mode: PlanMode, last: string
 }
 
 /**
- * The stock at the start of each week (Mondays, ascending), before that day's landings and sales: the end of the
- * Sunday before, by stockAtEnds' rules. The week holding the plan date starts on the plan date with sellable stock;
+ * The stock at the start of each week (each week's first day, ascending), before that day's landings and sales:
+ * the end of the day before, by stockAtEnds' rules. The week holding the plan date starts on the plan date with sellable stock;
  * a week ending before the plan date, and every week when holding is not set, has none.
  */
-export function stockAtWeekStarts(sku: SkuResult, planDate: string, mode: PlanMode, mondays: string[]): (number | null)[] {
-  return stockAtPeriodStarts(sku, planDate, mode, mondays.map((m) => ({ start: m, end: addDays(m, 6) })))
+export function stockAtWeekStarts(sku: SkuResult, planDate: string, mode: PlanMode, starts: string[]): (number | null)[] {
+  return stockAtPeriodStarts(sku, planDate, mode, starts.map((s) => ({ start: s, end: weekEnd(s) })))
 }
 
 /**
@@ -235,7 +235,7 @@ export interface OrderLanding {
   cartons: number
 }
 
-/** The planned orders above 0 by the Monday of the week they land in (order plan only; none in the forecast). */
+/** The planned orders above 0 by the first day of the week they land in (order plan only; none in the forecast). */
 export function orderLandingsByWeek(sku: SkuResult, mode: PlanMode): Map<string, OrderLanding[]> {
   return orderLandingsBy(sku, mode, weekStart)
 }

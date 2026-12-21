@@ -1,7 +1,7 @@
 // Mirrors backend/app/models.py field-for-field. Dates are ISO strings (YYYY-MM-DD),
 // datetimes are ISO date-time strings. SalesExport is backend-only and has no type here.
 
-/** Stock in transit landing on a day: the Monday of its arrival week. */
+/** Stock in transit landing on a day: the first day of its arrival week of the month. */
 export interface SitArrival {
   date: string // ISO date
   cartons: number
@@ -12,7 +12,7 @@ export interface SitArrival {
 export interface Commit {
   sap_code: string
   cartons: number
-  arrival_week: string // ISO date of the week's Monday
+  arrival_week: string // ISO date of the week's first day (1st, 8th, 15th, 22nd or 29th)
   region: City
 }
 
@@ -212,7 +212,7 @@ export interface SkuResult {
   bu?: string | null
 }
 
-/** One forecast week's demand: used on the week's Monday-to-Saturday days (all its days when it has none). */
+/** One forecast week's demand: used on the week's days other than Sundays (all its days when it has none). */
 export interface DemandWeek {
   start: string // first day of the week inside its month
   end: string // last day of the week inside its month

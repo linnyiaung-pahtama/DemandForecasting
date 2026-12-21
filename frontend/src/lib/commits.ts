@@ -4,7 +4,7 @@ import type { City, Commit } from '../types'
 export interface CommitLine {
   sap_code: string
   cartons: string
-  arrival_week: string // the week's Monday, or '' before one is chosen
+  arrival_week: string // the week's first day, or '' before one is chosen
   region: City
 }
 

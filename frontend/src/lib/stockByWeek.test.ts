@@ -124,7 +124,7 @@ describe('stockAtEnds', () => {
 })
 
 describe('stockAtWeekStarts', () => {
-  it('is the stock before the Monday’s landings and sales, so the previous week’s end', () => {
+  it('is the stock before the week’s first landings and sales, so the previous week’s end', () => {
     const s = sku({ sit: 100, available: 800, sit_arrivals: [{ date: '2026-10-19', cartons: 100, source: 'sit' }] })
     const [first, second] = stockAtWeekStarts(s, PLAN_DATE, 'plan', ['2026-10-12', '2026-10-19'])
     expect(first).toBeCloseTo(700) // sellable on the plan date
@@ -234,8 +234,8 @@ describe('orderLandingsByWeek', () => {
       ],
     })
     const weeks = orderLandingsByWeek(s, 'plan')
-    expect(weeks.get('2026-10-26')).toEqual([{ ordered: '2026-10-12', lands: '2026-10-26', cartons: 640 }])
-    expect(weeks.get('2026-11-23')).toEqual([{ ordered: '2026-11-10', lands: '2026-11-24', cartons: 50 }])
+    expect(weeks.get('2026-10-22')).toEqual([{ ordered: '2026-10-12', lands: '2026-10-26', cartons: 640 }])
+    expect(weeks.get('2026-11-22')).toEqual([{ ordered: '2026-11-10', lands: '2026-11-24', cartons: 50 }])
     expect(weeks.size).toBe(2) // an order of 0 lands nothing
     expect(orderLandingsByWeek(s, 'forecast').size).toBe(0)
   })

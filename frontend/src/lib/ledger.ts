@@ -26,7 +26,7 @@ export interface LedgerPeriod {
   closing: number
 }
 
-/** A period column: `key` is its Monday (weeks) or "YYYY-MM" (months); first and last days. */
+/** A period column: `key` is its first day (weeks) or "YYYY-MM" (months); first and last days. */
 export interface LedgerColumn {
   key: string
   start: string

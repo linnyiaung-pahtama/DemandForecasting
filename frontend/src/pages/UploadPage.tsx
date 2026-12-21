@@ -313,7 +313,7 @@ export default function UploadPage() {
     ? commitProblem(
         commits,
         new Set(info.skus.map((s) => s.sap_code)),
-        new Set(weeks.map((w) => w.monday)),
+        new Set(weeks.map((w) => w.start)),
         leftOut,
       )
     : null
@@ -606,7 +606,7 @@ export default function UploadPage() {
             sub={
               <>
                 Stock already agreed with a principal that isn&apos;t in the Stock in Transit file yet. Each commit
-                counts like stock in transit arriving on the Monday of its week, in its region, so it isn&apos;t
+                counts like stock in transit arriving on the first day of its week, in its region, so it isn&apos;t
                 ordered again.
               </>
             }

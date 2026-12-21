@@ -609,7 +609,7 @@ function ComingAndGoing({ sku, planDate, mode, q }: { sku: SkuResult; planDate: 
         <p className="dr-note">
           {sku.sit_arrivals === null
             ? 'Saved before the Stock in Transit file, so all SIT counts from the plan date.'
-            : 'Each delivery lands on the Monday of its arrival week (the plan date if that is earlier).'}
+            : 'Each delivery lands on the first day of its arrival week (the plan date if that is earlier).'}
         </p>
       )}
     </section>
