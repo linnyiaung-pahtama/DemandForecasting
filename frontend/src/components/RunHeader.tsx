@@ -51,7 +51,16 @@ export default function RunHeader({
 }: Props) {
   const edits = run.edit_count ?? 0
   const logged = run.edit_log?.length ?? 0
-  const showingOriginal = edits > 0 && run.version === 'original'
+  // Row-weeks with actual sales: on a submitted plan they work later orders out again, so both versions can be shown.
+  const actualCount = run.actuals?.length ?? 0
+  const changed = edits > 0 || actualCount > 0
+  const changes = [
+    edits > 0 ? `${edits} ${edits === 1 ? 'edit' : 'edits'}` : null,
+    actualCount > 0 ? `${actualCount} ${actualCount === 1 ? 'week' : 'weeks'} of actual sales` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const showingOriginal = changed && run.version === 'original'
   const [showFiles, setShowFiles] = useState(false)
   // Submit asks once more first: a submitted plan can't be recalculated or have its commits changed.
   const [confirming, setConfirming] = useState(false)
@@ -142,7 +151,7 @@ export default function RunHeader({
                 ))}
               </ul>
             )}
-            {submitted && edits > 0 && (
+            {submitted && changed && (
               <div className="segmented run-version" role="group" aria-label="Which plan">
                 <button
                   type="button"
@@ -155,10 +164,10 @@ export default function RunHeader({
                 <button
                   type="button"
                   aria-pressed={run.version !== 'original'}
-                  title="The submitted plan with the orders changed since"
+                  title="The submitted plan with the orders changed since, by edits or actual sales"
                   onClick={() => onShowVersion('updated')}
                 >
-                  Updated order plan · {edits} {edits === 1 ? 'edit' : 'edits'}
+                  Updated order plan · {changes}
                 </button>
               </div>
             )}

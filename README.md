@@ -351,6 +351,25 @@ Once a plan has edits, a switch under its title shows either version, and its **
 the order, its quantity as submitted, before and after, and whether it is below the MOQ). Setting an order back to
 its submitted quantity removes that edit. Edits are kept in the `plan_edits` and `plan_edit_log` tables.
 
+## Actual sales by week
+
+A **saved** plan (draft or submitted) can be kept up to date with what SKUs really sold. On the plan page, in the
+order plan with **Weeks** and **Detail** on, each started week's **Sold** cell is a field: type the cartons sold that
+week and press Enter (or leave the cell); empty it to remove the actual. A row adding both regions together opens a
+small form with a Yangon and a Mandalay field, since actuals are kept per region. The SKU detail lists the same weeks
+under **Actual sales**, also for rows the ledger doesn't draw (holding not set).
+
+- A week with an actual sells that number (on its last day) instead of the forecast, so the stock after it and the
+  **orders after it are worked out again**. Weeks use the weeks of the month (W1 = 1–7, … W5 = 29 to month end).
+- An actual can't be more than the stock on hand that week (what the ledger shows); the message names the cap. A
+  week can take one once its first day (from the plan date) has come.
+- **Submitted plans:** the submitted orders stay on record and POs keep using them. An order worked out again shows
+  "110 → 96"; in the SKU's **12 months** tab **Use new quantity** turns it into an order edit, which POs then use.
+- Submitting a draft that has actuals records its orders as shown. Recalculating a plan or replacing its files removes
+  actuals that no longer fit (a row or week gone, or more than the stock), each with an audit line.
+- Every change is in the audit log ("Actual sales entered"). Actuals are kept in the `week_actuals` table; the stored
+  plan isn't rewritten.
+
 ## Purchase orders
 
 **Create POs** in a plan's header makes **draft purchase orders**, one per principal, from the plan's **next order** in the Order plan (the "Next order" column): one line per SKU and region with an order above 0, holding its cartons, pieces (cartons x packing size), the MOQ mark and that order's date. The dialog lists every principal with an order, ticked; a principal that already has a PO from this plan that isn't cancelled starts unticked and shows "already has PO-…" (tick it again to make a second one). Only a submitted plan makes POs: a draft can still change, so its button is off and the server refuses it. Plans saved before the order plan don't offer it.

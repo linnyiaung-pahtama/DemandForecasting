@@ -47,6 +47,23 @@ function show(run: RunRecord, handlers: { onSave?: () => void; onSubmit?: () => 
 
 afterEach(cleanup)
 
+describe('RunHeader version switch', () => {
+  it('shows the submitted plan beside the updated one when only actual sales changed it', () => {
+    show(
+      plan({
+        saved_at: '2026-12-16T10:00:00',
+        submitted_at: '2026-12-16T11:00:00',
+        edit_count: 0,
+        version: 'updated',
+        actuals: [{ sap_code: '1', city: 'YGN', week: '2026-12-15', cartons: 3 }],
+      }),
+    )
+    const group = screen.getByRole('group', { name: 'Which plan' })
+    expect(group.textContent).toMatch(/Submitted plan/)
+    expect(group.textContent).toMatch(/1 week of actual sales/)
+  })
+})
+
 describe('RunHeader tabs', () => {
   it('names the tabs Plan, Principal summary, Commits, Inputs and warnings', () => {
     show(plan({}))

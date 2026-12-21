@@ -317,15 +317,14 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
   )
 
   // A submitted plan's orders can be changed in its updated order plan (not while the submitted one is shown).
-  const editable =
-    run.submitted_at != null && mode === 'plan' && !((run.edit_count ?? 0) > 0 && run.version === 'original')
+  const showingOriginal =
+    run.version === 'original' && ((run.edit_count ?? 0) > 0 || (run.actuals?.length ?? 0) > 0)
+  const editable = run.submitted_at != null && mode === 'plan' && !showingOriginal
   async function saveOrders(sku: SkuResult, changes: { date: string; qty: number }[]) {
     setRun(await saveEdits(run.id, changes.map((c) => ({ sap_code: sku.sap_code, city: sku.city, ...c }))))
   }
 
   // A saved plan takes actual sales in the weeks that have started (not while a submitted plan's original is shown).
-  const showingOriginal =
-    run.version === 'original' && ((run.edit_count ?? 0) > 0 || (run.actuals?.length ?? 0) > 0)
   const takesActuals = run.saved_at != null && mode === 'plan' && !showingOriginal
   const actualWeekList = useMemo(
     () => (takesActuals ? actualWeeks(result.plan_date, result.plan_months, todayInMyanmar()) : []),
