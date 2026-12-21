@@ -13,6 +13,7 @@ import RunLayout from './pages/RunLayout'
 import SettingsPage from './pages/SettingsPage'
 import SupplierPage from './pages/SupplierPage'
 import UploadPage from './pages/UploadPage'
+import WarehousesPage from './pages/WarehousesPage'
 
 // Loaded on first visit: it brings the chart library, which the other pages don't need.
 const CommandCenterPage = lazy(() => import('./pages/CommandCenterPage'))
@@ -47,6 +48,14 @@ export default function App() {
               element={
                 <main className="page">
                   <SettingsPage />
+                </main>
+              }
+            />
+            <Route
+              path="/warehouses"
+              element={
+                <main className="page">
+                  <WarehousesPage />
                 </main>
               }
             />

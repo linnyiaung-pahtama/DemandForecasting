@@ -69,11 +69,18 @@ export interface ActualSales {
 
 export type StockSource = 'PG' | 'PDG'
 
+/** A warehouse on the warehouse list: a PG Whs Code or a PDG Location name, and whether its stock is sellable. */
+export interface Warehouse {
+  source: StockSource
+  name: string
+  sellable: boolean
+}
+
 export interface StockFileSummary {
   source: StockSource
   as_of: string | null
   skus_with_stock: number // Data SKUs with at least one line in this file
-  sellable_cartons: number // summed over Data SKUs only
+  sellable_cartons: number // summed over Data SKUs only (sellable or not comes from the warehouse list)
   non_sellable_cartons: number
   uploaded?: boolean // false when the plan was made without this report (the other one was enough)
 }

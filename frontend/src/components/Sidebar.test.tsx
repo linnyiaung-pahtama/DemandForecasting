@@ -27,7 +27,7 @@ describe('Sidebar', () => {
     expect(groups).toEqual([
       { name: 'Cycle', links: ['Command Center', 'New plan', 'Plans'] },
       { name: 'Intelligence', links: ['Forecast intelligence', 'Inventory health', 'Scenario lab'] },
-      { name: 'Execution', links: ['Purchase orders', 'SKU settings'] },
+      { name: 'Execution', links: ['Purchase orders', 'SKU settings', 'Warehouses'] },
       { name: 'System', links: ['Data hub', 'Audit trail'] },
     ])
   })
@@ -43,6 +43,7 @@ describe('Sidebar', () => {
       'Scenario lab': '/scenario',
       'Purchase orders': '/pos',
       'SKU settings': '/settings',
+      Warehouses: '/warehouses',
       'Data hub': '/data',
       'Audit trail': '/audit',
     }

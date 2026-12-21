@@ -61,6 +61,7 @@ const PATHS = {
   ),
   truck: <path d="M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01" />,
   box: <path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9" />,
+  warehouse: <path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10" />,
   gauge: <path d="M4.5 17.5a9 9 0 1 1 15 0M12 13l4-5M12 13.01v-.02" />,
   pulse: <path d="M3 12h4l3-7 4 14 3-7h4" />,
   target: (

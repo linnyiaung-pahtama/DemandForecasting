@@ -19,6 +19,7 @@ import type {
   SkuSettings,
   SkuSettingView,
   SupplierSummary,
+  Warehouse,
 } from './types'
 
 export class ApiError extends Error {
@@ -208,6 +209,35 @@ export function readSettingsFile(file: File): Promise<SkuSettings[]> {
 export const SETTINGS_EXPORT_URL = '/api/settings/export'
 export const SETTINGS_TEMPLATE_URL = '/api/templates/settings'
 export const SETTINGS_SAMPLE_URL = '/api/templates/settings/sample'
+
+/** The warehouse list: PG then PDG, each by name. */
+export function getWarehouses(): Promise<Warehouse[]> {
+  return request<Warehouse[]>('/api/warehouses')
+}
+
+/** Add or change warehouses; returns the list as it is now. */
+export function saveWarehouses(items: Warehouse[]): Promise<Warehouse[]> {
+  return request<Warehouse[]>('/api/warehouses', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(items),
+  })
+}
+
+export function deleteWarehouse(w: Pick<Warehouse, 'source' | 'name'>): Promise<Warehouse[]> {
+  return request<Warehouse[]>(`/api/warehouses/${w.source}/${encodeURIComponent(w.name)}`, { method: 'DELETE' })
+}
+
+/** The warehouse list Excel file's rows, for review on Warehouses. Nothing is saved. */
+export function readWarehouseFile(file: File): Promise<Warehouse[]> {
+  const form = new FormData()
+  form.append('file', file)
+  return request<Warehouse[]>('/api/warehouses/read', { method: 'POST', body: form })
+}
+
+export const WAREHOUSES_EXPORT_URL = '/api/warehouses/export'
+export const WAREHOUSES_TEMPLATE_URL = '/api/templates/warehouses'
+export const WAREHOUSES_SAMPLE_URL = '/api/templates/warehouses/sample'
 
 export function getSettingsLog(): Promise<SettingsLogEntry[]> {
   return request<SettingsLogEntry[]>('/api/settings/log')
