@@ -227,7 +227,7 @@ def test_inspect_reports_sit_summary(client):
     with_sit = [s["sit"] for s in parsed["skus"] if s["sit"] > 0]
     assert r["stock"]["sit"]["skus_with_sit"] == len(with_sit) > 0
     assert r["stock"]["sit"]["cartons"] == pytest.approx(sum(with_sit))
-    assert r["stock"]["sit"]["first_arrival"] == r["stock"]["sit"]["last_arrival"] == "2026-10-12"
+    assert r["stock"]["sit"]["first_arrival"] == r["stock"]["sit"]["last_arrival"] == "2026-10-08"
 
 
 def test_sit_file_error_named(client):
@@ -250,7 +250,7 @@ def test_run_stores_sit_file_name_and_arrivals(client):
     client.post(f"/api/runs/{run['id']}/save")
     assert client.get("/api/runs").json()[0]["sit_file_name"] == "sit.xlsx"
     sku = next(s for s in run["result"]["skus"] if s["sit"] > 0)
-    assert sku["sit_arrivals"] == [{"date": "2026-10-12", "cartons": sku["sit"], "source": "sit"}]
+    assert sku["sit_arrivals"] == [{"date": "2026-10-08", "cartons": sku["sit"], "source": "sit"}]   # Oct W2, before the plan date
     assert run["result"]["skus"][0]["order_plan"][0]["arrivals"] is not None
 
 

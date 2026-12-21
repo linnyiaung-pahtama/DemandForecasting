@@ -162,9 +162,9 @@ def test_sit_split_by_label():
     report = parse_sit(data)
     parsed, summary, _ = apply_sit(_city_parsed(), report)
     c = parsed.skus[0].cities
-    assert (c["YGN"].sit, [(a.date, a.cartons) for a in c["YGN"].sit_arrivals]) == (41, [(date(2026, 10, 12), 41)])
+    assert (c["YGN"].sit, [(a.date, a.cartons) for a in c["YGN"].sit_arrivals]) == (41, [(date(2026, 10, 15), 41)])
     assert (c["MDY"].sit, [(a.date, a.cartons) for a in c["MDY"].sit_arrivals]) == (
-        12, [(date(2026, 10, 12), 10), (date(2026, 10, 19), 2)])
+        12, [(date(2026, 10, 15), 10), (date(2026, 10, 22), 2)])
     assert parsed.skus[0].sit == 53 and summary.cartons == 53
 
 
