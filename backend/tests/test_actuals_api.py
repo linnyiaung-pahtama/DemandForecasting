@@ -115,6 +115,19 @@ def test_submitting_a_plan_with_actuals_records_the_orders_as_shown(client):
     assert after["actuals"] and not any(o["recalculated"] for o in _orders(after).values())
 
 
+def test_a_refused_submit_never_writes_a_result(client, db):
+    """The result submitted with actuals is stored by the submit itself, so a losing second submit changes nothing."""
+    from app.repository import Repository
+    repo = Repository(**db)
+    run = _saved_plan(client)
+    shown = repo.get_run(run["id"]).result.model_copy(update={"blocked_skus": ["SHOWN"]})
+    assert repo.submit_run(run["id"], shown)
+    assert repo.get_run(run["id"]).result.blocked_skus == ["SHOWN"]
+    late = shown.model_copy(update={"blocked_skus": ["LATE"]})
+    assert not repo.submit_run(run["id"], late)
+    assert repo.get_run(run["id"]).result.blocked_skus == ["SHOWN"]
+
+
 def test_recalculating_removes_actuals_that_no_longer_fit(client):
     run = _saved_plan(client)
     stock = _row(run)["sellable"]

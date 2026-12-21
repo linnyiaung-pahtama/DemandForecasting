@@ -299,15 +299,18 @@ class Repository:
             cur = conn.execute("DELETE FROM runs WHERE saved_at IS NULL AND created_at < %s", (cutoff,))
             return cur.rowcount
 
-    def submit_run(self, run_id: int) -> bool:
-        """Mark a plan as submitted now (Myanmar time). False if it is missing, was already submitted, or another plan
-        for its plan date is submitted: only one plan per plan date is. The lock keeps two submits from both passing."""
+    def submit_run(self, run_id: int, result: HoldingPlan | None = None) -> bool:
+        """Mark a plan as submitted now (Myanmar time), storing `result` as its record in the same update when given
+        (a plan with actual sales is submitted as shown). False, changing nothing, if it is missing, was already
+        submitted, or another plan for its plan date is submitted: only one plan per plan date is. The lock keeps two
+        submits from both passing."""
         with self._conn() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(hashtext('runs.submit'))")
             cur = conn.execute(
-                "UPDATE runs r SET submitted_at = %s WHERE r.id = %s AND r.submitted_at IS NULL AND NOT EXISTS"
+                "UPDATE runs r SET submitted_at = %s, result_json = COALESCE(%s, r.result_json)"
+                " WHERE r.id = %s AND r.submitted_at IS NULL AND NOT EXISTS"
                 " (SELECT 1 FROM runs o WHERE o.plan_date = r.plan_date AND o.submitted_at IS NOT NULL AND o.id <> r.id)",
-                (_now(), run_id))
+                (_now(), result.model_dump_json() if result is not None else None, run_id))
             return cur.rowcount == 1
 
     def submitted_for_date(self, plan_date: date, except_id: int) -> int | None:

@@ -370,13 +370,10 @@ def create_app(database_url: str | None = None, schema: str | None = None) -> Fa
     def submit(run_id: int) -> RunRecord:
         run = get_run_or_404(run_id)
         ensure_saved(run, "submit")
+        # Submitted as shown: with actual sales, the orders worked out from them become the record, in the same update.
         actuals = repo.get_actuals(run_id)
-        stored = repo.get_run(run_id).result if actuals and run.submitted_at is None else None
-        if stored is not None:   # submitted as shown: the orders with the actuals laid on become the record
-            repo.update_run_result(run_id, updated_plan(stored, [], actuals, False))
-        if not repo.submit_run(run_id):   # the plan exists: it, or another plan for its date, is submitted already
-            if stored is not None:
-                repo.update_run_result(run_id, stored)
+        record = updated_plan(repo.get_run(run_id).result, [], actuals, False) if actuals else None
+        if not repo.submit_run(run_id, record):   # the plan exists: it, or another plan for its date, is submitted already
             run = get_run_or_404(run_id)
             if run.date_submitted_by is not None:
                 raise HTTPException(status_code=409, detail=(
