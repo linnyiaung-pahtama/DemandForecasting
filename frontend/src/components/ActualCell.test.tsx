@@ -58,6 +58,38 @@ describe('ActualCell, one region', () => {
     expect(box().value).toBe('')
   })
 
+  it('fills an empty box with the forecast, selected, when it gets focus, so typing or Backspace replaces it', () => {
+    const onSave = vi.fn(async () => {})
+    render(<ActualCell label="Dec W1" regions={ygn(null)} onSave={onSave} />)
+    fireEvent.focus(box())
+    expect(box().value).toBe('55')
+    expect([box().selectionStart, box().selectionEnd]).toEqual([0, 2])
+  })
+
+  it('saves nothing when the filled-in forecast is left untouched, but Enter takes it as the actual', async () => {
+    const onSave = vi.fn(async () => {})
+    render(<ActualCell label="Dec W1" regions={ygn(null)} onSave={onSave} />)
+    fireEvent.focus(box())
+    fireEvent.blur(box())
+    expect(onSave).not.toHaveBeenCalled()
+    expect(box().value).toBe('')
+    fireEvent.focus(box())
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith([{ city: 'YGN', cartons: 55 }]))
+  })
+
+  it('says it is saving, then that it saved', async () => {
+    let finish = () => {}
+    const onSave = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
+    render(<ActualCell label="Dec W1" regions={ygn(null)} onSave={onSave} />)
+    fireEvent.focus(box())
+    fireEvent.change(box(), { target: { value: '12' } })
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(screen.getByRole('status').textContent).toMatch(/Saving/)
+    finish()
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Saved/))
+  })
+
   it('saves once when Enter is followed by leaving the cell while saving', async () => {
     let finish = () => {}
     const onSave = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
@@ -95,5 +127,6 @@ describe('ActualCell, both regions', () => {
         { city: 'MDY', cartons: 7 },
       ]),
     )
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Saved/))
   })
 })

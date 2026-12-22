@@ -107,24 +107,76 @@
   gap: 2px;
 }
 
+/* Looks like a field you can type in: a solid border, a light fill, a text cursor and a hover state. */
 .ac-input {
   width: 64px;
   height: 26px;
   padding: 0 6px;
-  border: 1px dashed var(--line-strong);
+  border: 1px solid var(--line-strong);
   border-radius: 4px;
-  background: transparent;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: inherit;
   font: inherit;
   font-variant-numeric: tabular-nums;
   text-align: right;
+  cursor: text;
+  transition: border-color 120ms, background-color 120ms, box-shadow 120ms;
 }
 
+.ac-input:hover {
+  border-color: var(--violet);
+}
+
+/* The forecast is a hint, not a value: faint and slanted until the box is clicked. */
 .ac-input::placeholder {
   color: var(--muted);
+  font-style: italic;
+  opacity: 0.75;
 }
 
 .ac-input:focus {
-  border-style: solid;
+  outline: none;
+  border-color: var(--violet);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 30%, transparent);
+}
+
+.ac-input[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+/* Just saved: the box flashes green once and the status line says so. */
+.ac-saved {
+  border-color: var(--ok);
+  animation: ac-saved-flash 1.2s ease-out;
+}
+
+@keyframes ac-saved-flash {
+  0% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 55%, transparent);
+    background: color-mix(in srgb, var(--ok) 22%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-saved {
+    animation: none;
+  }
+}
+
+.ac-status {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ac-status-done {
+  color: var(--ok);
+  font-weight: 600;
 }
 
 .ac-has {
@@ -142,9 +194,10 @@
   min-width: 64px;
   height: 26px;
   padding: 0 6px;
-  border: 1px dashed var(--line-strong);
+  border: 1px solid var(--line-strong);
   border-radius: 4px;
-  background: transparent;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: inherit;
   font: inherit;
   font-variant-numeric: tabular-nums;
   text-align: right;
