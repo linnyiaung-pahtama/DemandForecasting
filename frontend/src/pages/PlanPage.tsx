@@ -398,14 +398,6 @@ function PlanView({
             <UnitSwitch unit={unit} onChange={setUnit} />
             <InfoButton mode={mode} />
             <ColumnsMenu shown={shown} mode={mode} onChange={setShown} />
-            {/* Short, so it stays on this row; the hover says how rows are sorted and split. */}
-            <span
-              className="op-rowcount"
-              title={`Sorted by principal · ${combined ? 'a row per SKU, Yangon and Mandalay added together' : byCity ? 'a row per SKU per region' : 'a row per SKU'}`}
-            >
-              {rows.length === source.length ? rows.length : `${rows.length} of ${source.length}`}{' '}
-              {combined || !byCity ? 'SKUs' : 'rows'}
-            </span>
           </div>
           {/* Only the order plan differs between the versions, so the switch shows in Order plan mode only. */}
           {mode === 'plan' && <VersionRow run={run} onShow={showVersion} />}
@@ -447,11 +439,6 @@ function PlanView({
                 <span className="visually-hidden">(remove this filter)</span>
               </button>
             )}
-            {filtersActive && (
-              <button type="button" className="link-button op-clear" onClick={clearFilters}>
-                Clear filters
-              </button>
-            )}
           </div>
         </div>
 
@@ -471,6 +458,22 @@ function PlanView({
               onToggle={toggleRow}
               actuals={detail && columns === 'weeks' ? ledgerActuals : null}
               skuButtons={skuButtons.current}
+              count={
+                // In the SKU header, which always has room: the toolbar rows wrap on a narrower window.
+                <span className="op-rowcount">
+                  <span
+                    title={`Sorted by principal · ${combined ? 'a row per SKU, Yangon and Mandalay added together' : byCity ? 'a row per SKU per region' : 'a row per SKU'}`}
+                  >
+                    {rows.length === source.length ? rows.length : `${rows.length} of ${source.length}`}{' '}
+                    {combined || !byCity ? 'SKUs' : 'rows'}
+                  </span>
+                  {filtersActive && (
+                    <button type="button" className="link-button op-clear" onClick={clearFilters}>
+                      Clear filters
+                    </button>
+                  )}
+                </span>
+              }
               empty={
                 <>
                   No SKUs match the current filters.{' '}
@@ -759,6 +762,7 @@ function PlanTable({
   onToggle,
   skuButtons,
   empty,
+  count,
   actuals,
 }: {
   actuals: LedgerActuals | null // the Sold cells that take actual sales (Weeks view with Detail on a saved plan)
@@ -775,6 +779,7 @@ function PlanTable({
   onToggle: (key: string) => void
   skuButtons: Map<string, HTMLButtonElement>
   empty: ReactNode
+  count: ReactNode // beside "SKU" in the header: how many rows the filters leave, and Clear filters
 }) {
   const actualMonths = plan.actual_months
   const forecastMonths = plan.forecast_months
@@ -834,7 +839,10 @@ function PlanTable({
         <thead>
           <tr>
             <th rowSpan={headRows} scope="col" className="op-sku op-sku-head">
-              SKU
+              <span className="op-sku-head-row">
+                SKU
+                {count}
+              </span>
             </th>
             <th rowSpan={headRows} scope="col">
               Principal
