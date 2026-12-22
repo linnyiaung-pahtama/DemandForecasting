@@ -400,14 +400,19 @@ p {
 
 @media (min-width: 721px) {
   /* On a short window the links scroll, so the theme switch and Collapse stay at the bottom. The nav reaches into
-     the rail's left padding to keep the active link's edge bar in view. */
+     the rail's left padding to keep the active link's edge bar in view. No scrollbar is drawn: the wheel, a
+     trackpad and Tab still scroll it. */
   .sidebar nav {
     flex: 1 1 auto;
     min-height: 0;
     margin-left: -12px;
     padding-left: 12px;
     overflow-y: auto;
-    scrollbar-width: thin;
+    scrollbar-width: none;
+  }
+
+  .sidebar nav::-webkit-scrollbar {
+    display: none;
   }
 }
 
