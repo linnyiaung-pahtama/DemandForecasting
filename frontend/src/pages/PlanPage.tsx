@@ -140,44 +140,6 @@ function saveUnit(unit: QtyUnit) {
   }
 }
 
-// Summary (one row per SKU) or Detail (a row per stock figure under each SKU) in the order plan; Detail at first.
-const STOCK_ROWS_KEY = 'plan.stockRows'
-
-function loadDetail(): boolean {
-  try {
-    return localStorage.getItem(STOCK_ROWS_KEY) !== 'summary'
-  } catch {
-    return true
-  }
-}
-
-function saveDetail(detail: boolean) {
-  try {
-    localStorage.setItem(STOCK_ROWS_KEY, detail ? 'detail' : 'summary')
-  } catch {
-    // Storage blocked (private window): the choice just lasts until the page is left.
-  }
-}
-
-/** Summary | Detail: one row per SKU, or a row per stock figure (opening, order, in transit, commit, order lands, sold, closing). */
-function StockRowsSwitch({ detail, onChange }: { detail: boolean; onChange: (detail: boolean) => void }) {
-  return (
-    <div className="segmented" role="group" aria-label="Stock rows">
-      <button type="button" aria-pressed={!detail} onClick={() => onChange(false)} title="One row per SKU: orders and closing stock">
-        Summary
-      </button>
-      <button
-        type="button"
-        aria-pressed={detail}
-        onClick={() => onChange(true)}
-        title="A row per figure under each SKU: opening, order, in transit, commit, order lands, sold and closing stock"
-      >
-        Detail
-      </button>
-    </div>
-  )
-}
-
 // The run layout loads the run and is keyed by run id, so switching runs starts this page afresh.
 export default function PlanPage() {
   const { run, setRun } = useRun()
@@ -200,11 +162,9 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
     setShownState(next)
     saveColumns(next)
   }
-  const [detail, setDetailState] = useState(loadDetail)
-  function setDetail(next: boolean) {
-    setDetailState(next)
-    saveDetail(next)
-  }
+  // The order plan always shows a row per stock figure under each SKU (opening, order, in transit, commit, order lands,
+  // sold, closing, DOH); the Summary view of one row per SKU was dropped.
+  const detail = mode === 'plan'
   const [unit, setUnitState] = useState(loadUnit)
   function setUnit(next: QtyUnit) {
     setUnitState(next)
@@ -415,7 +375,6 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
           <div className="op-filter-row">
             <ModeSwitch mode={mode} onChange={setMode} />
             {mode === 'plan' && <ColumnSwitch view={columns} onChange={setColumns} />}
-            {mode === 'plan' && <StockRowsSwitch detail={detail} onChange={setDetail} />}
             <UnitSwitch unit={unit} onChange={setUnit} />
             <InfoButton mode={mode} />
             <ColumnsMenu shown={shown} mode={mode} onChange={setShown} />
@@ -479,13 +438,13 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
               mode={mode}
               weeks={mode === 'plan' && columns === 'weeks'}
               stock={mode === 'plan'}
-              detail={mode === 'plan' && detail}
+              detail={detail}
               byCity={byCity}
               shown={shown}
               unit={unit}
               selected={selected && shownKey(selected)}
               onToggle={toggleRow}
-              actuals={mode === 'plan' && columns === 'weeks' && detail ? ledgerActuals : null}
+              actuals={detail && columns === 'weeks' ? ledgerActuals : null}
               skuButtons={skuButtons.current}
               empty={
                 <>
