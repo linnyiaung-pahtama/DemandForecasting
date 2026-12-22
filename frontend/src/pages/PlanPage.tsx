@@ -9,6 +9,7 @@ import SkuDetail from '../components/SkuDetail'
 import StatusChip from '../components/StatusChip'
 import QtyText from '../components/QtyText'
 import UnitSwitch from '../components/UnitSwitch'
+import VersionSwitch from '../components/VersionSwitch'
 import ActualCell from '../components/ActualCell'
 import { saveActuals, saveEdits } from '../api'
 import {
@@ -88,7 +89,7 @@ import { daysOfHolding, periodLedger, roundLedger } from '../lib/ledger'
 import { qtyFor, readUnit, UNIT_KEY, type Qty, type QtyUnit } from '../lib/units'
 import { usePlanMode } from '../lib/usePlanMode'
 import { usePopover } from '../lib/usePopover'
-import type { City, HoldingPlan, MonthPlan, OrderLine, RunRecord, SkuResult } from '../types'
+import type { City, HoldingPlan, MonthPlan, OrderLine, PlanVersion, RunRecord, SkuResult } from '../types'
 import '../styles/plan.css'
 
 const REGIONS: { city: City | null; label: string }[] = [
@@ -142,11 +143,30 @@ function saveUnit(unit: QtyUnit) {
 
 // The run layout loads the run and is keyed by run id, so switching runs starts this page afresh.
 export default function PlanPage() {
-  const { run, setRun } = useRun()
-  return <PlanView run={run} setRun={setRun} />
+  const { run, setRun, showVersion } = useRun()
+  return <PlanView run={run} setRun={setRun} showVersion={(v) => void showVersion(v)} />
 }
 
-function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) => void }) {
+/** The version switch in a toolbar row of its own; nothing when the plan has only one version. */
+function VersionRow({ run, onShow }: { run: RunRecord; onShow: (version: PlanVersion) => void }) {
+  const hasTwo = (run.actuals?.length ?? 0) > 0 || (run.submitted_at != null && (run.edit_count ?? 0) > 0)
+  if (!hasTwo) return null
+  return (
+    <div className="op-filter-row">
+      <VersionSwitch run={run} onShow={onShow} />
+    </div>
+  )
+}
+
+function PlanView({
+  run,
+  setRun,
+  showVersion,
+}: {
+  run: RunRecord
+  setRun: (run: RunRecord) => void
+  showVersion: (version: PlanVersion) => void
+}) {
   const [pickedSuppliers, setPickedSuppliers] = useState<string[]>([]) // empty = every principal
   const [pickedSkus, setPickedSkus] = useState<string[]>([]) // SAP codes; empty = every SKU
   const [zeroForecastOnly, setZeroForecastOnly] = useState(false)
@@ -389,6 +409,8 @@ function PlanView({ run, setRun }: { run: RunRecord; setRun: (run: RunRecord) =>
               </button>
             )}
           </div>
+          {/* Only the order plan differs between the versions, so the switch shows in Order plan mode only. */}
+          {mode === 'plan' && <VersionRow run={run} onShow={showVersion} />}
           <div className="op-filter-row">
             <PrincipalFilter
               principals={suppliers}

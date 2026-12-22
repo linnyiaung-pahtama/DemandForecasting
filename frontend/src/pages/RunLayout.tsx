@@ -130,7 +130,6 @@ function RunView({ runId }: { runId: number }) {
         onRecalculate={onRecalculate}
         onSubmit={onSubmit}
         onSave={() => void onSave()}
-        onShowVersion={(v) => void showVersion(v)}
       />
       <main className="run-page">
         {error && (

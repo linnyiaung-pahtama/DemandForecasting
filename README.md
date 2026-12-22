@@ -347,7 +347,8 @@ A submitted plan can't be recalculated or have its commits changed, but its orde
 open a SKU on the order plan, then its **12 months** tab, change any order's cartons and save. The plan as submitted
 is kept unchanged; the edits make the **updated order plan**, which the plan page, Principal summary, Excel export,
 Command Center and new POs use. Later orders aren't worked out again; the stock after an edited order follows it.
-Once a plan has edits, a switch under its title shows either version, and its **Edits** tab lists every change (when,
+Once a plan has edits, a switch under the plan table's toolbar (and on Principal summary), in Order plan mode only,
+shows either version, and its **Edits** tab lists every change (when,
 the order, its quantity as submitted, before and after, and whether it is below the MOQ). Setting an order back to
 its submitted quantity removes that edit. Edits are kept in the `plan_edits` and `plan_edit_log` tables.
 
@@ -369,7 +370,7 @@ under **Actual sales**, also for rows the ledger doesn't draw (holding not set).
   "110 → 96"; in the SKU's **12 months** tab **Use new quantity** turns it into an order edit, which POs then use.
 - Plans worked out before orders kept the whole buffer (their orders have no breakdown) don't take actuals, since
   today's formula would change their orders anyway: recalculate a draft first, or make a new plan.
-- **Draft plans with actuals** get a header switch, **Forecast only** / **With actual sales · N weeks**, to see the
+- **Draft plans with actuals** get the same switch, **Forecast only** / **With actual sales · N weeks**, to see the
   plan worked out from the forecast alone and back. Actuals can't be typed, and the plan can't be submitted, while
   Forecast only is shown.
 - Submitting a draft that has actuals records its orders as shown. Recalculating a plan or replacing its files removes

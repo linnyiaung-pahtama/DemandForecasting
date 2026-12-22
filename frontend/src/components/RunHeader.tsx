@@ -5,7 +5,7 @@ import { fmtDate, fmtDayMonth, fmtTime, isLegacyRun } from '../lib/format'
 import { hasOrderPlan, modeQuery, type PlanMode } from '../lib/mode'
 import { nameList } from '../lib/principalSummary'
 import { runFiles, runWarnings } from '../lib/runInfo'
-import type { PlanVersion, RunRecord } from '../types'
+import type { RunRecord } from '../types'
 import CreatePosDialog from './CreatePosDialog'
 import Icon from './Icon'
 import '../styles/edits.css'
@@ -30,7 +30,6 @@ interface Props {
   onRecalculate: () => void
   onSubmit: () => void
   onSave: () => void
-  onShowVersion: (version: PlanVersion) => void
 }
 
 /**
@@ -47,19 +46,12 @@ export default function RunHeader({
   onRecalculate,
   onSubmit,
   onSave,
-  onShowVersion,
 }: Props) {
   const edits = run.edit_count ?? 0
   const logged = run.edit_log?.length ?? 0
-  // Row-weeks with actual sales: on a submitted plan they work later orders out again, so both versions can be shown.
+  // Order edits or actual sales: the plan has a second version (the switch is on the Plan and Principal summary tabs).
   const actualCount = run.actuals?.length ?? 0
   const changed = edits > 0 || actualCount > 0
-  const changes = [
-    edits > 0 ? `${edits} ${edits === 1 ? 'edit' : 'edits'}` : null,
-    actualCount > 0 ? `${actualCount} ${actualCount === 1 ? 'week' : 'weeks'} of actual sales` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
   const showingOriginal = changed && run.version === 'original'
   const [showFiles, setShowFiles] = useState(false)
   // Submit asks once more first: a submitted plan can't be recalculated or have its commits changed.
@@ -150,46 +142,6 @@ export default function RunHeader({
                   </li>
                 ))}
               </ul>
-            )}
-            {submitted && changed && (
-              <div className="segmented run-version" role="group" aria-label="Which plan">
-                <button
-                  type="button"
-                  aria-pressed={run.version === 'original'}
-                  title="The plan exactly as it was submitted"
-                  onClick={() => onShowVersion('original')}
-                >
-                  Submitted plan
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={run.version !== 'original'}
-                  title="The submitted plan with the orders changed since, by edits or actual sales"
-                  onClick={() => onShowVersion('updated')}
-                >
-                  Updated order plan · {changes}
-                </button>
-              </div>
-            )}
-            {!submitted && actualCount > 0 && (
-              <div className="segmented run-version" role="group" aria-label="Which plan">
-                <button
-                  type="button"
-                  aria-pressed={run.version === 'original'}
-                  title="The plan worked out from the forecast alone, as if no actual sales had been typed"
-                  onClick={() => onShowVersion('original')}
-                >
-                  Forecast only
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={run.version !== 'original'}
-                  title="The plan with the actual sales typed in: stock follows them and later orders are worked out again"
-                  onClick={() => onShowVersion('updated')}
-                >
-                  With actual sales · {actualCount} {actualCount === 1 ? 'week' : 'weeks'}
-                </button>
-              </div>
             )}
             {!submitted && heldBy !== null && (
               <div className="muted">

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { errorText, getSupplierSummary } from '../api'
 import Icon from '../components/Icon'
 import ModeSwitch from '../components/ModeSwitch'
+import VersionSwitch from '../components/VersionSwitch'
 import { cityLabel, fmtDate, fmtDayMonth, fmtQty } from '../lib/format'
 import { hasOrderPlan, poLines, rowKey, skuView, summaryView, type PlanMode } from '../lib/mode'
 import {
@@ -33,7 +34,7 @@ const FIRST_LINES = 10
 
 // The run layout loads the run and is keyed by run id, so switching runs starts this page afresh.
 export default function SupplierPage() {
-  const { runId, run, version } = useRun()
+  const { runId, run, version, showVersion } = useRun()
   const [summary, setSummary] = useState<SupplierSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
@@ -92,6 +93,12 @@ export default function SupplierPage() {
         <ModeSwitch mode={mode} onChange={setMode} />
         <span className="muted">Largest purchase order first</span>
       </div>
+      {/* Only the order plan differs between the versions, so the switch shows in Order plan mode only. */}
+      {mode === 'plan' && ((run.actuals?.length ?? 0) > 0 || (run.submitted_at != null && (run.edit_count ?? 0) > 0)) && (
+        <div className="ps-toolbar">
+          <VersionSwitch run={run} onShow={(v) => void showVersion(v)} />
+        </div>
+      )}
 
       {error && (
         <div className="alert error" role="alert">
