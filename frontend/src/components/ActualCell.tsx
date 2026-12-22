@@ -52,6 +52,16 @@ function useSavedFlash(): [boolean, () => void, () => void] {
   return [saved, show, hide]
 }
 
+/** Under a box holding an actual: says so, with the week's forecast to compare. */
+function ActualTag({ forecast }: { forecast: number }) {
+  return (
+    <span className="ac-tag" title={`Actual typed; the forecast for this week was ${fmtQty(forecast)} ctn`}>
+      <span>actual</span>
+      <span className="ac-tag-fcst">fcst {fmtQty(forecast)}</span>
+    </span>
+  )
+}
+
 function Status({ busy, saved }: { busy: boolean; saved: boolean }) {
   if (!busy && !saved) return null
   return (
@@ -156,7 +166,7 @@ function OneRegion({ label, region, onSave }: { label: string; region: ActualReg
         onKeyDown={onKeyDown}
         onBlur={() => void commit(false)}
       />
-      {region.value !== null && !busy && !saved && <span className="ac-tag">actual</span>}
+      {region.value !== null && !busy && !saved && <ActualTag forecast={region.forecast} />}
       <Status busy={busy} saved={saved} />
       {error && (
         <span className="ac-error" role="alert">
@@ -242,7 +252,7 @@ function BothRegions({ label, regions, onSave }: { label: string; regions: Actua
       >
         {fmtQty(total)}
       </button>
-      {anyActual && !saved && <span className="ac-tag">actual</span>}
+      {anyActual && !saved && <ActualTag forecast={regions.reduce((s, r) => s + r.forecast, 0)} />}
       {!open && <Status busy={false} saved={saved} />}
       {open && (
         <span

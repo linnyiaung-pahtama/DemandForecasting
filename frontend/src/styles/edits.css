@@ -204,10 +204,20 @@
   cursor: pointer;
 }
 
+/* Two short lines so it fits the week column: "actual" over the week's forecast. */
 .ac-tag {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
   font-size: 10px;
   line-height: 1;
   color: var(--violet);
+  white-space: nowrap;
+}
+
+.ac-tag-fcst {
+  color: var(--muted);
 }
 
 .ac-error {

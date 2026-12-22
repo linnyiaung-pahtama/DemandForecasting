@@ -24,6 +24,7 @@ describe('ActualCell, one region', () => {
     render(<ActualCell label="Dec W1" regions={ygn(38)} onSave={onSave} />)
     expect(box().value).toBe('38')
     expect(screen.getByText('actual')).toBeTruthy()
+    expect(screen.getByText('fcst 55')).toBeTruthy()
     fireEvent.change(box(), { target: { value: '' } })
     fireEvent.blur(box())
     await waitFor(() => expect(onSave).toHaveBeenCalledWith([{ city: 'YGN', cartons: null }]))
@@ -128,5 +129,19 @@ describe('ActualCell, both regions', () => {
       ]),
     )
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Saved/))
+  })
+
+  it('shows the two regions’ forecast beside an actual', () => {
+    render(
+      <ActualCell
+        label="Dec W1"
+        regions={[
+          { city: 'YGN', label: 'Yangon', value: 10, forecast: 12 },
+          { city: 'MDY', label: 'Mandalay', value: null, forecast: 8 },
+        ]}
+        onSave={vi.fn(async () => {})}
+      />,
+    )
+    expect(screen.getByText('fcst 20')).toBeTruthy()
   })
 })
