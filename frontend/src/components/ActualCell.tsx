@@ -18,14 +18,13 @@ const text = (v: number | null) => (v === null ? '' : String(v))
 
 /**
  * A week's actual sales in cartons, typed where the plan shows what the week sells. One region: the cell is an input
- * (Enter or leaving it saves a change, Escape puts the saved value back). Both regions: a button showing the total
- * that opens a small form with a field per region, saved together.
+ * (Enter or leaving it saves a change, Escape puts the saved value back). Both regions: the total, read-only.
  */
 export default function ActualCell({ label, regions, onSave }: Props) {
   return regions.length === 1 ? (
     <OneRegion label={label} region={regions[0]} onSave={onSave} />
   ) : (
-    <BothRegions label={label} regions={regions} onSave={onSave} />
+    <BothRegions label={label} regions={regions} />
   )
 }
 
@@ -167,135 +166,20 @@ function OneRegion({ label, region, onSave }: { label: string; region: ActualReg
   )
 }
 
-function BothRegions({ label, regions, onSave }: { label: string; regions: ActualRegion[]; onSave: Props['onSave'] }) {
-  const [open, setOpen] = useState(false)
-  const [typed, setTyped] = useState(() => regions.map((r) => text(r.value)))
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [saved, showSaved, hideSaved] = useSavedFlash()
-  const first = useRef<HTMLInputElement>(null)
-  // Per field, the forecast filled in on focus while it is untouched: it isn't saved (Tab passes through fields).
-  const filled = useRef<(string | null)[]>(regions.map(() => null))
+/**
+ * A row adding Yangon and Mandalay together: actuals are kept per region, so it can't take one. It shows the week's
+ * total (each region's actual, or its forecast without one), read-only, and says where to type them.
+ */
+function BothRegions({ label, regions }: { label: string; regions: ActualRegion[] }) {
   const anyActual = regions.some((r) => r.value !== null)
   const total = regions.reduce((s, r) => s + (r.value ?? r.forecast), 0)
-
-  useEffect(() => {
-    if (open) first.current?.focus()
-  }, [open])
-
-  function show() {
-    setTyped(regions.map((r) => text(r.value)))
-    filled.current = regions.map(() => null)
-    setError(null)
-    hideSaved()
-    setOpen(true)
-  }
-
-  function fillOnFocus(i: number, el: HTMLInputElement) {
-    if (regions[i].value === null && typed[i] === '') {
-      const f = forecastText(regions[i].forecast)
-      filled.current[i] = f
-      const next = [...typed]
-      next[i] = f
-      setTyped(next)
-      requestAnimationFrame(() => el.select())
-    } else {
-      el.select()
-    }
-  }
-
-  async function save() {
-    if (busy) return
-    const parsed = typed.map((t, i) => (filled.current[i] !== null && t === filled.current[i] ? regions[i].value : parseActual(t)))
-    if (parsed.includes('invalid')) {
-      setError(BAD)
-      return
-    }
-    const changes = regions.flatMap((r, i) =>
-      parsed[i] === r.value ? [] : [{ city: r.city, cartons: parsed[i] as number | null }],
-    )
-    if (changes.length === 0) {
-      setOpen(false)
-      return
-    }
-    setBusy(true)
-    try {
-      await onSave(changes)
-      setOpen(false)
-      showSaved()
-    } catch (e) {
-      setError(errorText(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
-    <span className="ac" onClick={(e) => e.stopPropagation()}>
-      <button
-        type="button"
-        className={`ac-button${anyActual ? ' ac-has' : ''}${saved ? ' ac-saved' : ''}`}
-        aria-label={`Actual sales in ${label}, Yangon and Mandalay`}
-        aria-expanded={open}
-        title="Actual sales are kept per region: click to type Yangon and Mandalay"
-        onClick={() => (open ? setOpen(false) : show())}
-      >
-        {fmtQty(total)}
-      </button>
-      {anyActual && !saved && <span className="ac-tag">actual</span>}
-      {!open && <Status busy={false} saved={saved} />}
-      {open && (
-        <span
-          className="ac-form"
-          role="group"
-          aria-label={`Actual sales in ${label}`}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault()
-              e.stopPropagation()
-              setOpen(false)
-            } else if (e.key === 'Enter') {
-              e.preventDefault()
-              void save()
-            }
-          }}
-        >
-          {regions.map((r, i) => (
-            <label key={r.city} className="ac-field">
-              <span>{r.label}</span>
-              <input
-                ref={i === 0 ? first : undefined}
-                type="text"
-                inputMode="decimal"
-                className="ac-input"
-                aria-label={r.label}
-                placeholder={fmtQty(r.forecast)}
-                value={typed[i]}
-                onFocus={(e) => fillOnFocus(i, e.currentTarget)}
-                onChange={(e) => {
-                  filled.current[i] = null
-                  const next = [...typed]
-                  next[i] = e.target.value
-                  setTyped(next)
-                }}
-              />
-            </label>
-          ))}
-          {error && (
-            <span className="ac-error" role="alert">
-              {error}
-            </span>
-          )}
-          <span className="ac-form-actions">
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
-              {busy ? 'Saving…' : 'Save'}
-            </button>
-            <button type="button" className="btn" onClick={() => setOpen(false)}>
-              Cancel
-            </button>
-          </span>
-        </span>
-      )}
+    <span
+      className="ac ac-readonly"
+      title={`${label}: ${regions.map((r) => `${r.label} ${fmtQty(r.value ?? r.forecast)}${r.value !== null ? ' (actual)' : ''}`).join(' + ')}. Actual sales are kept per region: pick Yangon or Mandalay to type them.`}
+    >
+      <span className="ac-total">{fmtQty(total)}</span>
+      {anyActual && <span className="ac-tag">actual</span>}
     </span>
   )
 }

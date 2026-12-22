@@ -105,28 +105,23 @@ describe('ActualCell, one region', () => {
 })
 
 describe('ActualCell, both regions', () => {
-  it('opens a form with a field per region and saves both in one call', async () => {
-    const onSave = vi.fn(async () => {})
-    render(
-      <ActualCell
-        label="Dec W1"
-        regions={[
-          { city: 'YGN', label: 'Yangon', value: 10, forecast: 12 },
-          { city: 'MDY', label: 'Mandalay', value: null, forecast: 8 },
-        ]}
-        onSave={onSave}
-      />,
-    )
-    fireEvent.click(screen.getByRole('button', { name: /Dec W1/ }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Yangon' }), { target: { value: '11' } })
-    fireEvent.change(screen.getByRole('textbox', { name: 'Mandalay' }), { target: { value: '7' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(onSave).toHaveBeenCalledWith([
-        { city: 'YGN', cartons: 11 },
-        { city: 'MDY', cartons: 7 },
-      ]),
-    )
-    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Saved/))
+  const both = (y: number | null, m: number | null) => [
+    { city: 'YGN' as const, label: 'Yangon', value: y, forecast: 12 },
+    { city: 'MDY' as const, label: 'Mandalay', value: m, forecast: 8 },
+  ]
+
+  it('shows the total, read-only, and says where to type actuals', () => {
+    render(<ActualCell label="Dec W1" regions={both(10, null)} onSave={vi.fn(async () => {})} />)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+    const total = screen.getByText('18') // Yangon's actual 10 + Mandalay's forecast 8
+    expect(total.closest('[title]')!.getAttribute('title')).toMatch(/Yangon or Mandalay/)
+    expect(screen.getByText('actual')).toBeTruthy()
+  })
+
+  it('shows the forecast total with no actual tag when neither region has an actual', () => {
+    render(<ActualCell label="Dec W1" regions={both(null, null)} onSave={vi.fn(async () => {})} />)
+    expect(screen.getByText('20')).toBeTruthy()
+    expect(screen.queryByText('actual')).toBeNull()
   })
 })

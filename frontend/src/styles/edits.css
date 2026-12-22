@@ -190,18 +190,13 @@
   border-color: var(--danger);
 }
 
-.ac-button {
-  min-width: 64px;
-  height: 26px;
-  padding: 0 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  color: inherit;
-  font: inherit;
+/* A row adding both regions: the week's total as plain text, no box (actuals are typed per region). */
+.ac-readonly {
+  cursor: help;
+}
+
+.ac-total {
   font-variant-numeric: tabular-nums;
-  text-align: right;
-  cursor: pointer;
 }
 
 .ac-tag {
@@ -217,34 +212,6 @@
   color: var(--danger);
   text-align: right;
   white-space: normal;
-}
-
-/* Inside the cell, not popped out of it: the plan table's scroll area would clip it. The row grows while it's open. */
-.ac-form {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 170px;
-  margin-top: 4px;
-  padding: 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  text-align: left;
-  white-space: normal;
-}
-
-.ac-field {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-}
-
-.ac-form-actions {
-  display: flex;
-  gap: 6px;
 }
 
 .op-led-recalc {

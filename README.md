@@ -356,8 +356,9 @@ its submitted quantity removes that edit. Edits are kept in the `plan_edits` and
 A **saved** plan (draft or submitted) can be kept up to date with what SKUs really sold. On the plan page, in the
 order plan with **Weeks** on (the order plan always shows a row per stock figure under each SKU), each started week's
 **Sold** cell is a field: type the cartons sold that
-week and press Enter (or leave the cell); empty it to remove the actual. A row adding both regions together opens a
-small form with a Yangon and a Mandalay field, since actuals are kept per region. The SKU detail lists the same weeks
+week and press Enter (or leave the cell); empty it to remove the actual. A row adding both regions together only shows
+the week's total, read-only: actuals are kept per region, so pick **Yangon** or **Mandalay** to type them. The SKU
+detail lists the same weeks
 under **Actual sales**, also for rows the ledger doesn't draw (holding not set).
 
 - A week with an actual sells that number (on its last day) instead of the forecast, so the stock after it and the
