@@ -26,21 +26,21 @@ describe('VersionSwitch', () => {
     expect(group.textContent).toMatch(/1 week of actual sales/)
   })
 
-  it('lets a draft with actual sales be seen on its forecast only, and back', () => {
+  it('lets a draft with actual sales be seen as saved (forecast only) or edited, and back', () => {
     const onShow = vi.fn()
     const actuals = [
       { sap_code: '1', city: 'YGN' as const, week: '2026-12-15', cartons: 3 },
       { sap_code: '1', city: 'YGN' as const, week: '2026-12-22', cartons: 4 },
     ]
     render(<VersionSwitch run={plan({ version: 'updated', actuals })} onShow={onShow} />)
-    const withActuals = screen.getByRole('button', { name: /With actual sales · 2 weeks/ })
+    const withActuals = screen.getByRole('button', { name: /Edited plan · 2 weeks of actual sales/ })
     expect(withActuals.getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'Forecast only' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Saved plan' }))
     expect(onShow).toHaveBeenCalledWith('original')
     cleanup()
     render(<VersionSwitch run={plan({ version: 'original', actuals })} onShow={onShow} />)
-    expect(screen.getByRole('button', { name: 'Forecast only' }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: /With actual sales/ }))
+    expect(screen.getByRole('button', { name: 'Saved plan' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: /Edited plan/ }))
     expect(onShow).toHaveBeenCalledWith('updated')
   })
 

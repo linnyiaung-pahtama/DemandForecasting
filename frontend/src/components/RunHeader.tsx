@@ -217,7 +217,7 @@ export default function RunHeader({
                       heldBy !== null
                         ? `Plan #${heldBy} is already submitted for this plan date.`
                         : showingOriginal
-                          ? 'The plan is submitted with its actual sales: switch to “With actual sales” first.'
+                          ? 'The plan is submitted with its actual sales: switch to “Edited plan” first.'
                           : undefined
                     }
                   >

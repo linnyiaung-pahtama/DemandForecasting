@@ -2,8 +2,8 @@ import type { PlanVersion, RunRecord } from '../types'
 
 /**
  * Which version of the order plan is shown, for a plan whose orders changed after it was made: a submitted plan with
- * order edits or actual sales (Submitted plan / Updated order plan), or a draft with actual sales (Forecast only / With
- * actual sales). Only the order plan differs between them, so it is shown in Order plan mode only. Nothing otherwise.
+ * order edits or actual sales (Submitted plan / Updated order plan), or a draft with actual sales (Saved plan / Edited
+ * plan). Only the order plan differs between them, so it is shown in Order plan mode only. Nothing otherwise.
  */
 export default function VersionSwitch({ run, onShow }: { run: RunRecord; onShow: (version: PlanVersion) => void }) {
   const edits = run.edit_count ?? 0
@@ -39,18 +39,18 @@ export default function VersionSwitch({ run, onShow }: { run: RunRecord; onShow:
       <button
         type="button"
         aria-pressed={original}
-        title="The plan worked out from the forecast alone, as if no actual sales had been typed"
+        title="The plan as it was saved: worked out from the forecast alone, without the actual sales typed since"
         onClick={() => onShow('original')}
       >
-        Forecast only
+        Saved plan
       </button>
       <button
         type="button"
         aria-pressed={!original}
-        title="The plan with the actual sales typed in: stock follows them and later orders are worked out again"
+        title="The saved plan with the actual sales typed in: stock follows them and later orders are worked out again"
         onClick={() => onShow('updated')}
       >
-        With actual sales · {weeks}
+        Edited plan · {weeks} of actual sales
       </button>
     </div>
   )
