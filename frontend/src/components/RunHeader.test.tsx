@@ -26,7 +26,10 @@ function plan(over: Partial<RunRecord>): RunRecord {
   } as unknown as RunRecord
 }
 
-function show(run: RunRecord, handlers: { onSave?: () => void; onSubmit?: () => void } = {}) {
+function show(
+  run: RunRecord,
+  handlers: { onSave?: () => void; onSubmit?: () => void; onShowVersion?: (v: 'original' | 'updated') => void } = {},
+) {
   render(
     <MemoryRouter>
       <RunHeader
@@ -39,7 +42,7 @@ function show(run: RunRecord, handlers: { onSave?: () => void; onSubmit?: () => 
         onRecalculate={() => {}}
         onSubmit={handlers.onSubmit ?? (() => {})}
         onSave={handlers.onSave ?? (() => {})}
-        onShowVersion={() => {}}
+        onShowVersion={handlers.onShowVersion ?? (() => {})}
       />
     </MemoryRouter>,
   )
@@ -61,6 +64,32 @@ describe('RunHeader version switch', () => {
     const group = screen.getByRole('group', { name: 'Which plan' })
     expect(group.textContent).toMatch(/Submitted plan/)
     expect(group.textContent).toMatch(/1 week of actual sales/)
+  })
+
+  it('lets a draft with actual sales be seen on its forecast only, and back', () => {
+    const onShowVersion = vi.fn()
+    const actuals = [
+      { sap_code: '1', city: 'YGN' as const, week: '2026-12-15', cartons: 3 },
+      { sap_code: '1', city: 'YGN' as const, week: '2026-12-22', cartons: 4 },
+    ]
+    show(plan({ saved_at: '2026-12-16T10:00:00', version: 'updated', actuals }), { onShowVersion })
+    const group = screen.getByRole('group', { name: 'Which plan' })
+    const forecast = screen.getByRole('button', { name: 'Forecast only' })
+    const withActuals = screen.getByRole('button', { name: /With actual sales · 2 weeks/ })
+    expect(group.contains(forecast) && group.contains(withActuals)).toBe(true)
+    expect(withActuals.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(forecast)
+    expect(onShowVersion).toHaveBeenCalledWith('original')
+    cleanup()
+    show(plan({ saved_at: '2026-12-16T10:00:00', version: 'original', actuals }), { onShowVersion })
+    expect(screen.getByRole('button', { name: 'Forecast only' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: /With actual sales/ }))
+    expect(onShowVersion).toHaveBeenCalledWith('updated')
+  })
+
+  it('shows no switch on a draft without actual sales', () => {
+    show(plan({ saved_at: '2026-12-16T10:00:00', version: 'original', actuals: [] }))
+    expect(screen.queryByRole('group', { name: 'Which plan' })).toBeNull()
   })
 })
 

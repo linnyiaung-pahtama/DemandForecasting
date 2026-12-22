@@ -367,6 +367,9 @@ under **Actual sales**, also for rows the ledger doesn't draw (holding not set).
   "110 → 96"; in the SKU's **12 months** tab **Use new quantity** turns it into an order edit, which POs then use.
 - Plans worked out before orders kept the whole buffer (their orders have no breakdown) don't take actuals, since
   today's formula would change their orders anyway: recalculate a draft first, or make a new plan.
+- **Draft plans with actuals** get a header switch, **Forecast only** / **With actual sales · N weeks**, to see the
+  plan worked out from the forecast alone and back. Actuals can't be typed, and the plan can't be submitted, while
+  Forecast only is shown.
 - Submitting a draft that has actuals records its orders as shown. Recalculating a plan or replacing its files removes
   actuals that no longer fit (a row or week gone, or more than the stock), each with an audit line.
 - Every change is in the audit log ("Actual sales entered"). Actuals are kept in the `week_actuals` table; the stored

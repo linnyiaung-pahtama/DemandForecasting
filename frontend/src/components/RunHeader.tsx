@@ -171,6 +171,26 @@ export default function RunHeader({
                 </button>
               </div>
             )}
+            {!submitted && actualCount > 0 && (
+              <div className="segmented run-version" role="group" aria-label="Which plan">
+                <button
+                  type="button"
+                  aria-pressed={run.version === 'original'}
+                  title="The plan worked out from the forecast alone, as if no actual sales had been typed"
+                  onClick={() => onShowVersion('original')}
+                >
+                  Forecast only
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={run.version !== 'original'}
+                  title="The plan with the actual sales typed in: stock follows them and later orders are worked out again"
+                  onClick={() => onShowVersion('updated')}
+                >
+                  With actual sales · {actualCount} {actualCount === 1 ? 'week' : 'weeks'}
+                </button>
+              </div>
+            )}
             {!submitted && heldBy !== null && (
               <div className="muted">
                 <Link to={`/runs/${heldBy}`}>Plan #{heldBy}</Link> is already submitted for this plan date, so this
@@ -240,8 +260,14 @@ export default function RunHeader({
                     type="button"
                     className="large"
                     onClick={() => setConfirming(true)}
-                    disabled={busy || submitting || heldBy !== null}
-                    title={heldBy !== null ? `Plan #${heldBy} is already submitted for this plan date.` : undefined}
+                    disabled={busy || submitting || heldBy !== null || showingOriginal}
+                    title={
+                      heldBy !== null
+                        ? `Plan #${heldBy} is already submitted for this plan date.`
+                        : showingOriginal
+                          ? 'The plan is submitted with its actual sales: switch to “With actual sales” first.'
+                          : undefined
+                    }
                   >
                     <Icon name="check" />
                     {submitting ? 'Submitting…' : 'Submit'}
