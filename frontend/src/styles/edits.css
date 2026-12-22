@@ -199,6 +199,49 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Under the box while it's being changed: Save (the main one) and ✕ (Cancel), together as wide as the box, so they
+   never reach under the table's sticky first columns. */
+.ac-actions {
+  display: flex;
+  gap: 4px;
+  width: 64px;
+}
+
+.ac-save,
+.ac-cancel {
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ac-save {
+  flex: 1 1 auto;
+  border-color: var(--violet);
+  background: var(--violet);
+  color: #fff;
+  font-weight: 600;
+}
+
+.ac-save:hover {
+  filter: brightness(1.1);
+}
+
+.ac-cancel {
+  flex: 0 0 20px;
+  color: var(--muted);
+}
+
+.ac-cancel:hover {
+  border-color: var(--violet);
+}
+
 .ac-tag {
   font-size: 10px;
   line-height: 1;

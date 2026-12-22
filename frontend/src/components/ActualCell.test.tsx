@@ -8,6 +8,56 @@ afterEach(cleanup)
 const ygn = (value: number | null) => [{ city: 'YGN' as const, label: 'Yangon', value, forecast: 55 }]
 const box = () => screen.getByRole('textbox', { name: /Dec W1/ }) as HTMLInputElement
 
+describe('ActualCell, Save and Cancel buttons', () => {
+  const save = () => screen.queryByRole('button', { name: /^Save/ })
+  const cancel = () => screen.queryByRole('button', { name: /^Cancel/ })
+
+  it('shows no buttons until the box is being changed', () => {
+    render(<ActualCell label="Dec W1" regions={ygn(38)} onSave={vi.fn(async () => {})} />)
+    expect(save()).toBeNull()
+    fireEvent.focus(box())
+    expect(save()).toBeNull() // focused, still the saved value: nothing to save
+    fireEvent.change(box(), { target: { value: '40' } })
+    expect(save()).toBeTruthy()
+    expect(cancel()).toBeTruthy()
+  })
+
+  it('saves the typed cartons once with Save, then hides the buttons', async () => {
+    const onSave = vi.fn(async () => {})
+    const { rerender } = render(<ActualCell label="Dec W1" regions={ygn(null)} onSave={onSave} />)
+    fireEvent.focus(box())
+    fireEvent.change(box(), { target: { value: '30' } })
+    fireEvent.mouseDown(save()!)
+    fireEvent.click(save()!)
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith([{ city: 'YGN', cartons: 30 }]))
+    expect(onSave).toHaveBeenCalledTimes(1)
+    rerender(<ActualCell label="Dec W1" regions={ygn(30)} onSave={onSave} />)
+    await waitFor(() => expect(save()).toBeNull())
+    expect(screen.getByRole('status').textContent).toMatch(/Saved/)
+  })
+
+  it('offers Save on the forecast filled in on focus, saving it as the actual', async () => {
+    const onSave = vi.fn(async () => {})
+    render(<ActualCell label="Dec W1" regions={ygn(null)} onSave={onSave} />)
+    fireEvent.focus(box())
+    expect(box().value).toBe('55')
+    fireEvent.click(save()!)
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith([{ city: 'YGN', cartons: 55 }]))
+  })
+
+  it('puts the saved value back with Cancel and saves nothing', () => {
+    const onSave = vi.fn(async () => {})
+    render(<ActualCell label="Dec W1" regions={ygn(38)} onSave={onSave} />)
+    fireEvent.focus(box())
+    fireEvent.change(box(), { target: { value: '40' } })
+    fireEvent.mouseDown(cancel()!)
+    fireEvent.click(cancel()!)
+    expect(box().value).toBe('38')
+    expect(save()).toBeNull()
+    expect(onSave).not.toHaveBeenCalled()
+  })
+})
+
 describe('ActualCell, one region', () => {
   it('shows the forecast until an actual is typed, and saves on Enter', async () => {
     const onSave = vi.fn(async () => {})

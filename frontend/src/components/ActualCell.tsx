@@ -64,6 +64,7 @@ function OneRegion({ label, region, onSave }: { label: string; region: ActualReg
   const [typed, setTyped] = useState(text(region.value))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [focused, setFocused] = useState(false)
   const [saved, showSaved, hideSaved] = useSavedFlash()
   const input = useRef<HTMLInputElement>(null)
   // The forecast filled into an empty box on focus, while it is still untouched: leaving it then saves nothing.
@@ -79,6 +80,7 @@ function OneRegion({ label, region, onSave }: { label: string; region: ActualReg
   })
 
   function onFocus() {
+    setFocused(true)
     if (busy) return
     if (region.value === null && typed === '') {
       const f = forecastText(region.forecast)
@@ -119,6 +121,12 @@ function OneRegion({ label, region, onSave }: { label: string; region: ActualReg
     }
   }
 
+  function undo() {
+    filled.current = null
+    setTyped(text(region.value))
+    setError(null)
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       e.preventDefault()
@@ -126,11 +134,14 @@ function OneRegion({ label, region, onSave }: { label: string; region: ActualReg
     } else if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
-      filled.current = null
-      setTyped(text(region.value))
-      setError(null)
+      undo()
     }
   }
+
+  // While the box holds something other than the saved value, Save and Cancel show under it (as Enter and Escape do).
+  const changing = focused && !busy && typed !== text(region.value)
+  // Pressing a button mustn't take focus from the box: its blur would save (or drop the filled forecast) first.
+  const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault()
 
   return (
     <span className="ac" onClick={(e) => e.stopPropagation()}>
@@ -142,7 +153,7 @@ function OneRegion({ label, region, onSave }: { label: string; region: ActualReg
         aria-label={`Actual sales in ${label}, ${region.label}, cartons`}
         aria-invalid={error ? true : undefined}
         placeholder={fmtQty(region.forecast)}
-        title={`Forecast ${fmtQty(region.forecast)} ctn. Click and type what was really sold (cartons), then Enter; empty removes it.`}
+        title={`Forecast ${fmtQty(region.forecast)} ctn. Click and type what was really sold (cartons), then Save (or Enter); empty removes it.`}
         value={typed}
         readOnly={busy} // not disabled: that drops focus, so Escape would miss it and the blur would save again
         aria-busy={busy || undefined}
@@ -153,9 +164,37 @@ function OneRegion({ label, region, onSave }: { label: string; region: ActualReg
           setTyped(e.target.value)
         }}
         onKeyDown={onKeyDown}
-        onBlur={() => void commit(false)}
+        onBlur={() => {
+          setFocused(false)
+          void commit(false)
+        }}
       />
-      {region.value !== null && !busy && !saved && <span className="ac-tag">actual</span>}
+      {changing && (
+        <span className="ac-actions">
+          <button
+            type="button"
+            tabIndex={-1} // Enter and Escape are the keyboard's way; tabbing out of the box saves a change
+            className="ac-save"
+            title="Save this week's actual (Enter)"
+            onMouseDown={keepFocus}
+            onClick={() => void commit(true)}
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            className="ac-cancel"
+            aria-label="Cancel"
+            title="Cancel: put the saved value back (Esc)"
+            onMouseDown={keepFocus}
+            onClick={undo}
+          >
+            ✕
+          </button>
+        </span>
+      )}
+      {region.value !== null && !busy && !saved && !changing && <span className="ac-tag">actual</span>}
       <Status busy={busy} saved={saved} />
       {error && (
         <span className="ac-error" role="alert">
