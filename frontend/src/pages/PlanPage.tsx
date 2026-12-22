@@ -398,16 +398,14 @@ function PlanView({
             <UnitSwitch unit={unit} onChange={setUnit} />
             <InfoButton mode={mode} />
             <ColumnsMenu shown={shown} mode={mode} onChange={setShown} />
-            <span className="op-rowcount">
-              Sorted by principal ·{' '}
+            {/* Short, so it stays on this row; the hover says how rows are sorted and split. */}
+            <span
+              className="op-rowcount"
+              title={`Sorted by principal · ${combined ? 'a row per SKU, Yangon and Mandalay added together' : byCity ? 'a row per SKU per region' : 'a row per SKU'}`}
+            >
               {rows.length === source.length ? rows.length : `${rows.length} of ${source.length}`}{' '}
-              {combined ? 'SKUs (Yangon and Mandalay added together)' : byCity ? 'rows (a row per SKU per region)' : 'SKUs'}
+              {combined || !byCity ? 'SKUs' : 'rows'}
             </span>
-            {filtersActive && (
-              <button type="button" className="link-button op-clear" onClick={clearFilters}>
-                Clear filters
-              </button>
-            )}
           </div>
           {/* Only the order plan differs between the versions, so the switch shows in Order plan mode only. */}
           {mode === 'plan' && <VersionRow run={run} onShow={showVersion} />}
@@ -447,6 +445,11 @@ function PlanView({
                 Runs out before SIT only
                 <Icon name="close" size={14} />
                 <span className="visually-hidden">(remove this filter)</span>
+              </button>
+            )}
+            {filtersActive && (
+              <button type="button" className="link-button op-clear" onClick={clearFilters}>
+                Clear filters
               </button>
             )}
           </div>
