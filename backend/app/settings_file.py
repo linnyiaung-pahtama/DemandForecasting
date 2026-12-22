@@ -15,7 +15,7 @@ from app.export import _safe
 from app.models import DEFAULT_ORDER_CYCLE_WEEKS, InputFileError, SkuSettings, SkuSettingView
 from app.parsing import HEADER_SEARCH_ROWS, _collapse, _norm, _to_number
 
-MIN_HOLDING, MAX_HOLDING = 15, 720  # days (half a month to 24 months)
+MIN_HOLDING = 0  # days; no upper limit
 MAX_LEAD_TIME_DAYS = 365
 MIN_ORDER_CYCLE, MAX_ORDER_CYCLE = 1, 52  # weeks
 
@@ -35,8 +35,8 @@ def _whole(value) -> bool:
 
 def setting_problem(name: str, holding, moq, lead, cycle) -> str | None:
     """What is wrong with one SKU's values (numbers or None), as "<name>: …", or None when they are fine."""
-    if holding is not None and not (_whole(holding) and MIN_HOLDING <= holding <= MAX_HOLDING):
-        return f"{name}: holding must be a whole number of days from {MIN_HOLDING} to {MAX_HOLDING}, or blank."
+    if holding is not None and not (_whole(holding) and holding >= MIN_HOLDING):
+        return f"{name}: holding must be a whole number of days, {MIN_HOLDING} or more, or blank."
     if not (_whole(moq) and moq >= 0):
         return f"{name}: MOQ must be a whole number of cartons, 0 or more."
     if lead is not None and not (_whole(lead) and 0 <= lead <= MAX_LEAD_TIME_DAYS):

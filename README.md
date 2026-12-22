@@ -406,7 +406,7 @@ Each SKU is planned **separately for Yangon and Mandalay**: the order demand for
 
 ## Principal settings
 
-- One **Holding (days)** per principal (`By Principal`), on the Principal settings page: a whole number of days from 15 to 720. Buffer = avg sales / 30 x holding days, so 60 days keeps two months of average sales.
+- One **Holding (days)** per principal (`By Principal`), on the Principal settings page: a whole number of days, 0 or more (no upper limit; 0 keeps no buffer). Buffer = avg sales / 30 x holding days, so 60 days keeps two months of average sales.
 - A blank value means not set. There is no default: a principal with no holding is blocked (status Holding not set) until you enter one.
 - **MOQ (cartons)** per principal: a whole number, 0 or more (default 0 = no minimum). Any SKU of the principal whose order is above 0 but below the MOQ is raised to the MOQ; it is not a minimum on the principal's total order. "8,000" with a thousands separator is accepted.
 - **Lead time (days)** per principal: a whole number from 0 to 365, or blank. It only sets the next calculation date; a blank lead time shows "Lead time not set — no next calculation date" and does not block anything.

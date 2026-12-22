@@ -65,10 +65,10 @@ def test_name_and_principal_columns_are_optional():
 
 def test_names_the_rows_with_bad_values():
     with pytest.raises(InputFileError) as err:
-        parse_settings_file(_book([["1001", "", "", 5, 0, 7, 4], ["1002", "", "", 60, -1, 7, 4],
+        parse_settings_file(_book([["1001", "", "", -5, 0, 7, 4], ["1002", "", "", 60, -1, 7, 4],
                                    [None, "Tea", "CFC", 60, 0, 7, 4], ["1004", "", "", 60, 0, 7, 60]]))
     text = str(err.value)
-    assert "Row 2: 1001: holding must be a whole number of days from 15 to 720, or blank." in text
+    assert "Row 2: 1001: holding must be a whole number of days, 0 or more, or blank." in text
     assert "Row 3: 1002: MOQ must be a whole number of cartons, 0 or more." in text
     assert "Row 4: the SAP code is blank." in text
     assert "Row 5: 1004: order cycle must be a whole number of weeks from 1 to 52." in text
@@ -116,7 +116,7 @@ def test_put_get_and_log(client):
 
 
 def test_put_names_the_sap_code_of_a_bad_value(client):
-    res = client.put("/api/settings", json=[_setting("1001", holding=5)])
+    res = client.put("/api/settings", json=[_setting("1001", holding=-5)])
     assert res.status_code == 422 and "1001" in res.json()["detail"]
     res = client.put("/api/settings", json=[{"supplier": "CFC", "holding_days": 60}])
     assert res.status_code == 422

@@ -22,7 +22,7 @@ import {
 import { buChoices } from './planView'
 import type { SkuSettingView } from '../types'
 
-const HOLDING_ERROR = 'Holding must be a whole number of days from 15 to 720, or blank.'
+const HOLDING_ERROR = 'Holding must be a whole number of days, 0 or more, or blank.'
 
 describe('validateHolding', () => {
   it('treats blank as not set', () => {
@@ -30,15 +30,16 @@ describe('validateHolding', () => {
     expect(validateHolding('   ')).toEqual({ value: null, error: null })
   })
 
-  it('accepts whole days inside the range, including both ends', () => {
+  it('accepts any whole number of days from 0 up', () => {
     expect(validateHolding('60')).toEqual({ value: 60, error: null })
-    expect(validateHolding('15')).toEqual({ value: 15, error: null })
-    expect(validateHolding('720')).toEqual({ value: 720, error: null })
+    expect(validateHolding('0')).toEqual({ value: 0, error: null })
+    expect(validateHolding('5')).toEqual({ value: 5, error: null })
+    expect(validateHolding('1000')).toEqual({ value: 1000, error: null })
     expect(validateHolding(' 45 ')).toEqual({ value: 45, error: null })
   })
 
-  it('rejects out-of-range, fractional and non-numeric text', () => {
-    for (const text of ['0', '14', '721', '45.5', '-1', 'abc', '1,5', '1e1', '0x10', 'NaN']) {
+  it('rejects negative, fractional and non-numeric text', () => {
+    for (const text of ['45.5', '-1', 'abc', '1,5', '1e1', '0x10', 'NaN']) {
       expect(validateHolding(text)).toEqual({ value: null, error: HOLDING_ERROR })
     }
   })
@@ -223,7 +224,7 @@ describe('settingFieldView', () => {
 
   it('is invalid with the validation message', () => {
     expect(settingFieldView('moq', 20, validateMoq('-20'), true)).toEqual({ state: 'invalid', changed: true, hint: MOQ_ERROR })
-    expect(settingFieldView('holding', null, validateHolding('5'), true)).toEqual({
+    expect(settingFieldView('holding', null, validateHolding('-5'), true)).toEqual({
       state: 'invalid',
       changed: true,
       hint: HOLDING_ERROR,

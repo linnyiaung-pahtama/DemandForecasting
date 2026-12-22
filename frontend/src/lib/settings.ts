@@ -2,13 +2,12 @@ import { fmtCycle, fmtDate, fmtMonths, fmtQty } from './format'
 import type { SkuChoice } from './planView'
 import type { SettingField, SettingsLogEntry, SkuSettings, SkuSettingView } from '../types'
 
-export const HOLDING_MIN = 15 // days (half a month)
-export const HOLDING_MAX = 720 // days (24 months)
+export const HOLDING_MIN = 0 // days; no upper limit
 export const LEAD_TIME_MAX = 365
 export const ORDER_CYCLE_MIN = 1
 export const ORDER_CYCLE_MAX = 52 // weeks
 
-const HOLDING_ERROR = `Holding must be a whole number of days from ${HOLDING_MIN} to ${HOLDING_MAX}, or blank.`
+const HOLDING_ERROR = `Holding must be a whole number of days, ${HOLDING_MIN} or more, or blank.`
 const MOQ_ERROR = 'MOQ must be a whole number of cartons, 0 or more.'
 const LEAD_ERROR = `Lead time must be a whole number of days from 0 to ${LEAD_TIME_MAX}, or blank.`
 const CYCLE_ERROR = `Order cycle must be a whole number of weeks from ${ORDER_CYCLE_MIN} to ${ORDER_CYCLE_MAX}.`
@@ -21,12 +20,12 @@ export interface Parsed {
   error: string | null
 }
 
-/** Parses one holding input: whole days from 15 to 720. Blank means "not set" (null, no error). */
+/** Parses one holding input: whole days, 0 or more. Blank means "not set" (null, no error). */
 export function validateHolding(text: string): Parsed {
   const trimmed = text.trim()
   if (trimmed === '') return { value: null, error: null }
   const value = WHOLE.test(trimmed) ? Number(trimmed) : NaN
-  if (!Number.isFinite(value) || value < HOLDING_MIN || value > HOLDING_MAX) {
+  if (!Number.isFinite(value) || value < HOLDING_MIN) {
     return { value: null, error: HOLDING_ERROR }
   }
   return { value, error: null }

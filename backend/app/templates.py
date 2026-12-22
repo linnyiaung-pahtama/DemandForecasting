@@ -17,8 +17,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from app.models import DEFAULT_ORDER_CYCLE_WEEKS
 from app.months import PLAN_MONTHS, next_months
-from app.settings_file import (MAX_HOLDING, MAX_LEAD_TIME_DAYS, MAX_ORDER_CYCLE, MIN_HOLDING, MIN_ORDER_CYCLE,
-                               settings_workbook)
+from app.settings_file import MAX_LEAD_TIME_DAYS, MAX_ORDER_CYCLE, MIN_HOLDING, MIN_ORDER_CYCLE, settings_workbook
 from app.settings_file import SHEET as SETTINGS_SHEET
 from app.sit import SIT_NAME
 from app.stock import PDG_NAME, PG_NAME
@@ -173,9 +172,11 @@ def _commits(wb: Workbook, today: date) -> None:
 def _settings(wb: Workbook, today: date) -> None:
     """One SKU per row, as parse_settings_file reads it (and the settings export writes it)."""
     settings_workbook(wb, [])
-    for column, low, high in ((4, MIN_HOLDING, MAX_HOLDING), (6, 0, MAX_LEAD_TIME_DAYS),
+    for column, low, high in ((4, MIN_HOLDING, None), (6, 0, MAX_LEAD_TIME_DAYS),
                               (7, MIN_ORDER_CYCLE, MAX_ORDER_CYCLE)):
-        dv = DataValidation(type="whole", operator="between", formula1=str(low), formula2=str(high), allow_blank=True)
+        dv = (DataValidation(type="whole", operator="greaterThanOrEqual", formula1=str(low), allow_blank=True)
+              if high is None else
+              DataValidation(type="whole", operator="between", formula1=str(low), formula2=str(high), allow_blank=True))
         letter = get_column_letter(column)
         dv.add(f"{letter}2:{letter}5000")
         wb.active.add_data_validation(dv)
@@ -184,7 +185,7 @@ def _settings(wb: Workbook, today: date) -> None:
         "nothing is saved until you press Save.",
         "SAP code: the SKU's code exactly as in the Sales Forecast file. Rows are matched by it.",
         "SKU name and Principal: for reading only; the import doesn't use them, and they can be left blank.",
-        f"Holding (days): days of stock to keep, {MIN_HOLDING} to {MAX_HOLDING}. Blank means not set: the SKU gets no "
+        f"Holding (days): days of stock to keep, a whole number, {MIN_HOLDING} or more. Blank means not set: the SKU gets no "
         "order until it is.",
         "MOQ (cartons): the smallest order of the SKU. Blank or 0 means no minimum.",
         f"Lead time (days): 0 to {MAX_LEAD_TIME_DAYS}; it only sets the next calculation date. Blank means not set.",

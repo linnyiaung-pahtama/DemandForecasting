@@ -126,15 +126,15 @@ def test_export_route(client):
 
 
 def test_holding_bounds_accepted(client):
-    for ok in (15, 720, 45):
+    for ok in (0, 5, 15, 720, 1000, 45):
         assert client.put("/api/settings", json=[row("A", ok)]).status_code == 200
 
 
 def test_holding_error_names_supplier_and_rejects_non_numbers(client):
-    for bad in (0, 14, 721, 45.5, "abc", True, [3]):
+    for bad in (-1, 45.5, "abc", True, [3]):
         r = client.put("/api/settings", json=[row("Acme", bad)])
         assert r.status_code == 422
-        assert r.json()["detail"] == "SKU Acme: holding must be a whole number of days from 15 to 720, or blank."
+        assert r.json()["detail"] == "SKU Acme: holding must be a whole number of days, 0 or more, or blank."
 
 
 def test_failed_batch_saves_nothing(client):
